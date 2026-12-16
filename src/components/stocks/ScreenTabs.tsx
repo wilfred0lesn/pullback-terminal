@@ -1,0 +1,22 @@
+import Link from "next/link";
+import { cls } from "@/lib/format";
+
+const TABS = [
+  ["fx", "/", "FX-TERMINAL"],
+  ["aktier", "/aktier", "AKTIER"],
+  ["kant", "/kant", "MIN KANT"],
+  ["lab", "/lab", "LAB"],
+] as const;
+
+/** Fast genvej i toppen mellem FX-terminalen, aktieskærmen, MIN KANT (egen handel) og LAB */
+export function ScreenTabs({ active }: { active: (typeof TABS)[number][0] }) {
+  return (
+    <nav className="screen-tabs" aria-label="Skærme">
+      {TABS.map(([id, href, text]) => (
+        <Link key={id} href={href} className={cls("screen-tab", active === id && "on")} aria-current={active === id ? "page" : undefined}>
+          {text}
+        </Link>
+      ))}
+    </nav>
+  );
+}

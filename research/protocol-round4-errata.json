@@ -1,0 +1,21 @@
+{
+  "title": "FTMO-QS · runde 4 · errata til research/protocol-round4.json",
+  "protocolSha256": "f9bdcaa7c831e466a8a14b78f03c294bbed0acc3b817cdd75bba321fc1a98762",
+  "rule": "Errata præciserer og dokumenterer kendte begrænsninger. De ændrer ingen regler, og protokolfilen er uændret siden forseglingen.",
+  "entries": [
+    {
+      "utc": "2026-11-17T18:31:07Z",
+      "id": "E1",
+      "type": "kendt begrænsning (ingen regelændring)",
+      "topic": "C1 med eksekveringslag dimensioneres på den faktiske afstand til et fast stop",
+      "text": "strategies.common.c1Lagged lægger stoppet fast ved signal-closen (c_i ∓ stopAtr × ATR_i) og udfører entry én bar senere ved close (c_{i+1}); R = P&L / |entry − stop| og hver handel risikerer 1 % af basen (streamUnit). Er kursen i mellemtiden gået næsten hen til stoppet, bliver den faktiske afstand meget lille, og 1 % risiko giver et meget stort notional (eksempel in-sample: GBPJPY 2026-07-31 → 2026-08-03 med 5 bp afstand ⇒ ca. 20 × notional og et intradag-tab på 2.9 R). Det øger støjen i T01, T15, T20, T21 og T22 og påvirker normaliseringen og FTMO-lagets stress-værn. Live sizing (gapAwareSizing) hæver aldrig lots, når entry ligger tættere på stoppet, så effekten findes ikke i C1 som den handles i dag (kontrollen 'C1 som i dag' er upåvirket). Konklusionen påvirkes ikke: ingen strøm bestod de statistiske gates (bedste Romano-Wolf p 0.62, DSR 0.18)."
+    },
+    {
+      "utc": "2026-11-17T18:31:07Z",
+      "id": "E2",
+      "type": "kendt begrænsning (ingen regelændring)",
+      "topic": "Dagstabs-værnet bruger det største intradag-tab hidtil (ekspanderende)",
+      "text": "sizing.dailyLossGuard sætter S_t = 2 × det største intradag-tab ved enhedseksponering i strømmens ekspanderende vindue. Efter SNB 2015-01-15 (CHF ca. +28 % intradag) var enhedstabet for carry/TSMOM 13–19 % på én dag, så værnet begrænser eksponeringen til ca. 14–20 % af basen resten af perioden, og M4 bliver ≈ −gebyr for næsten alle strømme. Diagnostik uden værn (logget i research/round4-runlog.json, uden for N) gav dagstabsbrud i 38–79 % af forsøgene for C1-strømmene (alle signaler samtidigt, konservativt intradag-værst) og stadig negativ M4. Konklusionen 'ingen positiv FTMO-værdi' holder derfor med og uden værnet."
+    }
+  ]
+}

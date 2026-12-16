@@ -1,0 +1,68 @@
+{
+  "utc": "2026-11-17T18:30:57.238Z",
+  "frozenSha256": "3b7cf5e97759fbb250588a5139ae4b81305d3d8c7d0ca3e5336905142da241ee",
+  "descriptiveOnly": true,
+  "liveSizingC1": {
+    "note": "C1 som i dag (runEngine, protokol-omkostninger inkl. symmetrisk swap 0.5 pip som runde 3) med LIVE_CFG-sizing på en 10k-konto, funded-fase med 80 % månedlig udbetaling, gebyr 1.7 % pr. challenge (refunderes ved første udbetaling). Rullende månedsstarter på faktisk historik. Deskriptivt, uden for gates.",
+    "ny2020_2026": {
+      "starts12": 70,
+      "starts24": 58,
+      "M1_6": 0.02857142857142857,
+      "M1_12": 0.4857142857142857,
+      "M2_6": 0,
+      "M2_12": 0.07142857142857142,
+      "M4": 0.00033472920097146053,
+      "pDaily12": 0,
+      "pMax12": 0,
+      "pDead12": 0,
+      "worstDay50": 2.2792395952351763,
+      "worstDay95": 2.3513432041139457,
+      "worstDay99": 2.3513432041139457,
+      "takenPerYear": 20.24640891326143
+    },
+    "tdSpliced2014_2026": {
+      "starts12": 143,
+      "starts24": 131,
+      "M1_6": 0.013986013986013986,
+      "M1_12": 0.23076923076923078,
+      "M2_6": 0,
+      "M2_12": 0.03496503496503497,
+      "M4": -0.004889654272139491,
+      "pDaily12": 0,
+      "pMax12": 0,
+      "pDead12": 0,
+      "worstDay50": 2.2235793186923547,
+      "worstDay95": 2.3513432041139457,
+      "worstDay99": 2.3513432041139457,
+      "takenPerYear": 19.159706247981113
+    }
+  },
+  "timeToDecision": {
+    "R4-T21": {
+      "unit": "måneder",
+      "EN_underH1": 5626.9324219713435,
+      "EN_underH0": 5626.932421971343,
+      "yearsH1": 468.91103516427864,
+      "yearsH0": 468.91103516427853,
+      "note": "SPRT på månedlige afkast (10 % vol): mu1 = 0.062 pp mod σ 2.49 pp er et signal/støj-forhold på 0.025 pr. måned."
+    },
+    "R4-T15": {
+      "unit": "parrede handler",
+      "firstLookAt": 60,
+      "lastLookAt": 180,
+      "perYear": 48.035853002688974,
+      "yearsFirstLook": 1.2490670249290938,
+      "yearsLastLook": 3.7472010747872817,
+      "expectedTAtLastLookIfInSampleEffectIsReal": 1.0410583004849048,
+      "approxPowerAtLastLook": 0.2729411524698072,
+      "note": "Faste kig (60 + 30 pr. kig, højst 5); afgøres senest ved sidste kig. Styrke er en enkelt-kig-tilnærmelse."
+    },
+    "C1forwardMonitor": {
+      "unit": "handler",
+      "EN_h0": 297.7381440374343,
+      "EN_h1": 297.73814403743444,
+      "yearsAt27PerYear_h0": 11.027338668053122,
+      "yearsAt27PerYear_h1": 11.027338668053128
+    }
+  }
+}

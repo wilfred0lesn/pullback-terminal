@@ -1,0 +1,58 @@
+{
+  "title": "FTMO-QS · forhåndsregistreret benchmark-sammenligning af C1",
+  "version": 1,
+  "registeredUtc": "2026-11-17T14:00:40Z",
+  "registeredBy": "Quant (Claude) efter opgave fra head-master, godkendt af brugeren",
+  "statement": "Kun måling. Strategier, parametre, segmenter, metrikker og test er fastlagt her, før nogen benchmark er kørt. Parametrene er standardværdier fra litteraturen og er ikke optimeret. C1's parametre ændres ikke, og intet tages i brug på baggrund af resultatet.",
+
+  "data": "Kun lokale .data-bars (bars.json, bars-holdout.json, bars-fresh.json). Ingen Twelve Data, ingen database.",
+  "segments": {
+    "primary_OOS": "10 hold-out-par + 8 friske par (præcis C1's oosBenchmark-sæt: n 294, E[R] +0.03856R). Benchmarks køres på de samme 18 par og samme perioder.",
+    "secondary_train": "De 10 træningspar (bars.json). Kun sekundært; C1 blev valgt på disse data, så C1's tal her er selektionsbiased."
+  },
+  "commonProtocol": {
+    "costs": "Spread+kommission pr. side fra protocol.json/protocol-round3.json pr. par, swap 0.5 pip pr. nat (onsdag x3, begge retninger), stop-slippage 0.5 pip.",
+    "fills": "Signal ved dagslukning, fyld på næste dags åbning. Stop intradag til min(open, stop) − slippage (long; spejlet for short). Exit-signaler ved lukning fyldes næste åbning. Samme trinrækkefølge som src/lib/quant/engine.ts.",
+    "R": "R = (exitkurs − entrykurs) × retning − 2 × omkostning − swap, divideret med stopafstanden ved signalet (2 × ATR(20)).",
+    "stop": "Alle strategier: initialt stop 2 × ATR(20) fra signalbarens lukkekurs, som C1.",
+    "warmup": "Benchmarks tæller handler fra bar-indeks 200 (første bar hvor SMA200 findes). C1 bruges som registreret (oosBenchmark).",
+    "simulatorCheck": "Den generiske simulator skal genskabe C1's OOS-handler (n 294, E[R] 0.03856) eksakt, når C1's regler sættes ind. Ellers stoppes analysen."
+  },
+
+  "strategies": {
+    "C1": "Uændret (DEFAULT_PARAMS).",
+    "A_random": {
+      "rule": "Tilfældig retning (50/50) og tilfældigt tidspunkt. Når flad (og ikke exit samme bar) åbnes en handel med sandsynlighed q_pair pr. bar. Stop 2 × ATR(20). Exit som C1: lukning over SMA7 (long) / under SMA7 (short) eller tidsstop 10 bars.",
+      "q_pair": "n_C1(par) / antal flade bars i C1's egen kørsel på parret efter bar 121, så forventet antal handler pr. par svarer til C1.",
+      "seeds": "1000 seeds (mulberry32, seed 1..1000).",
+      "report": "Fordeling af E[R] over seeds (median, 5 %, 95 %) og C1's percentil; empirisk ensidet p = (1 + #seeds med E[R] ≥ C1) / 1001."
+    },
+    "B_smaCross": {
+      "rule": "SMA(50)/SMA(200) på lukkekurser. Long når SMA50 krydser over SMA200, short når den krydser under. Exit ved modsat kryds (som samtidig er ny entry i modsat retning) eller stop 2 × ATR(20). Efter et stop ventes på næste kryds.",
+      "params": "50/200 fastlagt på forhånd (klassisk 'golden/death cross')."
+    },
+    "C_donchian": {
+      "rule": "Donchian 20/10 (Turtle System 1 uden 'spring over efter vinder'-filter). Long når lukning > højeste high de foregående 20 bars, short når lukning < laveste low de foregående 20 bars. Exit long når lukning < laveste low de foregående 10 bars (spejlet for short) eller stop 2 × ATR(20) (= Turtle 2N-stop).",
+      "note": "Lukkekursbekræftet breakout med fyld næste åbning (ikke intradag stop-ordre som de originale Turtles), så alle strategier har samme fyldningsmodel."
+    },
+    "D_buyHoldCarry": "Ikke meningsfuldt i R (intet stop, ingen R-enhed); nævnes kun i ord."
+  },
+
+  "metrics": {
+    "perStrategy": ["n", "handler pr. år", "E[R] ± SE og 95 %-interval (t)", "t", "win % med Wilson 95 %", "PF med bootstrap 95 % (2000, seed 11)", "maks drawdown i kumulativ R (kronologisk efter exitdato)"],
+    "pPass": {
+      "simulator": "simulateChallenge (src/lib/quant/montecarlo.ts), uændret.",
+      "settings": "acctSize = balance 100000, targetPct 10, maxLossPct 10, safetyUsd 150, kCush 0.25, capPct 0.022, lotStep 0.01, rpl 1000 USD pr. lot for alle handler, horisont 200 handler, 5000 stier, blok 5, seed 20261117.",
+      "crn": "Samme seed for alle strategier og for nul-edge-varianten. Nul-edge: samme R-serie forskudt så E[R] = 0 (samme fordeling, varians og sizing) — eksakt common random numbers inden for hver strategi.",
+      "note": "Horisonten er i antal handler, ikke år; antal handler pr. år rapporteres separat."
+    }
+  },
+
+  "tests": {
+    "comparisons": "C1 mod A, B og C på OOS (3 sammenligninger).",
+    "A": "Empirisk p fra seed-fordelingen (se ovenfor).",
+    "B_C": "Welch to-stikprøve t-test af E[R]_C1 − E[R]_benchmark, ensidet. Handlerne overlapper i tid og er ikke fuldt uafhængige; p er vejledende.",
+    "multiplicity": "Holm over de 3 ensidede p-værdier, alpha 0.05. Desuden C1's egen ensidede test mod 0 (t ≈ 0.93, p ≈ 0.18) gentages og kaldes ikke signifikant.",
+    "nothingAdopted": "Uanset udfald ændres intet i C1, Pine eller terminal."
+  }
+}

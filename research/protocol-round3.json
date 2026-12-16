@@ -1,0 +1,73 @@
+{
+  "title": "FTMO-QS · runde 3 · forhåndsregistreret tillæg (ekstern gennemgang)",
+  "version": 3,
+  "registeredUtc": "2026-11-14T18:50:47Z",
+  "registeredBy": "ekstern quant (Claude)",
+  "baseProtocolHash": "d0d61fe2ae35fac97089aaa5004b28a68057a8d33432299275c9a32042a1c2ba",
+  "statement": "Tillægget er skrevet og forseglet, før nogen kursdata for de 8 friske par er hentet eller set. Kun symbolnavne og første tilgængelige tidsstempel hos dataleverandøren er slået op. Det friske sæt bruges præcis én gang. Den oprindelige protokol (runde 1–2) er uændret.",
+
+  "freshSet": {
+    "pairs": ["EURNZD", "GBPCAD", "GBPNZD", "AUDCAD", "AUDCHF", "NZDCAD", "NZDCHF", "CADCHF"],
+    "why": "De sidste 8 af de 28 kryds mellem de 8 hovedvalutaer. Aldrig hentet, aldrig brugt.",
+    "source": "Twelve Data timebars 2020-01-29 → 2026-11-13, samme pipeline som de øvrige par (fejltick-filter med krydsbekræftelse, fixBadOpens, rollover-klip, dagsbars med New York-close 17:00).",
+    "caveat": "Parrene deler valutaer med de 20 sete par og er derfor ikke fuldt uafhængige. Perioden (2020–2026) overlapper hold-out-perioden. Forventet ca. 150 handler → lav styrke; reglerne nedenfor er beslutningsregler, ikke signifikanstest."
+  },
+
+  "costs": {
+    "spreadCommissionPipsPerSide": {
+      "EURNZD": 1.8, "GBPNZD": 2.4, "GBPCAD": 1.6,
+      "AUDCAD": 1.2, "AUDCHF": 1.2, "NZDCAD": 1.4, "NZDCHF": 1.4, "CADCHF": 1.4
+    },
+    "swapPipsPerNight": 0.5,
+    "swapWednesdayTriple": true,
+    "stopSlippagePips": 0.5,
+    "note": "Sat på samme skala som runde 1 (GBPAUD 1,6 · AUDNZD/GBPCHF/CHFJPY 1,4) før data er set."
+  },
+
+  "exploration": {
+    "data": "Kun de 20 allerede sete par (10 trænings- + 10 hold-out-par). Alt herfra er in-sample.",
+    "trials": "Ca. 60: tidsstop 4–15 · exit SMA5–20 · stop 1,5–3 ATR · z 1,25–2,0 · trendtærskel 0,2–0,5 · trendlængder (4 sæt) · SMA-længde 8–20 · ATR-længde 10–30 · vol-længde 30/120 · filtre (bar-range, ATR5/ATR20, omkostning i R, ugedag, pullback-dybde, signal-klynger) · prioritet blandt samtidige signaler (6 regler + tilfældig) · to konti med overløb.",
+    "findings": [
+      "Exit SMA8–10 i stedet for SMA7: E[R] stiger jævnt fra SMA5 til SMA9–10 i BÅDE trænings- og hold-out-par (plateau 8–12). SMA9 mod SMA7 på de samme entries: +0,026R (parret t 2,14) på træning, +0,016R (t 0,90) på hold-out, +0,023R (t 2,22) samlet. R pr. år gennem én plads topper ved SMA8–9; længere exit binder pladsen for længe.",
+      "Det oprindelige gitter på 108 varianter stoppede ved exit SMA7 (kanten af gitteret), så SMA9 har aldrig været afprøvet før hold-out blev åbnet.",
+      "Intet andet var konsistent i begge sæt: tidsstop, trendlængder, SMA/ATR-længder, volatilitets- og ugedagsfiltre, klynger og to konti gav støj eller modsatrettede resultater.",
+      "Hvilket af flere samtidige signaler man tager (maks 1 åben) flytter de rullende challenge-tal voldsomt (≤ 2 år: 31–72 % over 12 tilfældige rækkefølger på 20 par). De rullende tal er derfor meget usikre. 'Billigst først' (laveste omkostning i R) var bedst in-sample, men ligger inden for spredningen på de 10 kernepar."
+    ]
+  },
+
+  "candidates": {
+    "C1": { "name": "Live-model (uændret)", "zIn": 1.5, "stopAtr": 2.0, "exitLen": 7, "regimeThr": 0.3, "meanLen": 10, "atrLen": 20, "maxBars": 10 },
+    "C2": { "name": "C1 med exit SMA9", "zIn": 1.5, "stopAtr": 2.0, "exitLen": 9, "regimeThr": 0.3, "meanLen": 10, "atrLen": 20, "maxBars": 10 },
+    "note": "Der tilføjes ikke flere kandidater. SMA9 er valgt som midten af plateauet 8–10 og fordi den giver mest R pr. år gennem én plads på de 10 kernepar."
+  },
+
+  "tests": {
+    "T1_univers": {
+      "question": "Har live-modellen C1 positiv forventning på par, den aldrig har set?",
+      "statistic": "E[R] for C1 på de 8 friske par efter fulde omkostninger (spread/kommission pr. par, swap, stop-slippage).",
+      "decision": "De 8 par tilføjes til terminalen, hvis E[R] ≥ +0,02R. Ellers forbliver universet på 20 par.",
+      "errorRates": "Ved ~150 handler (SE ≈ 0,075R): sandsynlighed for at tilføje, hvis sand edge er 0: ca. 39 %; hvis sand edge er −0,05R: ca. 18 %; hvis +0,07R: ca. 75 %. Nye par får lavest prioritet (dyrest i R), så de kun fylder ledig tid."
+    },
+    "T2_exit": {
+      "question": "Er exit SMA9 bedre end SMA7 på de samme entries?",
+      "statistic": "Parret forskel r(C2) − r(C1) pr. handel, matchet på par + signaldato, på de 8 friske par.",
+      "decision": "C2 erstatter C1 live, hvis ALLE er opfyldt: (a) gennemsnitlig forskel > 0, (b) parret t ≥ 1,0 på de friske par, (c) E[R] for C2 > 0 på de friske par, (d) parret t ≥ 2,0 samlet over alle 28 par. Ellers beholdes C1.",
+      "errorRates": "Hvis der ingen sand forskel er: ca. 16 % risiko for fejlagtigt skift. Hvis den sande forskel er +0,023R: ca. 55 % chance for bekræftelse."
+    },
+    "multiplicity": "Holm-korrigerede ensidede p-værdier over {T1, T2} rapporteres. Beslutningerne følger tærsklerne ovenfor, som bevidst er lempeligere end 5 %-signifikans; det står i rapporten.",
+    "secondary_report_only": [
+      "Samlet out-of-sample for C1: hold-out + friske par (E[R], t, PF).",
+      "E[R] efter omkostning i R (< 0,015 / ≥ 0,015) på de friske par.",
+      "Rullende månedlige challenge-starter med live-reglerne på 28 par, med 'billigst først' og gennemsnit af tilfældige rækkefølger.",
+      "Antal par med positiv E[R]."
+    ]
+  },
+
+  "notTested_butChanged": [
+    "Stress-loft: tab pr. stop i stresstesten hæves fra 2,15R til 2,20R (teoretisk maksimum for omkostninger + swap er ca. 0,20R på par med snævert stop). Loft pr. handel bliver 2,2 % i stedet for 2,25 %.",
+    "Rækkefølge ved flere signaler samme dag og kun én plads: laveste omkostning i R først. Begrundelse: kendt omkostning, ingen parameter; ikke et bevist afkastløft."
+  ],
+
+  "dataQuality": "Rettelser fundet af den eksisterende pipeline logges i research/fresh-opened.json. Kandidater, omkostninger og regler ændres ikke efter åbning.",
+  "oneShot": "scripts/round3-confirm.ts nægter at køre, hvis dette dokument er ændret, og logger åbningen i research/fresh-opened.json."
+}

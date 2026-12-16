@@ -1,0 +1,238 @@
+{
+  "title": "FTMO-QS · forskningsrunde 4 · forhåndsregistreret protokol",
+  "version": 4,
+  "status": "FORSEGLET",
+  "registeredUtc": "2026-11-17T18:07:13Z",
+  "registeredBy": "Quant (Claude) som leder af runde 4, efter opgave fra brugeren via head-master",
+  "statement": "Mål: det bedste LIVE-resultat på FTMO, ikke den bedste backtest. Alle strategier, parametre, omkostninger, datarensning, metrikker, test, udvælgelsesregler og hold-out-dom er fastlagt her, før nogen strategi er kørt på data. In-sample er en kildesplejsning (TD 1day før 2020-01-30, NY-17-bars derefter; se data.source). Data er set for datakvalitet (rækkevidde, triangler, weekend-bars) men ikke for strategiresultater. Perioden er dog IKKE blind: C1 og simple trendregler (SMA/Donchian i benchmark-runden) er allerede kørt på 2012–2026 NY-close-data. Litteraturens parametre bruges uændret, så det kan ikke have styret parametrene, men perioden er ikke blind. Hold-out (2001–2011) hentes først efter forsegling og head-masters go, og evalueres ÉN gang. C1's parametre, DEFAULT_PARAMS, Pine, appen og databasen ændres ikke af denne runde.",
+  "objective": {
+    "primary": "FTMO-værdi: E[netto-udbetaling pr. år] over 24 måneder med genstart (M4), med P(funded ≤ 6 og ≤ 12 mdr) (M2) som hovedkomponent.",
+    "alsoReported": [
+      "P(bestå fase 1 ≤ 6/12 mdr) (M1)",
+      "E[månedlig udbetaling | funded] (M3)",
+      "P(dagstabsbrud), P(maks-tabsbrud), fordeling af værste dagstab (M5)",
+      "Sharpe (dagligt, annualiseret), E[R]/handel (handelsbaserede) eller middel pr. måned ved 10 % vol (kontinuerte), handler/år, maks drawdown (M6)"
+    ]
+  },
+  "data": {
+    "source": "KILDESPLEJSNING (head-masters R2-beslutning efter backends afstemning, research/round4-td-reconciliation.json). TD 1day er IKKE én konvention: 25 par lukker 16:00 New York (2012 → ca. 2014-11), 17:00 New York (→ 2022-11) og derefter 07:00 Sydney (= 20/21 UTC); EURUSD (2012 → 2022-09), GBPUSD (→ 2025-04) og EURCAD (→ 2025-06) har en defekt, hvor close ≈ open (prisen kl. 00:00 UTC på barens egen dato). Derfor: (a) 2020-01-30 → 2026-11-13: de eksisterende NY-17-bars (.data/bars.json, bars-holdout.json, bars-fresh.json; TD 1h → 17:00 New York, weekendtimer droppet) for alle 28 par — serien C1 handler live på. (b) 2012-01-02 → 2020-01-29: TD 1day med strukturreglerne nedenfor; UNDTAGELSE: EURUSD og GBPUSD bruger bars.json (GitHub NY-close) fra 2012-11-16 (reparerede TD-bars før det, kun opvarmning). Hold-out: TD 1day med de samme strukturregler.",
+    "pairs": [
+      "EURUSD",
+      "GBPUSD",
+      "AUDUSD",
+      "NZDUSD",
+      "USDJPY",
+      "USDCAD",
+      "USDCHF",
+      "EURGBP",
+      "EURJPY",
+      "EURCHF",
+      "EURAUD",
+      "EURCAD",
+      "EURNZD",
+      "GBPJPY",
+      "GBPCHF",
+      "GBPAUD",
+      "GBPCAD",
+      "GBPNZD",
+      "AUDJPY",
+      "AUDCHF",
+      "AUDCAD",
+      "AUDNZD",
+      "NZDJPY",
+      "NZDCHF",
+      "NZDCAD",
+      "CADJPY",
+      "CADCHF",
+      "CHFJPY"
+    ],
+    "inSample": {
+      "files": "Splejset serie: .data/td-daily/insample/<SYM>.json (TD 1day, sha256 i manifest.json) før 2020-01-30 — for EURUSD/GBPUSD før 2012-11-16 — og .data/bars.json / bars-holdout.json / bars-fresh.json (NY-17) fra og med de datoer.",
+      "period": "2012-01-02 → 2026-11-13",
+      "warmup": "2012-01-02 → 2013-12-31 bruges kun til opvarmning (indikatorer, vol-normalisering).",
+      "evaluation": "2014-01-02 → 2026-11-13 (fælles vindue for alle 23 strømme)."
+    },
+    "holdout": {
+      "files": ".data/holdout-pre2012/<SYM>.json (TD 1day; hentes efter forsegling og head-masters go; hård assert: alle datoer < 2012-01-01)",
+      "period": "2001-01-01 → 2011-12-31 (EURUSD først fra 2003-12-01; øvrige pars start kendes først efter hentning)",
+      "evaluation": "Pr. strøm fra den første månedsultimo efter fuld opvarmning (se coverage) til og med sidste handelsdag 2011-12-30. Data fra in-sample (≥ 2012) bruges ALDRIG i hold-out-beregninger, heller ikke til normalisering."
+    },
+    "nyCloseBars": "De eksisterende NY-close-bars (.data/bars*.json) bruges kun til (a) C1-kontinuitet og (b) grænse-følsomhedstesten (boundaryTest).",
+    "cleaning": {
+      "principle": "Strukturregler (R2c–R2e, R3) gælder AL TD 1day i begge halvdele; helseriereglerne (R1, R4, R5, R6) gælder hele den splejsede in-sample-serie og hele hold-out-serien. Alle er mekaniske og identiske i begge halvdele; antal ændrede bars pr. regel og par rapporteres.",
+      "R1_ohlc": "h := max(h, o, c), l := min(l, o, c). (In-sample: 349 bars havde o/c uden for h/l.)",
+      "R3_holidays": "Bars dateret 1. januar eller 25. december foldes ind i den følgende hverdags bar (o fra den foldede bar, h/l = ekstremer, c = hverdagens close). Findes ingen følgende hverdag inden for 3 dage, droppes baren.",
+      "R4_badClose": "Close c_d for par p markeres som fejl, hvis BEGGE gælder: (a) spike-og-tilbage: |r_d| > 5σ̂ og |r_{d+1}| > 5σ̂ med modsat fortegn og |r_d + r_{d+1}| < 0.3·|r_d|, hvor r = log-afkast close-til-close og σ̂ = 1.4826 × median(|r|) over de 60 foregående bars; (b) triangel: medianen af |ln(c_d / implied)| over parrets tilgængelige triangler (via hver af de øvrige 6 valutaer, kun hvor begge ben har bar den dag) > max(50 bp, 5 × parrets egen median af samme størrelse over de 60 foregående bars). Markeret close erstattes af median-implied close (≥ 3 triangler) ellers af det geometriske gennemsnit af c_{d−1} og c_{d+1}; o_{d+1} sættes til den nye close, hvis den lå nærmere den fejlagtige close. Begrundelse for den adaptive tolerance: blandede dagsgrænser (NY16/NY17/UTC-midnat) giver par-specifikke residual-niveauer.",
+      "R5_extremeRange": "Hvis (h − l) > 8 × ATR20 (simpelt gennemsnit af true range over de 20 foregående rensede bars) og hændelsen IKKE er bekræftet — intet andet par, der deler en valuta med p, har range > 3 × sin ATR20 på dag d−1, d eller d+1 — klippes h til max(o, c) + ATR20 og l til min(o, c) − ATR20 (kun den/de sider der overskrider). Bekræftede hændelser (fx SNB 2015-01-15: EURCHF 94×, USDCHF 39×) bevares.",
+      "R6_missing": "Manglende hverdags-bar for et par: ingen bar (positioner marker til forrige close, næste bar bærer bevægelsen; ingen nye signaler på parret den dag). Huller > 3 hverdage: parret udgår af strømmene, til det igen har 20 sammenhængende gyldige bars.",
+      "calendar": "Fælles kalender = hverdage, hvor mindst halvdelen af de på dagen tilgængelige par har en bar efter R2–R3.",
+      "R2c_defect": "Pr. par og kalenderår: er median|c − o| < 10 % af median(h − l) (år med ≥ 20 bars), sættes c'_d := o_{d+1} for alle årets bars (UTC-midnats-bar [D 00:00, D+1 00:00)); en bar uden efterfølgende open droppes. For normale bars er o_{d+1} ≈ c_d, så et delvist defekt år er næsten en no-op på de normale bars. Verificeret in-sample FØR forsegling — hitliste: EURUSD 2012–2022, GBPUSD 2012–2024, EURCAD 2012–2025; INGEN andre par/år. (GBPUSD 2025-01 → 04 fanges ikke af års-granulariteten, men 2025 bruger NY-17-bars i in-sample.) Hold-out: anvendes automatisk i engangskørslen; flagår pr. par rapporteres kun i hold-out-rapporten.",
+      "R2d_weekend": "Weekendfoldning (no-op hvor der ikke er weekend-bars): lørdag → fredag (h/l slås sammen, close := lørdagens close), søndag → mandag (open := søndagens open, h/l slås sammen). Gælder al TD 1day i begge halvdele (fx NZDJPY 2016: 15 weekend-bars). Eksakt mod TD 1h 2024-02 → 2025 (backend); 2026-weekend-kurser bruges ikke (NY-17-bars i in-sample).",
+      "R2e_splice": "Kontinuitet ved splejsningen: |ln(close_NY / close_TD)| på sidste fælles dato rapporteres pr. par. Målt in-sample før forsegling: 0.1–6.4 bp ved 2020-01-30 for de 26 par; EURUSD 14.3 bp og GBPUSD 16.7 bp ved 2012-11-16 (repareret UTC-midnat mod NY-close).",
+      "R2h_dataQualityStop": "Datakvalitets-stop (hold-out): L_p = median af parrets daglige triangel-residual i in-sample TD 1day (regler anvendt, IKKE splejset) 2012-01-02 → 2020-01-29 — samme datatype som hold-out. Et pars hold-out udelukkes, hvis residualet efter reglerne overstiger max(50 bp, 3 × L_p) på mere end 20 % af parrets dage. Målt in-sample før forsegling: L_p 0.6–4.8 bp, andel over tærskel 0.0–1.1 % (intet par ville udelukkes). Udelukkede par rapporteres; ingen regelændring efter kigget.",
+      "R2g_blindness": "Backends hentemanifest for hold-out indeholder kun n/first/last/gaps/weekend-bars/sha256. Intet strukturflag før kigget; defekt- og stopregler anvendes automatisk i engangsscriptet."
+    },
+    "coverage": {
+      "pairEntry": "Et par/en valuta indgår i en strøm, når det har mindst strømmens opvarmning af gyldige bars: C1-strømme 260 bars; valutastrategier max(lookback) + 252 dage (vol-normalisering) — konkret 12 mdr-lookback ⇒ 504 dage.",
+      "currencyStreams": "Valutabaserede strømme handler kun en måned, hvis mindst 6 af 8 valutaer (USD tæller altid) er tilgængelige ved månedsultimo; ellers flad den måned. Rangeringsstrategier bruger k = 3 ben pr. side ved 8 valutaer, k = 2 ved 6–7.",
+      "holdoutMinimum": "En strøms hold-out-test tæller kun, hvis evalueringsvinduet er ≥ 60 måneder, og (handelsbaserede) n ≥ 150 handler. Ellers 'ikke testbar' (kan ikke adopteres)."
+    },
+    "rates": {
+      "series": "OECD 3M interbank, månedlige gennemsnit, % p.a.: IR3TIB01{US,EZ,JP,GB,CH,AU,NZ,CA}M156N (.data/rates, sha256 i manifest.json). USD 2020-04 udfyldt fra DTB3 (IR3TIB01USM156N_filled.csv).",
+      "fallback": "Måneder uden 3M-værdi: IRSTCI01-serien for samme land (call money), dog ALDRIG for CHF. JPY før 2002-04 (hold-out-opvarmning) bruger IRSTCI01JPM156N.",
+      "extension": "Serier der slutter før evalueringens slut: EUR og GBP forlænges med sidste OECD-værdi + ændringen i månedsgennemsnittet af hhv. ECBDFR og IUDSOIA siden sidste OECD-måned; øvrige bæres frem med sidste værdi.",
+      "signalLag": "PRIMÆR: på enhver dag i måned m bruges værdien for måned m−2. Følsomhed (uden for N): m−1.",
+      "accrualLag": "Swap-akkumulering på dage i måned m bruger måned m−1 (seneste hele måned) i både primær og følsomhed."
+    }
+  },
+  "costs": {
+    "spreadCommissionPipsPerSide": "research/protocol.json (20 par) + research/protocol-round3.json (8 par), uændret. Betales på hver ændring i positionsstørrelse: |Δunits| × omkostning pr. side.",
+    "stopSlippagePips": 0.5,
+    "gapAndExtremeStops": "Åbner en bar forbi stoppet, fyldes til open ∓ slippage. Har stop-baren range > 6 × ATR20, fyldes stoppet til midtpunktet mellem stop og barens ekstrem i tabsretningen (∓ slippage) i stedet for stopkursen (daglige bars kan ikke se, at likviditeten forsvandt; fx SNB 2015).",
+    "swap": {
+      "PRIMARY": "Swap pr. nat = rentedifferens − markup. Long base B mod quote Q: notional × (r_B − r_Q − 1.5)/100/365; short: notional × (r_Q − r_B − 1.5)/100/365. Markup 1.5 % p.a. pr. position i begge retninger. Gælder ALLE familier inkl. C1.",
+      "nights": "En position holdt fra close på bar d til close på bar d+1 krydser rollover på dag d: 3 nætter hvis d er onsdag, ellers 1 (uge: 1+1+3+1+1 = 7).",
+      "sensitivity": "Markup 0.75 % og 2.5 % p.a.; for C1 desuden runde 3's symmetriske 0.5 pip/nat (kontinuitet). Fastlagt før forsegling og aldrig brugt til valg ⇒ uden for N.",
+      "calibration": "Sender brugeren FTMO's kontraktspecifikationer (swap long/short) før forsegling, kalibreres markup til dem og dokumenteres her før forsegling."
+    },
+    "lossRealization": "Kontinuerte positioner (F1–F4, F7b og deres andele i F3/F5/F6): ligger kontoens samlede flydende tab på de kontinuerte positioner ved bar-close under −1.5 % af startsaldoen, lukkes og genåbnes alle kontinuerte positioner ved den close (realiserer tabet, så næste dags buffer genoprettes). Pris: 2 sider × 2 × omkostning pr. side på brutto-eksponeringen. Gevinster forbliver flydende. Månedlig rebalancering realiserer IKKE flydende P&L (konservativt)."
+  },
+  "ftmo": {
+    "account": "FTMO Swing-konto (gearing 1:30, weekendhold tilladt, ingen nyhedsrestriktioner). Antagelsen er udtrykkelig; head-master spørger brugeren om kontotypen. Brutto-eksponering ≤ 30 × equity. Kontostørrelse 10 000 USD; alle tal i % af kontostørrelsen; lot-afrunding ignoreres i den daglige simulator.",
+    "phases": "Fase 1: +10 %. Fase 2: +5 %. Mindst 4 handelsdage pr. fase (dag med åben eksponering). Bestået ved en bar-close med equity ≥ mål og ≥ 4 handelsdage; alle positioner lukkes ved den close (omkostning), og næste fase starter næste dag på 100 %.",
+    "maxLoss": "Brud hvis equity (inkl. værste intradag) < 90 % af startsaldoen.",
+    "dailyLoss": "Brud hvis equity (inkl. flydende og værste intradag) < saldo ved midnat Europe/Prague − 5 % af startsaldoen. Saldo = start + realiseret P&L. Prague-midnat ligger 2–3 timer efter TD's bar-close (≈20:00 UTC); handlinger ved bar-close (realisering, rebalancering) ligger derfor før midnat (dag-mapping via src/lib/quant/personal/tz.ts dayIn).",
+    "intradayWorst": "Konservativt: alle åbne positioner i deres værste kurs samme dag samtidigt (adverse excursion fra forrige close/entry til dagens ekstrem i tabsretningen, for stop-handler højst til stopfyldet).",
+    "funded": "80 % profit split. Ved sidste close i hver kalendermåned: er equity > 100 %, udbetales 0.8 × (equity − 100 %); positioner lukkes (omkostning) og kontoen nulstilles til 100 %. Gebyret (1.7 % ≈ €155 på 10k) refunderes med første udbetaling.",
+    "restart": "Efter brud i enhver fase: ny fase 1 næste dag med nyt gebyr (kun M4).",
+    "metrics": {
+      "M1": "P(bestå fase 1 inden for 126 / 252 handelsdage), ét forsøg.",
+      "M2": "P(funded = fase 1 + fase 2 inden for 126 / 252 handelsdage), ét forsøg.",
+      "M3": "E[udbetaling pr. funded måned] inden for 24-måneders-horisonten.",
+      "M4": "E[(udbetalinger + refusioner − gebyrer) / 2] pr. sti over 504 handelsdage med genstart = netto pr. år.",
+      "M5": "P(dagstabsbrud), P(maks-tabsbrud) pr. forsøg; værste dagstab (% af start) 50/95/99-percentiler.",
+      "M6": "Sharpe, middel/SE/t, handler eller rebalanceringshandler pr. år, maks drawdown ved 10 % vol."
+    },
+    "estimation": {
+      "PRIMARY": "Stationær bootstrap (Politis-Romano 1994) af FÆLLES dagsindekser over alle konfigurationer (common random numbers): middel bloklængde 21 handelsdage, 10 000 stier, seed 20261117.",
+      "secondary": "Rullende starter: første handelsdag i hver måned i evalueringsvinduet på den faktiske historik.",
+      "c1Continuity": "C1 også med simulateChallenge (handelsniveau, CRN, uændret) og simulatePortfolio med LIVE_CFG (eksakt live-sizing) på både TD- og NY-close-bars."
+    }
+  },
+  "sizing": {
+    "normalisation": "Hver strøm normaliseres til 10 % annualiseret vol: k_t = 0.10 / σ̂_t, σ̂_t = realiseret vol af strømmens daglige afkast i et ekspanderende vindue til og med t−1 (mindst 252 observationer; før det eksponering 0). I hold-out beregnes σ̂ kun af hold-out-data.",
+    "exposure": "m_t = (σ_cap / 0.10) × min(1, cushion_t / cushion_0)^κ, cushion = equity − 90 % − 0.15 %, cushion_0 = 9.85 %.",
+    "dailyLossGuard": "m_t × S_t ≤ (equity_t − (saldo ved midnat − 5 %) − 0.15 %), hvor S_t = 2 × det største intradag-tab ved enhedseksponering i strømmens ekspanderende vindue (mindst 252 obs.). Sikrer at dagstabsreglen praktisk aldrig udløses; P(dagstabsbrud) rapporteres.",
+    "leverageCap": "m_t × brutto-eksponering ≤ 30 (Swing 1:30).",
+    "grid": "σ_cap ∈ {5 %, 8 %, 12 %} × κ ∈ {0, 1} = 6 kombinationer, samme politik i alle faser. Optimeres KUN in-sample og tæller i N.",
+    "rule": "For hver frossen kandidat og for C1: argmax M4 over gitteret in-sample; uafgjort ⇒ lavere σ_cap, derefter κ = 1."
+  },
+  "strategies": {
+    "common": {
+      "execution": "EKSEKVERINGSLAG (alle strømme, in-sample og hold-out): et signal dannet på dag t's closes udføres tidligst ved close på dag t+1. Begrundelse: blandede dagsgrænser (NY16/NY17 i TD, UTC-midnat for de reparerede EURUSD/GBPUSD/EURCAD-bars, NY17 i NY-pipelinen), så signaler der blander par ellers kunne bruge information efter udførelsen på andre ben. Dagligt P&L close-til-close; handlende omkostninger ved udførelses-closen.",
+      "c1Lagged": "C1 i runde 4 (T01, T15, T20–T22) bruger samme lag: signal ved close på bar i (uændrede regler og parametre) ⇒ entry ved close på bar i+1; stoppet ligger fast ved signalet (c_i ∓ stopAtr × ATR_i); ligger c_{i+1} på forkert side af stoppet, springes handlen over. Stop rammes intradag fra bar i+2 (gap-/ekstremregler som ovenfor). Exit-signal (SMA-exit/tidsstop) ved close på bar k ⇒ exit ved close på bar k+1, medmindre stoppet rammes på bar k+1 først. R = P&L / |entry − stop| (faktisk risiko).",
+      "c1Control": "C1 SOM I DAG (runEngine, fyld ved næste open) køres som kontrol og rapporteres; ikke valgbar, uden for N. Alle parrede sammenligninger med C1 køres begge veje (mod C1 med lag og mod C1 som i dag), så lag'ets effekt ses.",
+      "currencySpace": "Valutastrategier: 8 valutaer (USD, EUR, GBP, JPY, CHF, AUD, NZD, CAD). Pris i USD fra de 7 USD-par (EURUSD, GBPUSD, AUDUSD, NZDUSD direkte; JPY, CAD, CHF som 1/USDxxx). Vægt w_c = andel af kontoens notional, + = long c mod USD; handles i c's USD-par; USD-eksponering = −Σ w_c (USD er numeraire og absorberer residualer). Overskudsafkast til signaler: e_c,t = ln(P_c,t/P_c,t−1) + (r_c − r_USD)/100 × nætter/365 (signal-lag-renter).",
+      "rebalance": "Signal ved close på sidste hverdag i hver kalendermåned (fælles kalender, dag t); udført ved close på første hverdag efter månedsultimo (t+1), i tråd med common.execution. Enheder holdes konstante mellem udførelser.",
+      "streamUnit": "Kontinuerte strømme ved deres naturlige vægte (nedenfor); C1-strømme: hver handel risikerer 1 % af en konstant base (ingen maks-åbne-grænse), dagligt mark-to-market. Absolut skala er ligegyldig for Sharpe/DSR/PBO; kontolaget normaliserer."
+    },
+    "F0_C1": "T01 C1-20: C1's regler og parametre uændret (DEFAULT_PARAMS: indikatorer, entry-, stop- og exit-betingelser som runEngine) på de 20 LIVE_SYMBOLS med eksekveringslag (common.c1Lagged), omkostninger pr. par, swap fra renter og ekstrem-stop-reglen. Kontrol 'C1 som i dag' efter common.c1Control.",
+    "F1_TSMOM": {
+      "ref": "Moskowitz, Ooi & Pedersen (2012), JFE 104",
+      "rule": "s_c = fortegn af Σ e_c over de seneste L·21 dage; w_c = s_c × (0.40/σ_c)/n, σ_c = EWMA-vol af daglige spot-log-afkast med center of mass 60 dage (δ = 60/61), annualiseret ×√252 (MOP bruger 261; faktoren er fælles for alle instrumenter og forsvinder i strømmens vol-normalisering, så hele protokollen bruger 252); n = antal tilgængelige valutaer mod USD (7).",
+      "sets": "T02 L = 1 md · T03 L = 3 mdr · T04 L = 12 mdr · T05 blend = gennemsnit af de tre vægtvektorer."
+    },
+    "F2_carry": {
+      "ref": "Lustig, Roussanov & Verdelhan (2011 RFS; 2014 JFE)",
+      "sets": "T06 HML3: ranger 8 valutaer efter r_c (signal-lag; uafgjort alfabetisk), long top 3 (+1/3), short bund 3 (−1/3). · T07 HML2: top 2/bund 2, ±1/2. · T08 DOL (dollar carry): er gennemsnit af de 7 udenlandske renter − r_USD > 0, w_c = +1/7 for alle 7, ellers −1/7."
+    },
+    "F3_carryTrend": {
+      "ref": "Carry med trend-filter/-kombination (Della Corte/Sarno/Tsiakas-typen; Asness, Moskowitz & Pedersen 2013)",
+      "index": "Valutaindeks-afkast: idx_c = e_c − gennemsnit af de øvrige 7 valutaers e (e_USD ≡ 0).",
+      "sets": "T09 filter12: HML3-ben beholdes kun hvis valutaens egen 12-mdrs idx har samme fortegn som benet (long > 0, short < 0), ellers 0 (ingen omfordeling; USD som numeraire filtreres ikke). · T10 filter3: samme med 3 mdr. · T11 blend: 50/50 lige-risiko af HML3- og TSMOM12-strømmene (skalering 1/σ̂ over 252 dage, ekspanderende min. 126, opdateret månedligt)."
+    },
+    "F4_xsMom": {
+      "ref": "Menkhoff, Sarno, Schmeling & Schrimpf (2012), JFE 106",
+      "rule": "Ranger 8 valutaer efter Σ e_c over f måneder (e_USD = 0); long top 3 (+1/3), short bund 3 (−1/3); hold 1 md.",
+      "sets": "T12 f = 1 · T13 f = 3 · T14 f = 12."
+    },
+    "F5_volManaged": {
+      "ref": "Moreira & Muir (2017), JF",
+      "rule": "Månedlig vægt ω_m = min(2, σ̄² / RV_{m−1}), RV_{m−1} = sum af kvadrerede daglige afkast af basisstrømmen i forrige kalendermåned, σ̄² = gennemsnit af RV over de 12 foregående måneder (min. 6). Styret strøm = ω_m × basisstrøm. For C1 bruges RV af et ligevægtet kurv-afkast af C1's 20 par (C1-strømmen er ofte 0).",
+      "sets": "T15 på C1-20 · T16 på T04 · T17 på T06 · T18 på T09 · T19 på T12."
+    },
+    "F6_ensembles": {
+      "T20_F6a": "Lige-risiko (1/σ̂, 252 dage, ekspanderende min. 126, månedligt) af C1-20 + T04 + T06 + T12, vægt 1/4 hver efter skalering.",
+      "T21_F6b": "Lige-risiko 50/50 af C1-20 og den in-sample-bedste ikke-C1-strøm blandt T02–T14, T16–T19 og T23 målt på Sharpe (mekanisk). I CPCV genberegnes valget kun på træningsdata."
+    },
+    "F7_own": {
+      "T22_F7a": "C1 uændret på alle 28 par. Økonomisk begrundelse: samme mekanisme (pullback i trend, likviditetsforsyning) på flere uafhængige par ⇒ højere frekvens, som er C1's flaskehals (27/år live).",
+      "T23_F7b": "Vol-filtreret carry: HML3 holdes kun den kommende måned, hvis global FX-vol (gennemsnit over de 7 USD-par af annualiseret 21-dages realiseret vol) ved månedsultimo ≤ medianen af samme over de foregående 252 dage; ellers flad. Begrundelse: carry-tab er koncentreret i høj-vol-tilstande (Menkhoff, Sarno, Schmeling & Schrimpf 2012, JF 67)."
+    },
+    "benchmarks": {
+      "note": "Ikke valgbare, uden for N. Reproduceret på samme data og omkostninger.",
+      "B1": "G10 carry = T06 HML3.",
+      "B2": "TSMOM 12-1: som F1 men lookback måned t−12…t−2 (springer seneste måned over).",
+      "B3": "Tværsnits-momentum 12-1 (Asness, Moskowitz & Pedersen 2013): ranger på e over t−12…t−2, top 3/bund 3.",
+      "B4": "Køb-og-hold USD-kurv: w_c = −1/7 for alle 7 (long USD), rebalanceret månedligt.",
+      "B5_random": "Tilfældige fortegn: for hver kontinuert families primære sæt (T04, T06, T09, T12, T23) samme vægtstørrelser og rebalancering, fortegn 50/50 pr. valuta pr. måned, 1000 seeds. For C1-strømme: tilfældig entry med C1's stop/exit og samme antal pr. par, 1000 seeds. Kandidatens percentil og empirisk p rapporteres."
+    }
+  },
+  "trials": {
+    "signal": "23 valgbare strømme (T01–T23).",
+    "sizing": "6 pr. frossen kandidat + C1 (højst 4 × 6 = 24).",
+    "total": "N_total ≤ 47.",
+    "dsrN": "PRIMÆR N = 23. Effektivt N: gennemsnits-kobling (average linkage) af de 23 strømme på afstanden √(0.5(1−ρ)), skåret ved ρ = 0.5 ⇒ K klynger; DSR_eff med N = K og Var[SR] over klyngernes ligevægtede aggregater. Følsomhed: N = 47.",
+    "notCounted": "Omkostnings-/swap-følsomheder (markup 0.75/2.5 %, symmetrisk swap for C1), rentelag-følsomhed (m−1), grænsetesten (NY vs TD) og kontrollen 'C1 som i dag' (uden eksekveringslag): fastlagt før forsegling, aldrig brugt til valg."
+  },
+  "statistics": {
+    "returns": "Daglige strømafkast i fælles evalueringsvindue; Sharpe og vol annualiseres overalt med 252 handelsdage.",
+    "DSR": "Bailey & López de Prado (2014) på daglige afkast med skævhed og kurtosis (research/inference.ts deflatedSharpe).",
+    "romanoWolf": "Trinvis max-t (Romano & Wolf 2005) over alle 23: H0 E[r] ≤ 0, studentiseret med Newey-West-SE (21 lags), stationær bootstrap af centrerede afkast i fællesskab (blok 21, B = 5000, seed 20261117). Justerede p-værdier for alle 23.",
+    "holm": "Sekundært: bedste strøm pr. familie (F0–F7, in-sample Sharpe), ensidet Newey-West-t, Holm over 8 familier.",
+    "PBO": "CSCV (Bailey, Borwein, López de Prado & Zhu 2017): T × 23-matricen af daglige afkast, S = 16 sammenhængende blokke, alle 12 870 opdelinger, metrik Sharpe; PBO = P(logit ≤ 0) er udvælgelsesprocedurens globale tal. Desuden præstationsfald (OOS mod IS) og P(OOS SR < 0 | IS-bedst). For sizing: CSCV på rullende startmåneders 12-mdrs nettoudbetaling for (kandidat × sizing).",
+    "CPCV": "López de Prado (2018, kap. 12): 10 sammenhængende grupper, alle C(10,2) = 45 opdelinger, 9 stier; purge 21 handelsdage før hver testgruppe og embargo 21 efter. Testet procedure: vælg strømmen med højest trænings-Sharpe blandt de 23 (F6b genberegnet på træning) + sizing med højest trænings-M4 (bootstrap 1000 stier); OOS-fordeling af Sharpe, M2 og M4 over de 9 stier, sammenlignet med 'altid C1' og 'altid F6a' (samme sizing-procedure).",
+    "beatsX": "'Slår X' påstås kun, hvis en ensidet parret stationær-bootstrap-test af den daglige afkastforskel (kandidat − X) giver p < 0.05 efter Holm over {C1, B1–B4} pr. kandidat; mod B5 via percentil (≥ 95 %). Sammenligninger med C1 køres mod både C1 med lag (T01, primær) og C1 som i dag."
+  },
+  "selection": {
+    "eligibility": "En strøm s ≠ C1 er adopterbar in-sample, hvis ALLE gælder: Romano-Wolf-justeret p < 0.05 · DSR (N = 23) ≥ 0.95 · global PBO < 0.20 · max over sizing-gitteret af M4(s) > C1-baren, hvor C1-baren = det bedste af T01 (C1 med lag) og kontrollen 'C1 som i dag' (fyld ved næste open), hver med sin egen bedste sizing in-sample. Kontrollen forbliver uden for N; en kandidat må ikke bestå ved at slå en svækket C1.",
+    "frozen": "Frosne kandidater = op til 3 adopterbare strømme med højest M4 (bedste sizing). Er ingen adopterbar, er mængden tom (C1 testes stadig). Sizing pr. frossen kandidat, T01 og 'C1 som i dag' efter sizing.rule (frosset sammen med kandidaterne).",
+    "runLog": "Hver in-sample-kørsel logges i research/round4-runlog.json med UTC-tid, sha256 af script(er), sha256 af datamanifest og et formål på én linje. Kodefejl må rettes før frysning, regler aldrig. Hver fejlrettelse der ændrer resultater beskrives i rapporten med tal før/efter (værn mod selektiv fejlretning).",
+    "freezeFile": "research/round4-frozen.json + .sha256: frosne kandidater, sizing, alle in-sample-resultater for de 23, sha256 af in-sample-script og datamanifest. Skrives og forsegles FØR hold-out indlæses."
+  },
+  "holdoutVerdict": {
+    "look": "ÉT kig. Scriptet indlæser hold-out kun, hvis protocol-round4.sha256 og round4-frozen.sha256 stemmer, og skriver research/round4-holdout-opened.json. Genkørsel kun for at rette nedbrud (aldrig regler); hver kørsel logges.",
+    "reportAll": "Alle 23 strømme, benchmarks og C1 rapporteres i hold-out uanset gate (ingen skuffe).",
+    "perFrozenCandidate": "HO1: ensidet p(middel dagligt afkast > 0) via stationær bootstrap (blok 21, B = 10 000) < 0.05 efter Holm over de frosne kandidater. · HO2: M2 (≤ 12 mdr) ≥ C1-baren i hold-out = det bedste af T01 og 'C1 som i dag', hver med sin frosne sizing, på TD-bars. · HO3: M4 > 0 i hold-out. · Coverage-minimum opfyldt.",
+    "labels": "F1–F5 (og B1–B4): 'konsistenstjek – litteraturens egen stikprøve' (2001–2011 indgik i litteraturens data, så det er ikke out-of-sample for dem). F7b og vores kombinationer/sizing (F6): out-of-sample for valget. C1 (T01, kontrollen, F7a og C1-delen af F5/F6): 'delvist set i aggregat (TradingView 2004 →); parametre ikke tunet på det'.",
+    "c1": "C1-20's første separate test på 2001–2011 (med lag og som i dag), mærket 'delvist set i aggregat (TradingView 2004 →; 1564 handler, +0.035R, PF 1.19, blandet med 2012–2026, uden opdeling pr. periode); parametre ikke tunet på det': n, E[R] ± SE, t, ensidet p rapporteres; E[R] ≤ 0 ⇒ markering 'C1 ikke bekræftet 2001–2011'. Intet ændres automatisk."
+  },
+  "adoption": {
+    "rule": "En frossen kandidat, der er adopterbar in-sample OG består HO1–HO3, foreslås brugeren LIVE VED SIDEN AF C1 med 50 % af den frosne sizing og en forseglet forward-monitor. C1 erstattes ikke, før forward-data viser det.",
+    "forwardMonitor": "Standalone-SPRT på månedlige afkast ved 10 % vol: H0 μ = 0, H1 μ = 0.5 × in-sample-månedsmiddel, σ = in-sample-månedsspredning, α = β = 0.10, afkast klippet til ±3σ. Handelsbaserede (F7a's ekstra par): R-baseret som C1-monitoren.",
+    "lab": "research/round4-candidates.json + .sha256 (forsegles ved frysning) efter LAB-kontrakten {id, change, origin, sealedUtc, sealHash, metric: 'paired'|'standalone', unit: 'R'|'pct_month', rule: {minPairs?, minChanged?, threshold, maxLooks, sprt?}, progress, est, status: 'skygge'|'godkendt'|'afvist', reason, history}. Registrerer: frosne kandidater der ikke adopteres + de 3 højeste ikke-frosne efter M4 med in-sample-Sharpe > 0. 'paired' kun ved identiske entries som C1 (T15: d = (ω − 1)·R). Status beregnes af scripts/lab-evaluate.ts mod den forseglede regel og skrives til research/lab-status.json; klienten viser kun. Forward tæller fra hver kandidats sealedUtc.",
+    "labSchema": {
+      "pct_month": "I PROCENTPOINT: 0.6 = 0.6 %/måned ved 10 % annualiseret vol.",
+      "progress.perYear": "Observationer pr. år; altid udfyldt for unit 'R' (forventet handelsfrekvens fra in-sample), 12 for 'pct_month'.",
+      "progress.llr": "Eksakt log-likelihood-ratio med klipning (samme definition som forward-monitoren), når rule.sprt findes; ellers udeladt.",
+      "progress.lastLookN": "n ved seneste afgjorte kig, null før første kig."
+    }
+  },
+  "boundaryTest": {
+    "what": "C1 (T01 og 'C1 som i dag') og hver frossen kandidat på TD 1day (med reglerne, EURUSD/GBPUSD repareret) mod NY-close-bars over 2012-11-16 → 2020-01-29 for de 11 GitHub-par — præcis forskellen mellem hold-outs datatype og live-data. NY16-æraen (→ 2014-11) og NY17-æraen rapporteres hver for sig.",
+    "tolerance": "C1/handelsbaserede: |E[R]_TD − E[R]_NY| ≤ 0.05 R og korrelation af månedligt P&L ≥ 0.6. Kontinuerte: korrelation af daglige afkast ≥ 0.9 og |ΔSharpe| ≤ 0.2.",
+    "consequence": "Uden for tolerance ⇒ markering 'grænsefølsom'; forward-monitoren skal da køre på NY-close-implementeringen (live)."
+  },
+  "c1BonusOos": "C1 (DEFAULT_PARAMS, TD-bars, både med eksekveringslag og som i dag) på de 17 par uden data før 2020 i tidligere runder — EURAUD, EURCAD, GBPCHF, GBPAUD, AUDNZD, CADJPY, CHFJPY, NZDJPY, EURNZD, GBPCAD, GBPNZD, AUDCAD, AUDCHF, NZDCAD, NZDCHF, CADCHF og NZDUSD — i 2014-01-02 → 2019-12-31: n, E[R] ± SE, t, ensidet p. Ikke set separat for disse par/år, men brugerens TradingView-scanner viste C1's aggregat 2004 → (1564 handler, +0.035R, PF 1.19; notat 2026-11-14), sandsynligvis over scannerens 28 par — så de er delvist set i aggregat (blandet med 2012–2026, uden opdeling pr. periode). Konsistenstjek, ikke gate.",
+  "reporting": "results-round4-insample.json og results-round4-holdout.json med alle 23 strømme, benchmarks, C1-varianter, rensningstællinger, trial-regnskab (N, K, PBO, CPCV), FTMO-metrikker M1–M6 ved bedste og standard-sizing (σ_cap 8 %, κ 1), samt følsomheder.",
+  "caveats": [
+    "2001–2011 er litteraturens egen opdagelsesstikprøve (MOP 1985–2009, Menkhoff 1976–2010, LRV –2009, Moreira-Muir –2015). For F1–F5 er hold-out et konsistenstjek; deres ægte out-of-sample er efter publicering = vores in-sample 2014–2026 med litteraturens parametre uden tuning.",
+    "Hold-outs dagsgrænse er ukendt (sandsynligvis NY16/NY17 som 2012–2022, men kan ikke verificeres uden 1h). In-sample 2020+ er en anden kilde end hold-out (NY-17-pipelinen); grænsetesten måler forskellen på 2012–2020.",
+    "TD 1day's dagsgrænse skifter over tid (NY16 → NY17 → Sydney 07:00); EURUSD/GBPUSD/EURCAD-defekten repareres til UTC-midnat. Blandede grænser er grunden til eksekveringslaget.",
+    "Rå TD 1day-triangelresidualer (median/p95 pr. år, bp): EURUSD 2012–2022 19–44/66–152 og GBPUSD 2012–2025-05 18–41/78–157 mod ≤ 1 bp for de øvrige — årsagen er close≈open-defekten (R2c), ikke en anden lukketime. Efter reparation er niveauet 4.2–4.8 bp for EURUSD/GBPUSD/EURCAD og 0.6–1.1 bp for resten (TD-delen 2012–2020). Om hold-out har samme struktur, ses først i engangskørslen og rapporteres som caveat, aldrig som grundlag for tuning.",
+    "C1 er delvist set i aggregat for 2004 → på 28 par via brugerens TradingView-scanner (1564 handler, +0.035R, PF 1.19, uden opdeling pr. periode); hold-out og bonus-OOS er derfor ikke fuldt usete for C1, men parametrene er ikke tunet på dem.",
+    "Ingen 1h-data før 2020: intradag-forløb (stop før target, SNB-likviditet) er tilnærmet med konservative regler.",
+    "Swap modelleres som rentedifferens − markup; FTMO's faktiske swap kendes ikke historisk.",
+    "Ærlig forventning: med N = 23 og ≈13 år kræver DSR ≥ 0.95 en årlig Sharpe på omtrent ≥ 1. G10-FX-faktorer har været svage efter 2012; det mest sandsynlige udfald er, at ingen enkelt kandidat bliver adopterbar, og at de bedste går i LAB som skygge."
+  ]
+}

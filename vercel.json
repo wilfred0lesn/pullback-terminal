@@ -1,0 +1,16 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["arn1"],
+  "crons": [
+    { "path": "/api/cron/refresh?slot=close-sommertid", "schedule": "7 21 * * 1-5" },
+    { "path": "/api/cron/refresh?slot=close-vintertid", "schedule": "7 22 * * 1-5" },
+    { "path": "/api/cron/refresh?slot=efter-rollover", "schedule": "15 23 * * 1-5" },
+    { "path": "/api/cron/refresh?slot=morgen", "schedule": "30 5 * * 1-6" },
+    { "path": "/api/cron/refresh?slot=aktier-1", "schedule": "0 0 * * 2-6" },
+    { "path": "/api/cron/refresh?slot=aktier-2", "schedule": "0 1 * * 2-6" },
+    { "path": "/api/cron/refresh?slot=aktier-3", "schedule": "0 2 * * 2-6" },
+    { "path": "/api/cron/refresh?slot=aktier-4", "schedule": "0 3 * * 2-6" },
+    { "path": "/api/cron/refresh?slot=aktier-5", "schedule": "0 8 * * 2-6" },
+    { "path": "/api/cron/refresh?slot=aktier-6", "schedule": "0 10 * * 2-6" }
+  ]
+}

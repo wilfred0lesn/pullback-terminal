@@ -1,0 +1,115 @@
+{
+  "runs": [
+    {
+      "utc": "2026-11-17T18:16:57.282Z",
+      "purpose": "Kørsel 1: første in-sample-kørsel uden frysning — validering af kode og output",
+      "freeze": false,
+      "scripts": {
+        "scripts/round4-insample.ts": "b8f001ad6626b1e9e17a821208541d258eac5879dcd20cfb2b47c020b70de272",
+        "src/lib/quant/round4/data.ts": "8fa312d67e72d1f07bb657ea557a91fcd3329c275cb707741dca5fa28d583582",
+        "src/lib/quant/round4/rates.ts": "f3dbdbc8b4fd7e3f5f4d70ca10da2ce7f22a50658479385dbefd81209336c7be",
+        "src/lib/quant/round4/costs.ts": "a2b74ec25158864bf778128d38086ae59c304ba84a26364b0406bcd30d1fc64c",
+        "src/lib/quant/round4/c1.ts": "10f3c499403aae4975e4c39f771d403510952627e20061184eddc790e92922ef",
+        "src/lib/quant/round4/stream.ts": "c5f13374c07e2324756c01ad964b10714a20cd693cda9b65f18aa5434dd4afa7",
+        "src/lib/quant/round4/strategies.ts": "83926cb225a36842101689263b60978bc76953fe0b6a9ddf478358acd432d508",
+        "src/lib/quant/round4/stats.ts": "85ae51ed7889fd07f84354ba665610181a31e9c69c0ee79f77d7fd59aeaf96c4",
+        "src/lib/quant/round4/ftmo.ts": "a0d98336e7d29d74a8bd920c36f2a88bbde24f928a058566336bacb2be420211"
+      },
+      "data": {
+        ".data/td-daily/insample/manifest.json": "87120e84c502c0ef1f66102df9003815b69378608aa88e3aca48939de81f812f",
+        ".data/bars.json": "9d8a0cfafaa42111445df2f977c04e0caddfa87c4c0defee08d71c7f716b5354",
+        ".data/bars-holdout.json": "d61cf87d955c1110c11d091c3c3ad64ed8734dda0a15f58a26ee401dca7dc0a2",
+        ".data/bars-fresh.json": "dd251aa24f6e6041dcdc6d713e8ccf1e1a01d5fd614bb109d01c47d8ed31edbb",
+        ".data/rates/manifest.json": "655745b3f66567666e87a626c0ebab2dee66b72f79951bc681822f2f858e85c3"
+      }
+    },
+    {
+      "utc": "2026-11-17T18:20:12.817Z",
+      "purpose": "Diagnostik: FTMO-lagets eksponering/stress-værn for T01, T04, T06 (kodevalidering, ingen frysning)",
+      "freeze": false,
+      "scripts": {
+        "scratchpad/r4-diag1.ts": "eac76d4f68ed6bc9a5eda5e0360cf87dc5d82f6b1d0b2122736c6217c8dc50ff",
+        "scripts/round4-common.ts": "f3914a5776e8af64aa604f3d9b79b5024f95e3b8cc6e6c2bc5ac97b04a36a819",
+        "src/lib/quant/round4/ftmo.ts": "a0d98336e7d29d74a8bd920c36f2a88bbde24f928a058566336bacb2be420211"
+      }
+    },
+    {
+      "utc": "2026-11-17T18:20:49.399Z",
+      "purpose": "Diagnostik: kilde til ekstremt intradag-tab i T01 2026-08-03 (data-/kodevalidering)",
+      "freeze": false,
+      "scripts": {
+        "scratchpad/r4-diag2.ts": "22f298821e883d950733a370953fb9f050508d35b97019f99708e83196d38cb6"
+      }
+    },
+    {
+      "utc": "2026-11-17T18:22:25.935Z",
+      "purpose": "Diagnostik: FTMO-simulatorens sundhed — protokollens stress-værn mod værn slået fra (kodevalidering, uden for N, ingen frysning)",
+      "freeze": false,
+      "scripts": {
+        "scratchpad/r4-diag3.ts": "68192a76d016d35f4a420a36dadc176b920e977a1d7af9540c2eabcdb487cbac",
+        "src/lib/quant/round4/ftmo.ts": "a0d98336e7d29d74a8bd920c36f2a88bbde24f928a058566336bacb2be420211"
+      }
+    },
+    {
+      "utc": "2026-11-17T18:23:41.867Z",
+      "purpose": "Kørsel 2 (FRYSNING): samme regler som kørsel 1; kode refaktoreret til scripts/round4-common.ts, F6b-partner holdes fast i følsomheder, LAB-register tilføjet",
+      "freeze": true,
+      "scripts": {
+        "scripts/round4-insample.ts": "1367a6bfdf8541cc281b2bb8b34b5cafcac024ae13efe84a1d60c86e14522fde",
+        "scripts/round4-common.ts": "f3914a5776e8af64aa604f3d9b79b5024f95e3b8cc6e6c2bc5ac97b04a36a819",
+        "src/lib/quant/round4/data.ts": "8fa312d67e72d1f07bb657ea557a91fcd3329c275cb707741dca5fa28d583582",
+        "src/lib/quant/round4/rates.ts": "f3dbdbc8b4fd7e3f5f4d70ca10da2ce7f22a50658479385dbefd81209336c7be",
+        "src/lib/quant/round4/costs.ts": "a2b74ec25158864bf778128d38086ae59c304ba84a26364b0406bcd30d1fc64c",
+        "src/lib/quant/round4/c1.ts": "10f3c499403aae4975e4c39f771d403510952627e20061184eddc790e92922ef",
+        "src/lib/quant/round4/stream.ts": "c5f13374c07e2324756c01ad964b10714a20cd693cda9b65f18aa5434dd4afa7",
+        "src/lib/quant/round4/strategies.ts": "83926cb225a36842101689263b60978bc76953fe0b6a9ddf478358acd432d508",
+        "src/lib/quant/round4/stats.ts": "85ae51ed7889fd07f84354ba665610181a31e9c69c0ee79f77d7fd59aeaf96c4",
+        "src/lib/quant/round4/ftmo.ts": "a0d98336e7d29d74a8bd920c36f2a88bbde24f928a058566336bacb2be420211"
+      },
+      "data": {
+        ".data/td-daily/insample/manifest.json": "87120e84c502c0ef1f66102df9003815b69378608aa88e3aca48939de81f812f",
+        ".data/bars.json": "9d8a0cfafaa42111445df2f977c04e0caddfa87c4c0defee08d71c7f716b5354",
+        ".data/bars-holdout.json": "d61cf87d955c1110c11d091c3c3ad64ed8734dda0a15f58a26ee401dca7dc0a2",
+        ".data/bars-fresh.json": "dd251aa24f6e6041dcdc6d713e8ccf1e1a01d5fd614bb109d01c47d8ed31edbb",
+        ".data/rates/manifest.json": "655745b3f66567666e87a626c0ebab2dee66b72f79951bc681822f2f858e85c3"
+      }
+    },
+    {
+      "utc": "2026-11-17T18:30:55.260Z",
+      "purpose": "Deskriptiv (uden for gates, efter frysning): C1 med live-sizing + Wald E[N] for LAB",
+      "freeze": false,
+      "scripts": {
+        "scripts/round4-descriptive.ts": "19f3277bcc636009090a38ce84417998dbe352add18e89d1a8a66557b135cc52",
+        "scripts/round4-common.ts": "a590286124b16d1060ff15f15a12e4812d21ed2b6aa4d3d7de627e18ffb034fb",
+        "src/lib/research/portfolio.ts": "885636096fb844152dbd9ad926896f9835c9f1673dd80a62dcde101e7c2d1021"
+      }
+    },
+    {
+      "utc": "2026-11-17T18:32:45.026Z",
+      "purpose": "Kodevalidering: hold-out-kernen kørt på in-sample TD 2012–2016 som pseudo-hold-out (ingen hold-out-data, one-look-vagten urørt)",
+      "freeze": false,
+      "scripts": {
+        "scratchpad/r4-holdout-smoke.ts": "f13725b1355232b99f43e2f53f70ed9b343eacbb8183b72b0564eff5d964a81c",
+        "scripts/round4-holdout-core.ts": "d7a4df6fbe9568eb52b8ba96912ec55a336f259fdc23f1212d411445ab759cc6"
+      }
+    },
+    {
+      "utc": "2026-11-18T06:09:44.910Z",
+      "purpose": "descriptive export: lab-surface.json (12m rullende Sharpe, in-sample, samme strømme som frysningen)",
+      "freeze": false,
+      "scripts": {
+        "scripts/round4-surface.ts": "79a784868cd43a21519cf3fb87f80e29203097d04ce0e9532eaafc34f4d6c9d0",
+        "scripts/round4-common.ts": "a590286124b16d1060ff15f15a12e4812d21ed2b6aa4d3d7de627e18ffb034fb"
+      }
+    },
+    {
+      "utc": "2026-11-26T22:35:35.581Z",
+      "purpose": "descriptive export: lab-surface.json (12m rullende Sharpe, in-sample, samme strømme som frysningen)",
+      "freeze": false,
+      "scripts": {
+        "scripts/round4-surface.ts": "fb03f1edb7388bd83ffdaea9eba9ccce665ac954f72e931bbde5b91d8a55bc6e",
+        "scripts/round4-common.ts": "a590286124b16d1060ff15f15a12e4812d21ed2b6aa4d3d7de627e18ffb034fb"
+      }
+    }
+  ]
+}

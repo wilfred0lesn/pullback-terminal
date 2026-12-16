@@ -1,0 +1,28 @@
+{
+  "title": "FTMO-QS · forhåndsregistrerede forward-kandidater",
+  "version": 1,
+  "registeredUtc": "2026-11-16T23:30:00Z",
+  "registeredBy": "Quant (Claude, wilfred-a6) efter godkendelse fra head-master",
+  "statement": "Kandidater og beslutningsregler er forseglet, før nogen forward-handel er set. Ingen kandidat tages i brug før reglen er opfyldt på forward-data alene; de data kandidaten blev fundet på, tæller ikke.",
+  "startDate": "2026-11-14",
+  "universe": "De 20 LIVE_SYMBOLS, modelhandler (ikke journal).",
+
+  "candidates": [
+    {
+      "id": "X1-exit-sma9",
+      "change": "exitLen 7 → 9. Alt andet som C1.",
+      "origin": "Runde 3: samme retning i træning, hold-out og friske par (samlet parret t 2.35, n 618), men den forhåndsregistrerede grænse på friske data blev ikke nået (t 0.79 < 1.0). Fundet blandt ca. 60 afprøvede varianter, så den tidligere evidens er selektionsbiased.",
+      "metric": "Parret forskel d = R(exitLen 9) − R(exitLen 7) for hver forward-handel med samme signal (entry er identisk; kun exit kan afvige). Handler hvor exit er ens giver d = 0 og tæller med.",
+      "decision": {
+        "minPairs": 60,
+        "minChanged": 30,
+        "adoptIf": "mean(d) > 0 OG ensidet parret t >= 1.645",
+        "rejectIf": "mean(d) <= 0 når minPairs er nået",
+        "otherwise": "fortsæt indsamling; ingen ændring",
+        "maxLookTimes": "Der må kigges løbende, men kun beslutningen ved første opfyldelse af minPairs og derefter hver 30. ekstra handel tæller (højst 5 kig). Efter 5 kig uden adopt: afvis.",
+        "why": "1.645 = ensidet 5 %-niveau på data, kandidaten aldrig har set. Den tidligere evidens tæller ikke, fordi den er fundet ved søgning blandt mange varianter (deflation ukendt). 60 par er nok til, at CLT holder for R-forskelle (de er stærkt koncentrerede omkring 0 med enkelte større udslag), og ca. 30 ændrede exits giver en meningsfuld test. Med ca. 27 handler/år svarer det til ca. 2–3 år. Højst 5 kig med 30 handlers mellemrum holder den samlede falsk-positiv-rate omkring 10 % i stedet for at lade den vokse ubegrænset."
+      }
+    }
+  ],
+  "notesFromQuantGuild": "Ingen idé fra Quant Guild-noterne opfyldte kravene til en kandidat (alle relevante idéer var enten regime-/vol-filtre, som allerede er forkastet i runde 3, eller prognosemodeller uden økonomisk begrundelse)."
+}

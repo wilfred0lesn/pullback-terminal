@@ -1,0 +1,57 @@
+{
+  "title": "FTMO-QS · forward-monitor for C1 · forhåndsregistreret",
+  "version": 1,
+  "registeredUtc": "2026-11-16T23:30:00Z",
+  "registeredBy": "Quant (Claude, wilfred-a6) efter godkendelse fra head-master",
+  "statement": "Alle parametre herunder er fastlagt og forseglet, FØR nogen forward-handel er beregnet eller set. De lokale bars slutter 2026-11-13, så der findes ingen forward-data i arbejdstræet på forseglingstidspunktet. Parametrene må ikke ændres efter at forward-handler er set; en ny version kræver en ny fil med ny dato, og den gamle beholdes.",
+  "baseProtocolHash": "d0d61fe2ae35fac97089aaa5004b28a68057a8d33432299275c9a32042a1c2ba",
+  "round3ProtocolHash": "3dcbc4b4207401c4b2da168f22049ac50011e3d7c951dcdb8845028f7f6747dc",
+
+  "strategy": "C1 som i DEFAULT_PARAMS (zIn 1.5, stopAtr 2.0, exitLen 7, øvrige som protokollen) med protokollens omkostninger (spread/kommission pr. par, swap 0,5 pip/nat, stop-slippage 0,5 pip).",
+  "forwardSample": {
+    "primary": "Alle modelhandler på de 20 LIVE_SYMBOLS (10 kernepar + 10 hold-out-par) med signaldato >= startDate, som er LUKKET. Uafhængigt af hvilke handler kontoen faktisk tog.",
+    "startDate": "2026-11-14",
+    "why": "Første handelsdag efter de sidste bars i alle forskningsfiler (2026-11-13). Intet før den dato indgår.",
+    "secondary": "Journalhandler (r_mult) for den valgte konto med åbningsdato >= startDate vises separat og indgår IKKE i SPRT/KS.",
+    "execution": "Eksekveringsafvigelse = journal-R minus model-R for samme par og signaldato (match på symbol + signal_date). Vises som gennemsnit ± SE og n."
+  },
+
+  "benchmark": {
+    "source": "src/lib/quant/forward/oosBenchmark.ts, genereret af scripts/forward-benchmark.ts",
+    "dataHash": "55439f527215e44124c5fd50955d3c1cfe308957738c40645e24dd17aa67d031",
+    "n": 294,
+    "meanR": 0.03856,
+    "sdR": 0.70972,
+    "why": "C1's samlede out-of-sample (hold-out + friske par). Det er det eneste rene estimat af C1's edge, før forward-data findes."
+  },
+
+  "sprt": {
+    "test": "Walds sekventielle sandsynlighedskvotient-test på R pr. handel, normal tilnærmelse med kendt sigma.",
+    "mu0": 0.03856,
+    "mu1": -0.03856,
+    "sigma": 0.70972,
+    "alpha": 0.10,
+    "beta": 0.10,
+    "llrIncrement": "((mu1 - mu0) / sigma^2) * (r - (mu0 + mu1) / 2)",
+    "upperA": "ln((1 - beta) / alpha) = 2.1972 → 'evidens for tabt edge' (H1 accepteres)",
+    "lowerB": "ln(beta / (1 - alpha)) = -2.1972 → 'forenelig med backtest' (H0 accepteres)",
+    "between": "'for tidligt at sige'",
+    "rTruncation": "R klippes til [-3, +5] i LLR for at begrænse indflydelsen af enkelte gap-handler (påvirker ikke de viste gennemsnit).",
+    "expectedTrades": "Waldsk tilnærmelse E[N|H] = [P(accept H1)·A + P(accept H0)·B] / E[llr-increment | H]; vises ved siden af status sammen med forventede år = E[N] / handelsrate.",
+    "tradeRate": "Antal modelhandler på de 20 live-par med exit i de 3 kalenderår før startDate divideret med 3.",
+    "why": "Symmetriske hypoteser omkring 0 med afstand lig det målte OOS-edge: testen skelner 'edge som i backtest' fra 'lige så meget negativ'. α=β=0.10, fordi en falsk alarm og en overset alarm koster omtrent lige meget for en lille konto, og fordi strengere niveauer ville kræve > 10 år data."
+  },
+
+  "ks": {
+    "test": "Tosidet to-stikprøve Kolmogorov-Smirnov mellem forward-R og benchmark-R, asymptotisk p-værdi.",
+    "level": 0.05,
+    "minN": 20,
+    "why": "Opdager ændret FORM (fx flere fulde stop, færre små gevinster) selv når middelværdien ikke har flyttet sig. Under minN vises ingen p-værdi."
+  },
+
+  "display": {
+    "meanCI": "E[R] ± SE og 95 %-CI (t-fordeling ikke nødvendig ved n>=30; under 30 bruges normal med note).",
+    "rollingWindow": 30,
+    "noSignalChanges": "Monitoren er kun til information. Den må aldrig automatisk ændre signal, parametre, sizing eller univers."
+  }
+}

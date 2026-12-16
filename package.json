@@ -1,0 +1,39 @@
+{
+  "name": "ftmo-terminal",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "test": "tsx --test tests/*.test.ts",
+    "e2e": "node scripts/e2e-smoke.mjs",
+    "data:fetch": "tsx scripts/fetch-history.ts",
+    "data:build": "tsx scripts/build-bars.ts",
+    "data:seed": "tsx scripts/seed-supabase.ts",
+    "deploy": "vercel deploy --prod"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.119.0",
+    "jose": "^6.2.17",
+    "lightweight-charts": "^5.3.0",
+    "next": "16.4.6",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "server-only": "^0.0.1",
+    "web-push": "^3.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@types/web-push": "^3.6.4",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.6",
+    "supabase": "^3.1.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5",
+    "vercel": "^65.15.0"
+  }
+}

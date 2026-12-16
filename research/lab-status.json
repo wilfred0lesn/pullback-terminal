@@ -1,0 +1,132 @@
+{
+  "asOf": "2026-12-02",
+  "candidates": [
+    {
+      "id": "X1-exit-sma9",
+      "change": "exitLen 7 → 9. Alt andet som C1.",
+      "origin": "Runde 3: samme retning i træning, hold-out og friske par (samlet parret t 2.35, n 618), men den forhåndsregistrerede grænse på friske data blev ikke nået (t 0.79 < 1.0). Fundet blandt ca. 60 afprøvede varianter, så den tidligere evidens er selektionsbiased.",
+      "sealedUtc": "2026-11-16T23:30:00Z",
+      "sealHash": "838c52804c87751d2a14a1895e7d932908d33138d62f96de58e83a7f1d27f69d",
+      "metric": "paired",
+      "unit": "R",
+      "rule": {
+        "minPairs": 60,
+        "minChanged": 30,
+        "threshold": 1.645,
+        "maxLooks": 5
+      },
+      "progress": {
+        "n": 0,
+        "nChanged": 0,
+        "looksUsed": 0,
+        "nextLookAt": 60,
+        "perYear": 27,
+        "lastLookN": null
+      },
+      "est": {
+        "mean": 0,
+        "se": 0,
+        "t": 0
+      },
+      "status": "skygge",
+      "reason": "Ingen forward-handler endnu (data til 2026-12-02). Venter på første kig ved 60 par.",
+      "history": []
+    },
+    {
+      "id": "R4-T15",
+      "change": "C1 med Moreira-Muir-vægt pr. handel (ω = min(2, σ̄²/RV), månedlig) — samme entries som C1.",
+      "sealedUtc": "2026-11-17T18:26:13.026Z",
+      "sealHash": "3b7cf5e97759fbb250588a5139ae4b81305d3d8c7d0ca3e5336905142da241ee",
+      "status": "skygge",
+      "progress": {
+        "n": 0,
+        "looksUsed": 0,
+        "nextLookAt": 60,
+        "llr": 0,
+        "lastLookN": null,
+        "perYear": 48.035853002688974,
+        "nChanged": 0
+      },
+      "est": {
+        "mean": 0,
+        "se": 0,
+        "t": 0
+      },
+      "origin": "Runde 4 in-sample 2014–2026: Sharpe 0.41, Romano-Wolf p 0.62, DSR 0.18; ikke adopterbar (gates ikke bestået). Parret in-sample: mean(d) 0.043R, t 1.88, n 587.",
+      "metric": "paired",
+      "unit": "R",
+      "rule": {
+        "minPairs": 60,
+        "threshold": 1.645,
+        "maxLooks": 5
+      },
+      "reason": "Ingen forward-handler endnu (data til 2026-12-02). Venter på første kig ved 60 par.",
+      "history": []
+    },
+    {
+      "id": "R4-T21",
+      "change": "Lige-risiko 50/50 af C1 (med lag) og T16 (in-sample-bedste partner).",
+      "sealedUtc": "2026-11-17T18:26:13.026Z",
+      "sealHash": "3b7cf5e97759fbb250588a5139ae4b81305d3d8c7d0ca3e5336905142da241ee",
+      "status": "skygge",
+      "progress": {
+        "n": 0,
+        "looksUsed": 0,
+        "nextLookAt": 1,
+        "llr": 0,
+        "lastLookN": null,
+        "perYear": 12
+      },
+      "est": {
+        "mean": 0,
+        "se": 0,
+        "t": 0
+      },
+      "origin": "Runde 4 in-sample 2014–2026: Sharpe 0.21, Romano-Wolf p 0.85, DSR 0.06; ikke adopterbar (gates ikke bestået). Måned (10 % vol): 0.12 pp ± 0.20.",
+      "metric": "standalone",
+      "unit": "pct_month",
+      "rule": {
+        "threshold": 1.645,
+        "maxLooks": 1000,
+        "sprt": {
+          "mu0": 0,
+          "mu1": 0.06222435185801334,
+          "sigma": 2.4894248236698724,
+          "alpha": 0.1,
+          "beta": 0.1
+        }
+      },
+      "reason": "Ingen forward-data endnu (data til 2026-12-02).",
+      "history": []
+    },
+    {
+      "id": "R4-T22",
+      "change": "C1 uændret på alle 28 par (8 ekstra par: EURNZD, GBPCAD, GBPNZD, AUDCAD, AUDCHF, NZDCAD, NZDCHF, CADCHF).",
+      "sealedUtc": "2026-11-17T18:26:13.026Z",
+      "sealHash": "3b7cf5e97759fbb250588a5139ae4b81305d3d8c7d0ca3e5336905142da241ee",
+      "status": "afvist",
+      "progress": {
+        "n": 0,
+        "looksUsed": 0,
+        "nextLookAt": 1,
+        "llr": 0,
+        "lastLookN": null,
+        "perYear": 14.305348072901106
+      },
+      "est": {
+        "mean": 0,
+        "se": 0,
+        "t": 0
+      },
+      "origin": "Runde 4 in-sample 2014–2026: Sharpe 0.30, Romano-Wolf p 0.73, DSR 0.10; ikke adopterbar (gates ikke bestået). De 8 ekstra par in-sample: E[R] -0.002, n 190.",
+      "metric": "standalone",
+      "unit": "R",
+      "rule": {
+        "threshold": 1.645,
+        "maxLooks": 1000
+      },
+      "reason": "Afvist ved registrering: in-sample E[R] på de 8 ekstra par ≤ 0, så en SPRT mod en positiv kant kan ikke defineres.",
+      "history": []
+    }
+  ]
+}

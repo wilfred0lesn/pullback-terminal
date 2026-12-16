@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Prepared, not installed. Replaces ~/Library/LaunchAgents/com.ftmo-qs.lab-daily.plist when the job resumes. -->
+<plist version="1.0"><dict>
+  <key>Label</key><string>com.ftmo-qs.lab-daily</string>
+  <key>ProgramArguments</key><array><string>/Users/YOU/Library/Application Support/ftmo-qs-lab/current/scripts/lab-daily.sh</string></array>
+  <key>StartCalendarInterval</key><dict><key>Hour</key><integer>8</integer><key>Minute</key><integer>0</integer></dict>
+  <key>ProcessType</key><string>Background</string>
+</dict></plist>

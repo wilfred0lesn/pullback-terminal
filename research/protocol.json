@@ -1,0 +1,112 @@
+{
+  "title": "FTMO-QS · forhåndsregistreret forskningsprotokol",
+  "version": 1,
+  "registeredUtc": "2026-11-14T13:21:07Z",
+  "registeredBy": "junior quant (Claude)",
+  "statement": "Protokollen er skrevet, før nogen data for hold-out-parrene er hentet eller set. Kandidater, omkostninger, testkriterier og karakterskala ændres ikke, efter at hold-out er åbnet. Hold-out bruges præcis én gang.",
+
+  "trainingSet": {
+    "pairs": ["EURUSD", "GBPUSD", "USDJPY", "AUDUSD", "USDCAD", "USDCHF", "NZDUSD", "EURJPY", "GBPJPY", "EURGBP"],
+    "period": "2013-05 → 2026-11 (NZDUSD 2020 →)",
+    "status": "allerede undersøgt i den første evaluering — betragtes som in-sample"
+  },
+  "holdoutSet": {
+    "pairs": ["EURCHF", "EURAUD", "EURCAD", "GBPCHF", "GBPAUD", "AUDNZD", "AUDJPY", "CADJPY", "CHFJPY", "NZDJPY"],
+    "period": "Twelve Data 2020-01 → 2026-11; AUDJPY og EURCHF desuden Dukascopy-datasættet 2012-11 → 2022-03",
+    "status": "forseglet ved registrering",
+    "caveat": "Parrene deler valutaer med træningsparrene og er derfor ikke fuldt uafhængige, men deres kursforløb er aldrig brugt til at vælge parametre."
+  },
+
+  "candidates": {
+    "C0": { "name": "Nuværende parametre (kontrol)", "zIn": 1.0, "stopAtr": 2.5, "exitLen": 5, "regimeThr": 0.3, "meanLen": 10, "atrLen": 20, "maxBars": 10 },
+    "C1": { "name": "Streng variant", "zIn": 1.5, "stopAtr": 2.0, "exitLen": 7, "regimeThr": 0.3, "meanLen": 10, "atrLen": 20, "maxBars": 10 },
+    "selectionNote": "C1 blev fundet som bedste af 108 varianter på træningsdata. Flere kandidater tilføjes ikke."
+  },
+
+  "costs": {
+    "spreadCommissionPipsPerSide": {
+      "EURUSD": 0.6, "USDJPY": 0.6,
+      "GBPUSD": 0.8, "AUDUSD": 0.8, "USDCAD": 0.8, "USDCHF": 0.8, "NZDUSD": 0.8,
+      "EURJPY": 0.9, "EURGBP": 0.9, "GBPJPY": 1.2,
+      "EURCHF": 1.0, "EURAUD": 1.2, "EURCAD": 1.2, "AUDJPY": 1.0, "CADJPY": 1.2,
+      "GBPCHF": 1.4, "GBPAUD": 1.6, "AUDNZD": 1.4, "CHFJPY": 1.4, "NZDJPY": 1.2
+    },
+    "swapPipsPerNight": 0.5,
+    "swapWednesdayTriple": true,
+    "stopSlippagePips": 0.5,
+    "note": "Swap modelleres som en symmetrisk omkostning i begge retninger (konservativt: i virkeligheden giver den ene retning ofte plus). Følsomhed vises for 0 / 0,5 / 1,0 pip pr. nat."
+  },
+
+  "tests": {
+    "primary": "C1 på hold-out: E[R] > 0 efter fulde omkostninger, ensidet t-test, Holm-korrigeret over {C0, C1}, alpha = 0,05",
+    "secondary": [
+      "C0 på hold-out (samme test)",
+      "Walk-forward: hvert år vælges den af C0/C1 med højest E[R] på træningsparrene til og med året før; det valgte handles næste år",
+      "Deflated Sharpe Ratio for C1 på træningsdata med N = 108 forsøg",
+      "Porteføljesimulering i dollar: CPPI, højst 2 åbne, højst én åben handel pr. valuta i samme retning, FTMO-regler"
+    ]
+  },
+
+  "gradingRubric": {
+    "note": "Karakterskalaen er fastlagt før hold-out åbnes og bruges uændret af senior-reviewet.",
+    "Profitabilitet (hold-out E[R] efter fulde omkostninger)": {
+      "A+": "E[R] ≥ +0,08R og PF ≥ 1,35 og ≥ 75 % af årene positive",
+      "A": "E[R] ≥ +0,06R og PF ≥ 1,25",
+      "B": "E[R] ≥ +0,04R og PF ≥ 1,15",
+      "C": "E[R] ≥ +0,02R",
+      "D": "E[R] ≥ 0",
+      "F": "E[R] < 0"
+    },
+    "Statistisk evidens": {
+      "A+": "Hold-out t ≥ 3,0 efter Holm og DSR ≥ 0,95",
+      "A": "Hold-out t ≥ 2,5 efter Holm og DSR ≥ 0,90",
+      "B": "Hold-out t ≥ 2,0 efter Holm",
+      "C": "Hold-out t ≥ 1,0",
+      "D": "Hold-out t ≥ 0",
+      "F": "Hold-out t < 0"
+    },
+    "Robusthed": {
+      "A+": "Positiv på hold-out OG walk-forward OG ≥ 80 % af nabovarianter positive på hold-out OG intet enkelt par eller år står for > 50 % af gevinsten",
+      "A": "Tre af de fire",
+      "B": "To af de fire",
+      "C": "Én af de fire",
+      "D": "Ingen, men positiv på træningsdata",
+      "F": "Negativ overalt"
+    },
+    "Risikostyring": {
+      "A+": "Porteføljesimulering i dollar uden FTMO-brud (inkl. gap-stress) + valutaregel + dagligt tabsloft overholdt + dokumenteret worst case",
+      "A": "Som A+, men uden gap-stress",
+      "B": "CPPI og faste stop, ingen porteføljesimulering",
+      "C": "Faste stop, ingen buffer-logik",
+      "D": "Uklare stop",
+      "F": "Ingen stop"
+    },
+    "Realisme i backtesten": {
+      "A+": "Omkostninger pr. par, swap, stop-slippage, gaps, data krydstjekket mod mæglerens/TradingViews kurser og samme eksekveringsregler som live",
+      "A": "Én af disse mangler",
+      "B": "To mangler",
+      "C": "Tre mangler",
+      "D": "Kun en fast omkostning",
+      "F": "Ingen omkostninger"
+    },
+    "Forskningsproces": {
+      "A+": "Forhåndsregistreret protokol, forseglet hold-out brugt én gang, korrektion for antal forsøg, walk-forward, reproducerbar kode med tests",
+      "A": "Én mangler",
+      "B": "To mangler",
+      "C": "Kun in-sample, men dokumenteret",
+      "D": "Udokumenteret",
+      "F": "Resultater kan ikke genskabes"
+    },
+    "Egnethed som FTMO-værktøj": {
+      "A+": "P(funded) ≥ 60 % under hold-out-estimeret edge og 0 historiske brud i rullende challenges og median ≤ 1,5 år",
+      "A": "P(funded) ≥ 50 % og 0 brud",
+      "B": "P(funded) ≥ 40 %",
+      "C": "P(funded) ≥ 30 %",
+      "D": "P(funded) ≥ 20 %",
+      "F": "P(funded) < 20 %"
+    },
+    "Samlet": "Vægtet gennemsnit med dobbelt vægt på profitabilitet og statistisk evidens; plus/minus efter skøn."
+  },
+
+  "stoppingRule": "Senior-review efter hver runde. Ændringer i signalets parametre efter hold-out er åbnet er ikke tilladt, fordi hold-out så ikke længere er uafhængig. Senere runder må kun forbedre proces, realisme, risikostyring og FTMO-brug. Når kun signal-afhængige karakterer mangler, stoppes processen og forklares."
+}

@@ -1,0 +1,69 @@
+{
+  "what": "Reconciliation of Twelve Data 1day (.data/td-daily/insample) against hourly data: TD 1h (.data/raw/td, 2020-02/2021-07 -> 2026-11-13) and GitHub MT h1 (.data/raw/github, 11 pairs, 2012-11 -> 2022-03). Counts, shares, hours and pip deviations only.",
+  "by": "backend",
+  "at": "2026-11-17",
+  "credits": 0,
+  "scripts": "scratchpad recon2.py + step1..step11.py (backend session); can be moved to scripts/ on request",
+  "close_convention_by_era": {
+    "25 pairs (all except EURUSD, GBPUSD, EURCAD)": [
+      {
+        "from": "2012-11",
+        "to": "~2014-11",
+        "close": "16:00 New York",
+        "evidence": "GitHub h1, 9 pairs, monthly median |close dev| 1-3 pips; NZDUSD + crosses have no hourly data before 2020"
+      },
+      {
+        "from": "~2014-12",
+        "to": "2022-11",
+        "close": "17:00 New York (NY close), dated by end day",
+        "evidence": "GitHub h1 + TD 1h by median dev (other feed: only 10-60% within 1 pip)"
+      },
+      {
+        "from": "2022-12",
+        "to": "2026-11",
+        "close": "07:00 Australia/Sydney = 20:00 UTC (Sydney DST, ~Oct-Apr) / 21:00 UTC (otherwise), dated by end day",
+        "evidence": "exact aggregate of TD 1h: 97.8% all four fields within 1 pip Tue-Fri, 100% from 2024-02-10"
+      }
+    ],
+    "EURUSD, GBPUSD, EURCAD": [
+      {
+        "from": "2012",
+        "to": "EURUSD 2022-09 / GBPUSD 2025-04 / EURCAD 2025-06",
+        "close": "DEFECT: close ~= open of the same bar (median |c-o| 1.1-1.5 pips vs range 65-90 pips). open = price at D 00:00 UTC, high/low = UTC day D, close = price at D 00:00 UTC (= the open)",
+        "evidence": "TD 1h and GitHub h1; median |open - prev close| 32-43 pips"
+      },
+      {
+        "from": "EURUSD 2022-12 / GBPUSD 2025-05 / EURCAD 2025-07",
+        "to": "2026-11",
+        "close": "07:00 Sydney, as the other pairs"
+      }
+    ],
+    "repair_tested": "bar' = (o(D), h(D), l(D), c' = o(next bar)) matches the 1h UTC-midnight window [D 00:00, next bar 00:00) at noise level (median 0.8-2.5 pips per field). Result is a UTC-midnight bar, 2-3 h before NY close."
+  },
+  "hypotheses_2023_2026_Tue_Fri_26_pairs_all4_within_1pip": {
+    "fixed 20:00 UTC dated by END day": 0.494,
+    "fixed 20:00 UTC dated by START day": 0.0,
+    "07:00 Sydney dated by END day": 0.978
+  },
+  "weekend_bars": {
+    "Sat bar (from 2024-02-10; EURUSD/EURCAD 2025-07-05, GBPUSD 2025-04-26)": "window [Fri 07:00 Sydney -> Sat 07:00 Sydney) = Fri 20/21 UTC -> Fri market close (2024-2025); in 2026 also Saturday weekend quotes",
+    "Sun bar (2026 only, 1232 bars pooled)": "window [Sat 20/21 UTC -> Sun 20/21 UTC): weekend quotes only (TD 1h has 29884 Sat + 24088 Sun hourly bars in 2026, none on Sat in 2020-2025)",
+    "Mon bar": "window [Sun 20/21 UTC -> Mon 20/21 UTC) (Sunday open -> Monday close), 100% exact",
+    "2022-12..2024-02 (Sydney boundary, no weekend bars)": "the Fri tail (Fri 20:00 -> 22:00 UTC in northern winter) is in no bar; std windows match 93%",
+    "all std windows from 2024-02-10": "Mon-Sun 3132-3822 bars each, 99.9-100% exact"
+  },
+  "fold_rule_candidate": "Sat -> Fri (high/low merged, close := Sat close); Sun -> Mon (open := Sun open, high/low merged). Gives one bar per weekday covering the whole week at the Sydney boundary. Exact in 2024-02..2025-12. In 2026 the folded bars contain weekend quotes, so daily bars alone cannot reproduce the old convention; only a rebuild from 1h with weekend hours excluded can. The Sydney boundary equals NY close in northern summer and is 2 h earlier in northern winter.",
+  "holidays": {
+    "weekday 25 Dec bars": 308,
+    "weekday 1 Jan bars": 303,
+    "hours in window 2023+": "0-7 (thin)",
+    "match 1h 2023+": "154/163",
+    "outliers |c - prev c| in units of median daily range": {
+      "EURCHF 2024-01-01": 9.1,
+      "CHFJPY 2024-01-01": 8.4,
+      "EURCAD 2021-01-01": 5.2
+    },
+    "EURCHF 2024-01-01": "identical to TD 1h (7 hours, 0.0 pip dev): source outlier, not an aggregation error"
+  },
+  "holdout_implication": "EURUSD/GBPUSD/EURCAD defect spans all of 2012-2022; it most likely also exists in 2001-2011. 25 pairs: 16:00 NY in 2012-2014; pre-2012 unknown."
+}

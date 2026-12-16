@@ -1,0 +1,22 @@
+{
+  "runs": [
+    {
+      "utc": "2026-11-18T06:08:43.873Z",
+      "reason": "first look",
+      "manifestSha": "e66352ab7d81c5e737f323c07e783e52001ab3b387c4a05832380e575ae6df0a",
+      "scripts": {
+        "scripts/round4-holdout.ts": "b6ba2264ec77fac07c50c1fe5b42cde62149747c097dafbbca0fd07a81c44bdf",
+        "scripts/round4-holdout-core.ts": "d7a4df6fbe9568eb52b8ba96912ec55a336f259fdc23f1212d411445ab759cc6",
+        "scripts/round4-common.ts": "a590286124b16d1060ff15f15a12e4812d21ed2b6aa4d3d7de627e18ffb034fb",
+        "src/lib/quant/round4/data.ts": "8fa312d67e72d1f07bb657ea557a91fcd3329c275cb707741dca5fa28d583582",
+        "src/lib/quant/round4/rates.ts": "f3dbdbc8b4fd7e3f5f4d70ca10da2ce7f22a50658479385dbefd81209336c7be",
+        "src/lib/quant/round4/costs.ts": "a2b74ec25158864bf778128d38086ae59c304ba84a26364b0406bcd30d1fc64c",
+        "src/lib/quant/round4/c1.ts": "10f3c499403aae4975e4c39f771d403510952627e20061184eddc790e92922ef",
+        "src/lib/quant/round4/stream.ts": "c5f13374c07e2324756c01ad964b10714a20cd693cda9b65f18aa5434dd4afa7",
+        "src/lib/quant/round4/strategies.ts": "83926cb225a36842101689263b60978bc76953fe0b6a9ddf478358acd432d508",
+        "src/lib/quant/round4/stats.ts": "85ae51ed7889fd07f84354ba665610181a31e9c69c0ee79f77d7fd59aeaf96c4",
+        "src/lib/quant/round4/ftmo.ts": "a0d98336e7d29d74a8bd920c36f2a88bbde24f928a058566336bacb2be420211"
+      }
+    }
+  ]
+}

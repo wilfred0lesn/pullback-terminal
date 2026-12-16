@@ -1,0 +1,408 @@
+//@version=6
+// ════════════════════════════════════════════════════════════════════════════════
+//  FTMO-QS Scanner · samme signal som FTMO-QS, for 20 par på én gang
+//  Version v2.5-xpgw5 · genereret af FTMO-QS Terminal 2026-11-16 22:04 UTC
+// ────────────────────────────────────────────────────────────────────────────────
+//  MODEL   Trend-pullback: z-grænse 1.5 × ATR20, stop 2.0 × ATR, exit når close krydser SMA7,
+//          tidsstop 10 dage, trendtærskel 0.3 (TSMOM 20/60/120 dage).
+//  RISIKO  25 % af bufferen pr. handel, højst 2.2 % af kontoen, højst 1 åbne handler
+//          og højst én åben handel pr. valuta i samme retning.
+//  KONTO   Standardkonto: $10,000 · Verification · balance $10,000 (eksempel).
+//  · Én tabel med alle par (signal fra seneste LUKKEDE dag)
+//  · Backtest pr. par + portefølje med omkostning pr. par, swap pr. nat (onsdag ×3) og stop-slippage
+//  · Én alert dækker alle par: opret med "Any alert() function call"
+//  Læg den på et Daily-chart (fx OANDA:EURUSD, D). Tabellen vises i sit eget panel under chartet.
+//  Hent altid den seneste version med PINE-knappen i terminalen, når modellen eller kontoen ændres.
+// ════════════════════════════════════════════════════════════════════════════════
+indicator("FTMO-QS Scanner", shorttitle = "FTMO-QS Scan", overlay = false)
+
+// ─── Inputs ─────────────────────────────────────────────────────────────────────
+G_SYM = "1 · Par (FX)"
+sym1  = input.symbol("OANDA:EURUSD", "Par 1", group = G_SYM)
+sym2  = input.symbol("OANDA:GBPUSD", "Par 2", group = G_SYM)
+sym3  = input.symbol("OANDA:USDJPY", "Par 3", group = G_SYM)
+sym4  = input.symbol("OANDA:AUDUSD", "Par 4", group = G_SYM)
+sym5  = input.symbol("OANDA:USDCAD", "Par 5", group = G_SYM)
+sym6  = input.symbol("OANDA:USDCHF", "Par 6", group = G_SYM)
+sym7  = input.symbol("OANDA:NZDUSD", "Par 7", group = G_SYM)
+sym8  = input.symbol("OANDA:EURJPY", "Par 8", group = G_SYM)
+sym9  = input.symbol("OANDA:GBPJPY", "Par 9", group = G_SYM)
+sym10 = input.symbol("OANDA:EURGBP", "Par 10", group = G_SYM)
+sym11 = input.symbol("OANDA:EURCHF", "Par 11", group = G_SYM)
+sym12 = input.symbol("OANDA:EURAUD", "Par 12", group = G_SYM)
+sym13 = input.symbol("OANDA:EURCAD", "Par 13", group = G_SYM)
+sym14 = input.symbol("OANDA:GBPCHF", "Par 14", group = G_SYM)
+sym15 = input.symbol("OANDA:GBPAUD", "Par 15", group = G_SYM)
+sym16 = input.symbol("OANDA:AUDNZD", "Par 16", group = G_SYM)
+sym17 = input.symbol("OANDA:AUDJPY", "Par 17", group = G_SYM)
+sym18 = input.symbol("OANDA:CADJPY", "Par 18", group = G_SYM)
+sym19 = input.symbol("OANDA:CHFJPY", "Par 19", group = G_SYM)
+sym20 = input.symbol("OANDA:NZDJPY", "Par 20", group = G_SYM)
+
+G_SIG = "2 · Signal (samme som FTMO-QS)"
+lb1       = input.int(20,  "TSMOM-lookbacks", minval = 2, group = G_SIG, inline = "lb")
+lb2       = input.int(60,  "",                minval = 2, group = G_SIG, inline = "lb")
+lb3       = input.int(120, "",                minval = 2, group = G_SIG, inline = "lb")
+volLen    = input.int(60, "Volatilitets-vindue", minval = 10, group = G_SIG)
+regimeThr = input.float(0.3, "Regime-tærskel (0–1)", minval = 0.0, maxval = 1.0, step = 0.05, group = G_SIG)
+meanLen   = input.int(10, "Middelværdi (SMA)", minval = 2, group = G_SIG)
+zIn       = input.float(1.5, "Pullback-dybde (× ATR)", minval = 0.1, step = 0.25, group = G_SIG)
+atrLen    = input.int(20, "ATR-længde", minval = 2, group = G_SIG)
+stopAtr   = input.float(2.0, "Katastrofe-stop (× ATR)", minval = 0.5, step = 0.25, group = G_SIG)
+exitLen   = input.int(7, "Exit: close krydser SMA", minval = 2, group = G_SIG)
+maxBars   = input.int(10, "Tidsstop (bars)", minval = 1, group = G_SIG)
+
+G_BT = "3 · Backtest"
+showBt   = input.bool(true, "Vis backtest-kolonner", group = G_BT)
+showVolP = input.bool(false, "Vis vol-percentil (ATR, 1 år · kun info)", group = G_BT, tooltip = "Ingen ekstra forespørgsler: beregnes i samme request.security som signalet. Påvirker ikke signaler.")
+btStart  = input.time(timestamp("01 Jan 2004 00:00 +0000"), "Backtest fra", group = G_BT)
+costPips = input.float(0.8, "Omkostning pr. side, ukendte par (pips)", minval = 0, step = 0.1, group = G_BT, tooltip = "Kendte par bruger terminalens omkostning pr. par.")
+swapPips = input.float(0.5, "Swap pr. nat (pips, onsdag ×3)", minval = 0, step = 0.1, group = G_BT, tooltip = "Trækkes fra i begge retninger (konservativt).")
+slipPips = input.float(0.5, "Ekstra slippage når stop rammes (pips)", minval = 0, step = 0.1, group = G_BT)
+
+G_RK = "4 · Din konto & risiko"
+liveBal    = input.float(10000.0, "Din balance nu ($)", group = G_RK, tooltip = "Opdatér efter hver lukket handel. En alert husker værdien fra da den blev oprettet.")
+liveOpen   = input.float(0.0, "Risiko i åbne handler ($)", minval = 0, group = G_RK, tooltip = "Sum af $-tab til stop i dine åbne handler.")
+acctSize   = input.float(10000.0, "Kontostørrelse ($)", minval = 100, group = G_RK)
+maxLossPct = input.float(10.0, "Max loss (%)", minval = 1, group = G_RK)
+safetyUsd  = input.float(15.0, "Sikkerhedsmargin over gulvet ($)", minval = 0, group = G_RK)
+dayLossPct = input.float(5.0, "Dagligt tabsloft (%)", minval = 1, group = G_RK, tooltip = "Samlet risiko holdes så lav, at alle åbne handler kan stoppe samme dag med 1R ekstra gap uden brud.")
+kCush      = input.float(25.0, "Risiko pr. handel (% af buffer)", minval = 1, maxval = 95, step = 1, group = G_RK) / 100.0
+capPct     = input.float(2.2, "Loft: maks risiko pr. handel (% af konto)", minval = 0.1, maxval = 5, step = 0.05, group = G_RK) / 100.0
+useStress  = input.bool(true, "Gap-sikring: tål 1R gap ud over stop", group = G_RK)
+fxLotUnits = input.float(100000.0, "Enheder pr. lot", minval = 1, group = G_RK)
+lotStep    = input.float(0.01, "Lot-step", minval = 0.0001, group = G_RK)
+dashPos    = input.string("Øverst højre", "Tabel-placering", options = ["Øverst højre", "Øverst venstre", "Nederst højre", "Nederst venstre"], group = G_RK)
+txtPick    = input.string("Lille", "Tekststørrelse", options = ["Normal", "Lille"], group = G_RK, tooltip = "Vælg Lille, hvis tabellen ikke kan være i panelet.")
+txtSize    = txtPick == "Lille" ? size.tiny : size.small
+
+// ─── Farver ─────────────────────────────────────────────────────────────────────
+C_BG     = color.new(#0B1220, 0)
+C_HEAD   = color.new(#1E293B, 0)
+C_BORDER = #334155
+C_TXT    = #E2E8F0
+C_MUTED  = #94A3B8
+C_UP     = #22C55E
+C_DN     = #F43F5E
+C_WARN   = #F59E0B
+C_ACC    = #38BDF8
+
+// ─── Signalmotor + backtest (kører i hvert pars egen daglige kontekst) ──────────
+f_tanh(float x) =>
+    float xc = math.max(math.min(x, 10.0), -10.0)
+    float e2 = math.exp(2.0 * xc)
+    (e2 - 1.0) / (e2 + 1.0)
+
+// sig: 1 = køb, -1 = sælg, 2 = luk long, -2 = luk short, 0 = intet
+f_engine(float pip, float costP) =>
+    float cost  = costP * pip
+    float swapC = swapPips * pip
+    float slip  = slipPips * pip
+    float r    = math.log(close / close[1])
+    float vol  = ta.stdev(r, volLen)
+    float t1   = f_tanh(math.log(close / close[lb1]) / (vol * math.sqrt(lb1)))
+    float t2   = f_tanh(math.log(close / close[lb2]) / (vol * math.sqrt(lb2)))
+    float t3   = f_tanh(math.log(close / close[lb3]) / (vol * math.sqrt(lb3)))
+    float sc   = (t1 + t2 + t3) / 3.0
+    float reg  = sc[1]
+    float a    = ta.atr(atrLen)
+    float m    = ta.sma(close, meanLen)
+    float ex   = ta.sma(close, exitLen)
+    float zz   = (close - m) / a
+    float vp   = ta.percentrank(a, 252)
+    bool  up   = not na(reg) and reg > regimeThr
+    bool  dn   = not na(reg) and reg < -regimeThr
+    bool  lS   = up and not na(zz) and zz < -zIn
+    bool  sS   = dn and not na(zz) and zz > zIn
+    var int   pos    = 0
+    var int   fill   = 0
+    var float stp    = na
+    var float dist   = na
+    var float entPx  = na
+    var bool  cnt    = false
+    var int   pendX  = 0
+    var int   nights = 0
+    var int   nT     = 0
+    var int   nW     = 0
+    var float sR     = 0.0
+    var float gW     = 0.0
+    var float gL     = 0.0
+    int   sig    = 0
+    bool  exited = false
+    float rDone  = na
+    // 1) Exit fra i går fyldes på dagens åbning
+    if pendX != 0
+        rDone := ((open - entPx) * pendX - 2.0 * cost - swapC * nights) / dist
+        pendX := 0
+    // 2) Entry fra i går fyldes på dagens åbning
+    if pos != 0 and bar_index == fill
+        entPx  := open
+        cnt    := time >= btStart
+        nights := 0
+    // 3) Stop intradag, ellers exit-signal ved close
+    if pos != 0 and bar_index >= fill
+        bool hit = pos > 0 ? low <= stp : high >= stp
+        if hit
+            float px = pos > 0 ? math.min(open, stp) - slip : math.max(open, stp) + slip
+            rDone := ((px - entPx) * pos - 2.0 * cost - swapC * nights) / dist
+            pos   := 0
+        else
+            // Positionen holdes over dagens close: swap (onsdag tæller tre nætter)
+            nights += dayofweek(time_close, "America/New_York") == dayofweek.wednesday ? 3 : 1
+            bool mX = pos > 0 ? close > ex : close < ex
+            bool tX = bar_index - fill >= maxBars
+            if mX or tX
+                sig    := pos > 0 ? 2 : -2
+                exited := true
+                pendX  := pos
+                pos    := 0
+    // 4) Nye signaler ved close
+    if pos == 0 and not exited
+        if lS
+            pos  := 1
+            fill := bar_index + 1
+            dist := stopAtr * a
+            stp  := close - dist
+            sig  := 1
+        else if sS
+            pos  := -1
+            fill := bar_index + 1
+            dist := stopAtr * a
+            stp  := close + dist
+            sig  := -1
+    // 5) Statistik
+    if not na(rDone) and cnt
+        nT += 1
+        sR += rDone
+        if rDone > 0
+            nW += 1
+            gW += rDone
+        else
+            gL -= rDone
+    [sig, pos, stp, zz, reg, close, nT, nW, sR, gW, gL, vp]
+
+f_pip(string sym) => str.contains(sym, "JPY") ? 0.01 : 0.0001
+
+f_name(string sym) =>
+    int p = str.pos(sym, ":")
+    na(p) ? sym : str.substring(sym, p + 1)
+
+// Omkostning pr. side (spread + kommission) pr. par — samme som terminalen
+f_costOf(string sym) =>
+    switch f_name(sym)
+        "EURUSD" => 0.6
+        "GBPUSD" => 0.8
+        "USDJPY" => 0.6
+        "AUDUSD" => 0.8
+        "USDCAD" => 0.8
+        "USDCHF" => 0.8
+        "NZDUSD" => 0.8
+        "EURJPY" => 0.9
+        "GBPJPY" => 1.2
+        "EURGBP" => 0.9
+        "EURCHF" => 1.0
+        "EURAUD" => 1.2
+        "EURCAD" => 1.2
+        "GBPCHF" => 1.4
+        "GBPAUD" => 1.6
+        "AUDNZD" => 1.4
+        "AUDJPY" => 1.0
+        "CADJPY" => 1.2
+        "CHFJPY" => 1.4
+        "NZDJPY" => 1.2
+        => costPips
+
+[sg1, ps1, st1, zz1, rg1, c1, n1, w1, r1, gw1, gl1, vp1] = request.security(sym1, "D", f_engine(f_pip(sym1), f_costOf(sym1)))
+[sg2, ps2, st2, zz2, rg2, c2, n2, w2, r2, gw2, gl2, vp2] = request.security(sym2, "D", f_engine(f_pip(sym2), f_costOf(sym2)))
+[sg3, ps3, st3, zz3, rg3, c3, n3, w3, r3, gw3, gl3, vp3] = request.security(sym3, "D", f_engine(f_pip(sym3), f_costOf(sym3)))
+[sg4, ps4, st4, zz4, rg4, c4, n4, w4, r4, gw4, gl4, vp4] = request.security(sym4, "D", f_engine(f_pip(sym4), f_costOf(sym4)))
+[sg5, ps5, st5, zz5, rg5, c5, n5, w5, r5, gw5, gl5, vp5] = request.security(sym5, "D", f_engine(f_pip(sym5), f_costOf(sym5)))
+[sg6, ps6, st6, zz6, rg6, c6, n6, w6, r6, gw6, gl6, vp6] = request.security(sym6, "D", f_engine(f_pip(sym6), f_costOf(sym6)))
+[sg7, ps7, st7, zz7, rg7, c7, n7, w7, r7, gw7, gl7, vp7] = request.security(sym7, "D", f_engine(f_pip(sym7), f_costOf(sym7)))
+[sg8, ps8, st8, zz8, rg8, c8, n8, w8, r8, gw8, gl8, vp8] = request.security(sym8, "D", f_engine(f_pip(sym8), f_costOf(sym8)))
+[sg9, ps9, st9, zz9, rg9, c9, n9, w9, r9, gw9, gl9, vp9] = request.security(sym9, "D", f_engine(f_pip(sym9), f_costOf(sym9)))
+[sg10, ps10, st10, zz10, rg10, c10, n10, w10, r10, gw10, gl10, vp10] = request.security(sym10, "D", f_engine(f_pip(sym10), f_costOf(sym10)))
+[sg11, ps11, st11, zz11, rg11, c11, n11, w11, r11, gw11, gl11, vp11] = request.security(sym11, "D", f_engine(f_pip(sym11), f_costOf(sym11)))
+[sg12, ps12, st12, zz12, rg12, c12, n12, w12, r12, gw12, gl12, vp12] = request.security(sym12, "D", f_engine(f_pip(sym12), f_costOf(sym12)))
+[sg13, ps13, st13, zz13, rg13, c13, n13, w13, r13, gw13, gl13, vp13] = request.security(sym13, "D", f_engine(f_pip(sym13), f_costOf(sym13)))
+[sg14, ps14, st14, zz14, rg14, c14, n14, w14, r14, gw14, gl14, vp14] = request.security(sym14, "D", f_engine(f_pip(sym14), f_costOf(sym14)))
+[sg15, ps15, st15, zz15, rg15, c15, n15, w15, r15, gw15, gl15, vp15] = request.security(sym15, "D", f_engine(f_pip(sym15), f_costOf(sym15)))
+[sg16, ps16, st16, zz16, rg16, c16, n16, w16, r16, gw16, gl16, vp16] = request.security(sym16, "D", f_engine(f_pip(sym16), f_costOf(sym16)))
+[sg17, ps17, st17, zz17, rg17, c17, n17, w17, r17, gw17, gl17, vp17] = request.security(sym17, "D", f_engine(f_pip(sym17), f_costOf(sym17)))
+[sg18, ps18, st18, zz18, rg18, c18, n18, w18, r18, gw18, gl18, vp18] = request.security(sym18, "D", f_engine(f_pip(sym18), f_costOf(sym18)))
+[sg19, ps19, st19, zz19, rg19, c19, n19, w19, r19, gw19, gl19, vp19] = request.security(sym19, "D", f_engine(f_pip(sym19), f_costOf(sym19)))
+[sg20, ps20, st20, zz20, rg20, c20, n20, w20, r20, gw20, gl20, vp20] = request.security(sym20, "D", f_engine(f_pip(sym20), f_costOf(sym20)))
+
+// ─── USD pr. prisenhed (quote-valuta → USD): ét opslag pr. valuta, uanset antal par ──
+float usdJPY = request.currency_rate("JPY", "USD")
+float usdCHF = request.currency_rate("CHF", "USD")
+float usdCAD = request.currency_rate("CAD", "USD")
+float usdGBP = request.currency_rate("GBP", "USD")
+float usdEUR = request.currency_rate("EUR", "USD")
+float usdAUD = request.currency_rate("AUD", "USD")
+float usdNZD = request.currency_rate("NZD", "USD")
+f_usd(string sym) =>
+    string q = str.substring(sym, str.length(sym) - 3)
+    switch q
+        "USD" => 1.0
+        "JPY" => usdJPY
+        "CHF" => usdCHF
+        "CAD" => usdCAD
+        "GBP" => usdGBP
+        "EUR" => usdEUR
+        "AUD" => usdAUD
+        "NZD" => usdNZD
+        => na
+
+float u1 = f_usd(sym1)
+float u2 = f_usd(sym2)
+float u3 = f_usd(sym3)
+float u4 = f_usd(sym4)
+float u5 = f_usd(sym5)
+float u6 = f_usd(sym6)
+float u7 = f_usd(sym7)
+float u8 = f_usd(sym8)
+float u9 = f_usd(sym9)
+float u10 = f_usd(sym10)
+float u11 = f_usd(sym11)
+float u12 = f_usd(sym12)
+float u13 = f_usd(sym13)
+float u14 = f_usd(sym14)
+float u15 = f_usd(sym15)
+float u16 = f_usd(sym16)
+float u17 = f_usd(sym17)
+float u18 = f_usd(sym18)
+float u19 = f_usd(sym19)
+float u20 = f_usd(sym20)
+
+// ─── Sizing (CPPI) ──────────────────────────────────────────────────────────────
+float softFloor = acctSize - acctSize * maxLossPct / 100.0 + safetyUsd
+float liveCush  = liveBal - softFloor - liveOpen
+float stressHeat = useStress ? acctSize * (dayLossPct - 0.15) / 100.0 / 2.2 : 1e15
+float liveRisk  = math.max(0.0, math.min(kCush * liveCush, capPct * acctSize, stressHeat - liveOpen))
+
+f_lots(float stp, float c, float usd) =>
+    float rpl = math.abs(c - stp) * usd * fxLotUnits
+    rpl > 0 ? math.floor(liveRisk / rpl / lotStep) * lotStep : na
+
+// ─── Alert: én besked med alle signaler ved daglig close ────────────────────────
+f_msg(string sym, int sg, float stp, float c, float usd) =>
+    string nm      = f_name(sym)
+    float  lots    = f_lots(stp, c, usd)
+    string lotsTxt = not na(lots) and lots >= lotStep ? str.tostring(lots, "0.00") + " lot (risiko $" + str.tostring(lots * math.abs(c - stp) * usd * fxLotUnits, "0.00") + ")" : "buffer for lille: spring over"
+    string out     = ""
+    if sg == 1
+        out := "▲ KØB " + nm + " · entry ≈ " + str.tostring(c, "#.#####") + " · STOP " + str.tostring(stp, "#.#####") + " · " + lotsTxt + "\n"
+    else if sg == -1
+        out := "▼ SÆLG " + nm + " · entry ≈ " + str.tostring(c, "#.#####") + " · STOP " + str.tostring(stp, "#.#####") + " · " + lotsTxt + "\n"
+    else if sg == 2
+        out := "✕ LUK LONG " + nm + "\n"
+    else if sg == -2
+        out := "✕ LUK SHORT " + nm + "\n"
+    out
+
+string msg = f_msg(sym1, sg1, st1, c1, u1) + f_msg(sym2, sg2, st2, c2, u2) + f_msg(sym3, sg3, st3, c3, u3) + f_msg(sym4, sg4, st4, c4, u4) + f_msg(sym5, sg5, st5, c5, u5) + f_msg(sym6, sg6, st6, c6, u6) + f_msg(sym7, sg7, st7, c7, u7) + f_msg(sym8, sg8, st8, c8, u8) + f_msg(sym9, sg9, st9, c9, u9) + f_msg(sym10, sg10, st10, c10, u10) + f_msg(sym11, sg11, st11, c11, u11) + f_msg(sym12, sg12, st12, c12, u12) + f_msg(sym13, sg13, st13, c13, u13) + f_msg(sym14, sg14, st14, c14, u14) + f_msg(sym15, sg15, st15, c15, u15) + f_msg(sym16, sg16, st16, c16, u16) + f_msg(sym17, sg17, st17, c17, u17) + f_msg(sym18, sg18, st18, c18, u18) + f_msg(sym19, sg19, st19, c19, u19) + f_msg(sym20, sg20, st20, c20, u20)
+if str.length(msg) > 0
+    alert("FTMO-QS Scanner · balance $" + str.tostring(liveBal, "0.00") + " · maks 1 åbne, én pr. valuta i samme retning\n" + msg, alert.freq_once_per_bar_close)
+
+plot(close, "Close", display = display.none)
+
+// ─── Tabel ──────────────────────────────────────────────────────────────────────
+f_pos(string s) =>
+    switch s
+        "Øverst venstre"  => position.top_left
+        "Nederst højre"   => position.bottom_right
+        "Nederst venstre" => position.bottom_left
+        => position.top_right
+
+var table scan = table.new(f_pos(dashPos), 11, 23, bgcolor = C_BG, frame_color = C_BORDER, frame_width = 1, border_color = C_BORDER, border_width = 1)
+
+f_cell(int col, int row, string t, color tc, color bg) =>
+    table.cell(scan, col, row, t, text_color = tc, text_size = txtSize, text_halign = col == 0 ? text.align_left : text.align_right, bgcolor = bg)
+
+f_stats(int row, int n, int w, float sr, float gw, float gl, color bg) =>
+    float er = n > 0 ? sr / n : na
+    float pf = gl > 0 ? gw / gl : na
+    f_cell(6, row, str.tostring(n), C_TXT, bg)
+    f_cell(7, row, n > 0 ? str.tostring(100.0 * w / n, "0") + "%" : "–", C_TXT, bg)
+    f_cell(8, row, na(er) ? "–" : (er >= 0 ? "+" : "") + str.tostring(er, "0.000") + "R", na(er) ? C_MUTED : er > 0 ? C_UP : C_DN, bg)
+    f_cell(9, row, na(pf) ? "–" : str.tostring(pf, "0.00"), na(pf) ? C_MUTED : pf > 1 ? C_UP : C_DN, bg)
+
+f_row(int row, string sym, int sg, int ps, float stp, float zz, float rg, float c, float usd, int n, int w, float sr, float gw, float gl, float vp) =>
+    string trTxt = na(rg) ? "n/a" : rg > regimeThr ? "OP" : rg < -regimeThr ? "NED" : "neutral"
+    color  trCol = na(rg) ? C_MUTED : rg > regimeThr ? C_UP : rg < -regimeThr ? C_DN : C_MUTED
+    string sTxt  = sg == 1 ? "▲ KØB" : sg == -1 ? "▼ SÆLG" : sg == 2 ? "✕ LUK long" : sg == -2 ? "✕ LUK short" : ps > 0 ? "i long" : ps < 0 ? "i short" : "afvent"
+    color  sCol  = sg == 1 ? C_UP : sg == -1 ? C_DN : sg == 2 or sg == -2 ? C_WARN : ps != 0 ? C_ACC : C_MUTED
+    bool   isNew = sg == 1 or sg == -1
+    float  lots  = isNew ? f_lots(stp, c, usd) : na
+    float  rUsd  = isNew ? nz(lots) * math.abs(c - stp) * usd * fxLotUnits : na
+    string lTxt  = isNew ? (not na(lots) and lots >= lotStep ? str.tostring(lots, "0.00") + " · $" + str.tostring(rUsd, "0.00") : "for lille") : "–"
+    string stTxt = ps != 0 ? str.tostring(stp, "#.#####") : "–"
+    f_cell(0, row, f_name(sym), C_TXT, C_BG)
+    f_cell(1, row, trTxt, trCol, C_BG)
+    f_cell(2, row, na(zz) ? "–" : str.tostring(zz, "0.00"), C_TXT, C_BG)
+    f_cell(3, row, sTxt, sCol, C_BG)
+    f_cell(4, row, stTxt, C_TXT, C_BG)
+    f_cell(5, row, lTxt, isNew ? C_TXT : C_MUTED, C_BG)
+    if showBt
+        f_stats(row, n, w, sr, gw, gl, C_BG)
+    if showVolP
+        f_cell(10, row, na(vp) ? "–" : str.tostring(vp, "0"), vp > 90 ? C_WARN : C_MUTED, C_BG)
+
+if barstate.islast
+    // Vis seneste LUKKEDE dag: det er dén, signalerne handles på
+    int k = barstate.isconfirmed ? 0 : 1
+    f_cell(0, 0, "Par", C_ACC, C_HEAD)
+    f_cell(1, 0, "Trend", C_ACC, C_HEAD)
+    f_cell(2, 0, "z", C_ACC, C_HEAD)
+    f_cell(3, 0, "Signal", C_ACC, C_HEAD)
+    f_cell(4, 0, "Stop", C_ACC, C_HEAD)
+    f_cell(5, 0, "Lots · risiko", C_ACC, C_HEAD)
+    if showBt
+        f_cell(6, 0, "Handler", C_ACC, C_HEAD)
+        f_cell(7, 0, "Win", C_ACC, C_HEAD)
+        f_cell(8, 0, "E[R]", C_ACC, C_HEAD)
+        f_cell(9, 0, "PF", C_ACC, C_HEAD)
+    if showVolP
+        f_cell(10, 0, "Vol-pct", C_ACC, C_HEAD)
+    f_row(1, sym1, sg1[k], ps1[k], st1[k], zz1[k], rg1[k], c1[k], u1[k], n1[k], w1[k], r1[k], gw1[k], gl1[k], vp1[k])
+    f_row(2, sym2, sg2[k], ps2[k], st2[k], zz2[k], rg2[k], c2[k], u2[k], n2[k], w2[k], r2[k], gw2[k], gl2[k], vp2[k])
+    f_row(3, sym3, sg3[k], ps3[k], st3[k], zz3[k], rg3[k], c3[k], u3[k], n3[k], w3[k], r3[k], gw3[k], gl3[k], vp3[k])
+    f_row(4, sym4, sg4[k], ps4[k], st4[k], zz4[k], rg4[k], c4[k], u4[k], n4[k], w4[k], r4[k], gw4[k], gl4[k], vp4[k])
+    f_row(5, sym5, sg5[k], ps5[k], st5[k], zz5[k], rg5[k], c5[k], u5[k], n5[k], w5[k], r5[k], gw5[k], gl5[k], vp5[k])
+    f_row(6, sym6, sg6[k], ps6[k], st6[k], zz6[k], rg6[k], c6[k], u6[k], n6[k], w6[k], r6[k], gw6[k], gl6[k], vp6[k])
+    f_row(7, sym7, sg7[k], ps7[k], st7[k], zz7[k], rg7[k], c7[k], u7[k], n7[k], w7[k], r7[k], gw7[k], gl7[k], vp7[k])
+    f_row(8, sym8, sg8[k], ps8[k], st8[k], zz8[k], rg8[k], c8[k], u8[k], n8[k], w8[k], r8[k], gw8[k], gl8[k], vp8[k])
+    f_row(9, sym9, sg9[k], ps9[k], st9[k], zz9[k], rg9[k], c9[k], u9[k], n9[k], w9[k], r9[k], gw9[k], gl9[k], vp9[k])
+    f_row(10, sym10, sg10[k], ps10[k], st10[k], zz10[k], rg10[k], c10[k], u10[k], n10[k], w10[k], r10[k], gw10[k], gl10[k], vp10[k])
+    f_row(11, sym11, sg11[k], ps11[k], st11[k], zz11[k], rg11[k], c11[k], u11[k], n11[k], w11[k], r11[k], gw11[k], gl11[k], vp11[k])
+    f_row(12, sym12, sg12[k], ps12[k], st12[k], zz12[k], rg12[k], c12[k], u12[k], n12[k], w12[k], r12[k], gw12[k], gl12[k], vp12[k])
+    f_row(13, sym13, sg13[k], ps13[k], st13[k], zz13[k], rg13[k], c13[k], u13[k], n13[k], w13[k], r13[k], gw13[k], gl13[k], vp13[k])
+    f_row(14, sym14, sg14[k], ps14[k], st14[k], zz14[k], rg14[k], c14[k], u14[k], n14[k], w14[k], r14[k], gw14[k], gl14[k], vp14[k])
+    f_row(15, sym15, sg15[k], ps15[k], st15[k], zz15[k], rg15[k], c15[k], u15[k], n15[k], w15[k], r15[k], gw15[k], gl15[k], vp15[k])
+    f_row(16, sym16, sg16[k], ps16[k], st16[k], zz16[k], rg16[k], c16[k], u16[k], n16[k], w16[k], r16[k], gw16[k], gl16[k], vp16[k])
+    f_row(17, sym17, sg17[k], ps17[k], st17[k], zz17[k], rg17[k], c17[k], u17[k], n17[k], w17[k], r17[k], gw17[k], gl17[k], vp17[k])
+    f_row(18, sym18, sg18[k], ps18[k], st18[k], zz18[k], rg18[k], c18[k], u18[k], n18[k], w18[k], r18[k], gw18[k], gl18[k], vp18[k])
+    f_row(19, sym19, sg19[k], ps19[k], st19[k], zz19[k], rg19[k], c19[k], u19[k], n19[k], w19[k], r19[k], gw19[k], gl19[k], vp19[k])
+    f_row(20, sym20, sg20[k], ps20[k], st20[k], zz20[k], rg20[k], c20[k], u20[k], n20[k], w20[k], r20[k], gw20[k], gl20[k], vp20[k])
+    if showBt
+        int   nAll  = n1[k] + n2[k] + n3[k] + n4[k] + n5[k] + n6[k] + n7[k] + n8[k] + n9[k] + n10[k] + n11[k] + n12[k] + n13[k] + n14[k] + n15[k] + n16[k] + n17[k] + n18[k] + n19[k] + n20[k]
+        int   wAll  = w1[k] + w2[k] + w3[k] + w4[k] + w5[k] + w6[k] + w7[k] + w8[k] + w9[k] + w10[k] + w11[k] + w12[k] + w13[k] + w14[k] + w15[k] + w16[k] + w17[k] + w18[k] + w19[k] + w20[k]
+        float rAll  = r1[k] + r2[k] + r3[k] + r4[k] + r5[k] + r6[k] + r7[k] + r8[k] + r9[k] + r10[k] + r11[k] + r12[k] + r13[k] + r14[k] + r15[k] + r16[k] + r17[k] + r18[k] + r19[k] + r20[k]
+        float gwAll = gw1[k] + gw2[k] + gw3[k] + gw4[k] + gw5[k] + gw6[k] + gw7[k] + gw8[k] + gw9[k] + gw10[k] + gw11[k] + gw12[k] + gw13[k] + gw14[k] + gw15[k] + gw16[k] + gw17[k] + gw18[k] + gw19[k] + gw20[k]
+        float glAll = gl1[k] + gl2[k] + gl3[k] + gl4[k] + gl5[k] + gl6[k] + gl7[k] + gl8[k] + gl9[k] + gl10[k] + gl11[k] + gl12[k] + gl13[k] + gl14[k] + gl15[k] + gl16[k] + gl17[k] + gl18[k] + gl19[k] + gl20[k]
+        f_cell(0, 21, "PORTEFØLJE", C_ACC, C_HEAD)
+        f_cell(1, 21, "", C_TXT, C_HEAD)
+        f_cell(2, 21, "", C_TXT, C_HEAD)
+        f_cell(3, 21, "", C_TXT, C_HEAD)
+        f_cell(4, 21, "", C_TXT, C_HEAD)
+        f_cell(5, 21, "", C_TXT, C_HEAD)
+        f_stats(21, nAll, wAll, rAll, gwAll, glAll, C_HEAD)
+    f_cell(0, 22, "Buffer", C_MUTED, C_HEAD)
+    f_cell(1, 22, "$" + str.tostring(liveCush, "#,##0.00"), liveCush > 0 ? C_TXT : C_DN, C_HEAD)
+    f_cell(2, 22, "Risiko", C_MUTED, C_HEAD)
+    f_cell(3, 22, "$" + str.tostring(liveRisk, "#,##0.00"), C_TXT, C_HEAD)
+    f_cell(4, 22, "Balance", C_MUTED, C_HEAD)
+    f_cell(5, 22, "$" + str.tostring(liveBal, "#,##0"), C_TXT, C_HEAD)
+    f_cell(6, 22, "Version", C_MUTED, C_HEAD)
+    f_cell(7, 22, "v2.5-xpgw5", C_MUTED, C_HEAD)

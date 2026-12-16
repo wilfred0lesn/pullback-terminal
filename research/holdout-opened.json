@@ -1,0 +1,12 @@
+{
+  "openedUtc": "2026-11-14T13:35:19.278Z",
+  "protocolHash": "d0d61fe2ae35fac97089aaa5004b28a68057a8d33432299275c9a32042a1c2ba",
+  "barsHash": "cd52ff7c0fdc4658d79ccd1825530dcbbb5b4741ef5731020af9b3b0589e769f",
+  "corrections": [
+    {
+      "utc": "2026-11-14T13:51:26.515Z",
+      "barsHash": "d61cf87d955c1110c11d091c3c3ad64ed8734dda0a15f58a26ee401dca7dc0a2",
+      "reason": "Rettet 7 isolerede forkerte åbningskurser i Twelve Data-timebars (fixBadOpens): GBPAUD 2022-09-26 01:00, 2024-08-06 21:00, 2024-08-14 21:00; NZDJPY 2024-08-13 21:00; CHFJPY 2024-08-05 21:00; EURAUD og AUDNZD 2024-08-06 21:00. Ingen kandidater, parametre eller omkostninger ændret."
+    }
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "title": "Runde 4 · LAB-register (forseglet ved frysning)",
+  "sealedUtc": "2026-11-17T18:26:13.026Z",
+  "frozenSha256": "3b7cf5e97759fbb250588a5139ae4b81305d3d8c7d0ca3e5336905142da241ee",
+  "schema": "src/lib/lab/types.ts (LabCandidate); pct_month i procentpoint ved 10 % vol",
+  "candidates": [
+    {
+      "id": "R4-T15",
+      "change": "C1 med Moreira-Muir-vægt pr. handel (ω = min(2, σ̄²/RV), månedlig) — samme entries som C1.",
+      "sealedUtc": "2026-11-17T18:26:13.026Z",
+      "sealHash": "3b7cf5e97759fbb250588a5139ae4b81305d3d8c7d0ca3e5336905142da241ee",
+      "status": "skygge",
+      "progress": {
+        "n": 0,
+        "looksUsed": 0,
+        "nextLookAt": 60,
+        "llr": 0,
+        "lastLookN": null,
+        "perYear": 48.035853002688974
+      },
+      "est": {
+        "mean": 0,
+        "se": 0,
+        "t": 0
+      },
+      "origin": "Runde 4 in-sample 2014–2026: Sharpe 0.41, Romano-Wolf p 0.62, DSR 0.18; ikke adopterbar (gates ikke bestået). Parret in-sample: mean(d) 0.043R, t 1.88, n 587.",
+      "metric": "paired",
+      "unit": "R",
+      "rule": {
+        "minPairs": 60,
+        "threshold": 1.645,
+        "maxLooks": 5
+      },
+      "reason": "Forseglet ved runde 4-frysning; ingen forward-data endnu."
+    },
+    {
+      "id": "R4-T21",
+      "change": "Lige-risiko 50/50 af C1 (med lag) og T16 (in-sample-bedste partner).",
+      "sealedUtc": "2026-11-17T18:26:13.026Z",
+      "sealHash": "3b7cf5e97759fbb250588a5139ae4b81305d3d8c7d0ca3e5336905142da241ee",
+      "status": "skygge",
+      "progress": {
+        "n": 0,
+        "looksUsed": 0,
+        "nextLookAt": 1,
+        "llr": 0,
+        "lastLookN": null,
+        "perYear": 12
+      },
+      "est": {
+        "mean": 0,
+        "se": 0,
+        "t": 0
+      },
+      "origin": "Runde 4 in-sample 2014–2026: Sharpe 0.21, Romano-Wolf p 0.85, DSR 0.06; ikke adopterbar (gates ikke bestået). Måned (10 % vol): 0.12 pp ± 0.20.",
+      "metric": "standalone",
+      "unit": "pct_month",
+      "rule": {
+        "threshold": 1.645,
+        "maxLooks": 1000,
+        "sprt": {
+          "mu0": 0,
+          "mu1": 0.06222435185801334,
+          "sigma": 2.4894248236698724,
+          "alpha": 0.1,
+          "beta": 0.1
+        }
+      },
+      "reason": "Forseglet ved runde 4-frysning; ingen forward-data endnu."
+    },
+    {
+      "id": "R4-T22",
+      "change": "C1 uændret på alle 28 par (8 ekstra par: EURNZD, GBPCAD, GBPNZD, AUDCAD, AUDCHF, NZDCAD, NZDCHF, CADCHF).",
+      "sealedUtc": "2026-11-17T18:26:13.026Z",
+      "sealHash": "3b7cf5e97759fbb250588a5139ae4b81305d3d8c7d0ca3e5336905142da241ee",
+      "status": "afvist",
+      "progress": {
+        "n": 0,
+        "looksUsed": 0,
+        "nextLookAt": 1,
+        "llr": 0,
+        "lastLookN": null,
+        "perYear": 14.305348072901106
+      },
+      "est": {
+        "mean": 0,
+        "se": 0,
+        "t": 0
+      },
+      "origin": "Runde 4 in-sample 2014–2026: Sharpe 0.30, Romano-Wolf p 0.73, DSR 0.10; ikke adopterbar (gates ikke bestået). De 8 ekstra par in-sample: E[R] -0.002, n 190.",
+      "metric": "standalone",
+      "unit": "R",
+      "rule": {
+        "threshold": 1.645,
+        "maxLooks": 1000
+      },
+      "reason": "Afvist ved registrering: in-sample E[R] på de 8 ekstra par ≤ 0, så en SPRT mod en positiv kant kan ikke defineres."
+    }
+  ]
+}

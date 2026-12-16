@@ -1,0 +1,68 @@
+{
+  "title": "LAB · driftslog (deskriptive eksporter og statusberegninger; ingen forsøg, tæller ikke i N)",
+  "runs": [
+    {
+      "utc": "2026-11-26T22:40:55.255Z",
+      "purpose": "descriptive export: lab-surface.json (12m rullende Sharpe, research-data + forward-bars, samme strømme som frysningen)",
+      "scripts": {
+        "scripts/round4-surface.ts": "0f7880053f6ca7e0cdfd1d9558cb2f377cb0cac1b75a5dd6d3517bb1fa861bc3",
+        "scripts/round4-common.ts": "a590286124b16d1060ff15f15a12e4812d21ed2b6aa4d3d7de627e18ffb034fb",
+        "scripts/lab-bars.ts": "2a5a398fa78a2a589c7918798092fe53b25ad27987485a83efc995e557263d9b"
+      }
+    },
+    {
+      "utc": "2026-11-26T22:41:37.704Z",
+      "purpose": "descriptive export: lab-surface.json (12m rullende Sharpe, research-data + forward-bars, samme strømme som frysningen)",
+      "scripts": {
+        "scripts/round4-surface.ts": "0f7880053f6ca7e0cdfd1d9558cb2f377cb0cac1b75a5dd6d3517bb1fa861bc3",
+        "scripts/round4-common.ts": "a590286124b16d1060ff15f15a12e4812d21ed2b6aa4d3d7de627e18ffb034fb",
+        "scripts/lab-bars.ts": "2a5a398fa78a2a589c7918798092fe53b25ad27987485a83efc995e557263d9b"
+      }
+    },
+    {
+      "utc": "2026-11-26T22:49:40.229Z",
+      "purpose": "descriptive export: lab-surface.json (12m rullende Sharpe, research-data + forward-bars, samme strømme som frysningen)",
+      "scripts": {
+        "scripts/round4-surface.ts": "0f7880053f6ca7e0cdfd1d9558cb2f377cb0cac1b75a5dd6d3517bb1fa861bc3",
+        "scripts/round4-common.ts": "a590286124b16d1060ff15f15a12e4812d21ed2b6aa4d3d7de627e18ffb034fb",
+        "scripts/lab-bars.ts": "2a5a398fa78a2a589c7918798092fe53b25ad27987485a83efc995e557263d9b"
+      }
+    },
+    {
+      "utc": "2026-12-03T21:01:17.478Z",
+      "purpose": "descriptive export: lab-surface.json (12m rullende Sharpe, research-data + forward-bars, samme strømme som frysningen)",
+      "scripts": {
+        "scripts/round4-surface.ts": "0f7880053f6ca7e0cdfd1d9558cb2f377cb0cac1b75a5dd6d3517bb1fa861bc3",
+        "scripts/round4-common.ts": "a590286124b16d1060ff15f15a12e4812d21ed2b6aa4d3d7de627e18ffb034fb",
+        "scripts/lab-bars.ts": "2a5a398fa78a2a589c7918798092fe53b25ad27987485a83efc995e557263d9b"
+      }
+    },
+    {
+      "utc": "2026-12-03T21:03:46.855Z",
+      "purpose": "descriptive export: lab-surface.json (12m rullende Sharpe, research-data + forward-bars, samme strømme som frysningen)",
+      "scripts": {
+        "scripts/round4-surface.ts": "0f7880053f6ca7e0cdfd1d9558cb2f377cb0cac1b75a5dd6d3517bb1fa861bc3",
+        "scripts/round4-common.ts": "a590286124b16d1060ff15f15a12e4812d21ed2b6aa4d3d7de627e18ffb034fb",
+        "scripts/lab-bars.ts": "2a5a398fa78a2a589c7918798092fe53b25ad27987485a83efc995e557263d9b"
+      }
+    },
+    {
+      "utc": "2026-12-03T21:04:39.183Z",
+      "purpose": "descriptive export: lab-surface.json (12m rullende Sharpe, research-data + forward-bars, samme strømme som frysningen)",
+      "scripts": {
+        "scripts/round4-surface.ts": "0f7880053f6ca7e0cdfd1d9558cb2f377cb0cac1b75a5dd6d3517bb1fa861bc3",
+        "scripts/round4-common.ts": "a590286124b16d1060ff15f15a12e4812d21ed2b6aa4d3d7de627e18ffb034fb",
+        "scripts/lab-bars.ts": "2a5a398fa78a2a589c7918798092fe53b25ad27987485a83efc995e557263d9b"
+      }
+    },
+    {
+      "utc": "2026-12-03T21:08:31.793Z",
+      "purpose": "descriptive export: lab-surface.json (12m rullende Sharpe, research-data + forward-bars, samme strømme som frysningen)",
+      "scripts": {
+        "scripts/round4-surface.ts": "0f7880053f6ca7e0cdfd1d9558cb2f377cb0cac1b75a5dd6d3517bb1fa861bc3",
+        "scripts/round4-common.ts": "a590286124b16d1060ff15f15a12e4812d21ed2b6aa4d3d7de627e18ffb034fb",
+        "scripts/lab-bars.ts": "2a5a398fa78a2a589c7918798092fe53b25ad27987485a83efc995e557263d9b"
+      }
+    }
+  ]
+}

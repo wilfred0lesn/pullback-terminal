@@ -1,0 +1,1510 @@
+{
+ "protocolSha256": "f9bdcaa7c831e466a8a14b78f03c294bbed0acc3b817cdd75bba321fc1a98762",
+ "frozenSha256": "3b7cf5e97759fbb250588a5139ae4b81305d3d8c7d0ca3e5336905142da241ee",
+ "manifestSha": "e66352ab7d81c5e737f323c07e783e52001ab3b387c4a05832380e575ae6df0a",
+ "utc": "2026-11-18T06:09:02.883Z",
+ "calendar": {
+  "from": "2001-01-02",
+  "to": "2011-12-30",
+  "days": 2855
+ },
+ "cleaning": {
+  "td": {
+   "EURUSD": {
+    "defectYears": [
+     "2011"
+    ],
+    "defectRepaired": 259,
+    "ohlc": 80,
+    "weekendFolded": 0,
+    "weekendDropped": 0,
+    "holidayFolded": 10,
+    "holidayDropped": 0
+   },
+   "GBPUSD": {
+    "defectYears": [
+     "2011"
+    ],
+    "defectRepaired": 258,
+    "ohlc": 62,
+    "weekendFolded": 0,
+    "weekendDropped": 0,
+    "holidayFolded": 10,
+    "holidayDropped": 0
+   },
+   "USDJPY": {
+    "defectYears": [],
+    "defectRepaired": 0,
+    "ohlc": 1,
+    "weekendFolded": 0,
+    "weekendDropped": 0,
+    "holidayFolded": 13,
+    "holidayDropped": 0
+   },
+   "AUDUSD": {
+    "defectYears": [],
+    "defectRepaired": 0,
+    "ohlc": 0,
+    "weekendFolded": 0,
+    "weekendDropped": 0,
+    "holidayFolded": 14,
+    "holidayDropped": 0
+   },
+   "USDCAD": {
+    "defectYears": [],
+    "defectRepaired": 0,
+    "ohlc": 0,
+    "weekendFolded": 0,
+    "weekendDropped": 0,
+    "holidayFolded": 13,
+    "holidayDropped": 0
+   },
+   "USDCHF": {
+    "defectYears": [],
+    "defectRepaired": 0,
+    "ohlc": 2,
+    "weekendFolded": 0,
+    "weekendDropped": 0,
+    "holidayFolded": 13,
+    "holidayDropped": 0
+   },
+   "NZDUSD": {
+    "defectYears": [],
+    "defectRepaired": 0,
+    "ohlc": 1,
+    "weekendFolded": 0,
+    "weekendDropped": 0,
+    "holidayFolded": 13,
+    "holidayDropped": 0
+   },
+   "EURJPY": {
+    "defectYears": [],
+    "defectRepaired": 0,
+    "ohlc": 1,
+    "weekendFolded": 0,
+    "weekendDropped": 0,
+    "holidayFolded": 12,
+    "holidayDropped": 0
+   },
+   "GBPJPY": {
+    "defectYears": [],
+    "defectRepaired": 0,
+    "ohlc": 1,
+    "weekendFolded": 0,
+    "weekendDropped": 0,
+    "holidayFolded": 12,
+    "holidayDropped": 0
+   },
+   "EURGBP": {
+    "defectYears": [],
+    "defectRepaired": 0,
+    "ohlc": 1,
+    "weekendFolded": 0,
+    "weekendDropped": 0,
+    "holidayFolded": 12,
+    "holidayDropped": 0
+   },
+   "EURCHF": {
+    "defectYears": [],
+    "defectRepaired": 0,
+    "ohlc": 2,
+    "weekendFolded": 0,
+    "weekendDropped": 0,
+    "holidayFolded": 12,
+    "holidayDropped": 0
+   },
+   "EURAUD": {
+    "defectYears": [],
+    "defectRepaired": 0,
+    "ohlc": 1,
+    "weekendFolded": 0,
+    "weekendDropped": 0,
+    "holidayFolded": 12,
+    "holidayDropped": 0
+   },
+   "EURCAD": {
+    "defectYears": [
+     "2011"
+    ],
+    "defectRepaired": 258,
+    "ohlc": 74,
+    "weekendFolded": 0,
+    "weekendDropped": 0,
+    "holidayFolded": 10,
+    "holidayDropped": 0
+   },
+   "GBPCHF": {
+    "defectYears": [],
+    "defectRepaired": 0,
+    "ohlc": 1,
+    "weekendFolded": 0,
+    "weekendDropped": 0,
+    "holidayFolded": 12,
+    "holidayDropped": 0
+   },
+   "GBPAUD": {
+    "defectYears": [],
+    "defectRepaired": 0,
+    "ohlc": 1,
+    "weekendFolded": 0,
+    "weekendDropped": 0,
+    "holidayFolded": 12,
+    "holidayDropped": 0
+   },
+   "AUDNZD": {
+    "defectYears": [],
+    "defectRepaired": 0,
+    "ohlc": 1,
+    "weekendFolded": 0,
+    "weekendDropped": 0,
+    "holidayFolded": 12,
+    "holidayDropped": 0
+   },
+   "AUDJPY": {
+    "defectYears": [],
+    "defectRepaired": 0,
+    "ohlc": 2,
+    "weekendFolded": 0,
+    "weekendDropped": 0,
+    "holidayFolded": 12,
+    "holidayDropped": 0
+   },
+   "CADJPY": {
+    "defectYears": [],
+    "defectRepaired": 0,
+    "ohlc": 2,
+    "weekendFolded": 0,
+    "weekendDropped": 0,
+    "holidayFolded": 12,
+    "holidayDropped": 0
+   },
+   "CHFJPY": {
+    "defectYears": [],
+    "defectRepaired": 0,
+    "ohlc": 0,
+    "weekendFolded": 0,
+    "weekendDropped": 0,
+    "holidayFolded": 12,
+    "holidayDropped": 0
+   },
+   "NZDJPY": {
+    "defectYears": [],
+    "defectRepaired": 0,
+    "ohlc": 0,
+    "weekendFolded": 0,
+    "weekendDropped": 0,
+    "holidayFolded": 12,
+    "holidayDropped": 0
+   },
+   "EURNZD": {
+    "defectYears": [],
+    "defectRepaired": 0,
+    "ohlc": 0,
+    "weekendFolded": 0,
+    "weekendDropped": 0,
+    "holidayFolded": 12,
+    "holidayDropped": 0
+   },
+   "GBPCAD": {
+    "defectYears": [],
+    "defectRepaired": 0,
+    "ohlc": 2,
+    "weekendFolded": 0,
+    "weekendDropped": 0,
+    "holidayFolded": 12,
+    "holidayDropped": 0
+   },
+   "GBPNZD": {
+    "defectYears": [],
+    "defectRepaired": 0,
+    "ohlc": 2,
+    "weekendFolded": 0,
+    "weekendDropped": 0,
+    "holidayFolded": 12,
+    "holidayDropped": 0
+   },
+   "AUDCAD": {
+    "defectYears": [],
+    "defectRepaired": 0,
+    "ohlc": 0,
+    "weekendFolded": 0,
+    "weekendDropped": 0,
+    "holidayFolded": 12,
+    "holidayDropped": 0
+   },
+   "AUDCHF": {
+    "defectYears": [],
+    "defectRepaired": 0,
+    "ohlc": 0,
+    "weekendFolded": 0,
+    "weekendDropped": 0,
+    "holidayFolded": 12,
+    "holidayDropped": 0
+   },
+   "NZDCAD": {
+    "defectYears": [],
+    "defectRepaired": 0,
+    "ohlc": 1,
+    "weekendFolded": 0,
+    "weekendDropped": 0,
+    "holidayFolded": 12,
+    "holidayDropped": 0
+   },
+   "NZDCHF": {
+    "defectYears": [],
+    "defectRepaired": 0,
+    "ohlc": 1,
+    "weekendFolded": 0,
+    "weekendDropped": 0,
+    "holidayFolded": 12,
+    "holidayDropped": 0
+   },
+   "CADCHF": {
+    "defectYears": [],
+    "defectRepaired": 0,
+    "ohlc": 1,
+    "weekendFolded": 0,
+    "weekendDropped": 0,
+    "holidayFolded": 12,
+    "holidayDropped": 0
+   }
+  },
+  "final": {
+   "EURUSD": {
+    "ohlc": 0,
+    "badClose": 5,
+    "extremeClipped": 1,
+    "gapsOver3": 2
+   },
+   "GBPUSD": {
+    "ohlc": 0,
+    "badClose": 0,
+    "extremeClipped": 0,
+    "gapsOver3": 0
+   },
+   "USDJPY": {
+    "ohlc": 0,
+    "badClose": 0,
+    "extremeClipped": 0,
+    "gapsOver3": 0
+   },
+   "AUDUSD": {
+    "ohlc": 0,
+    "badClose": 0,
+    "extremeClipped": 0,
+    "gapsOver3": 0
+   },
+   "USDCAD": {
+    "ohlc": 0,
+    "badClose": 0,
+    "extremeClipped": 0,
+    "gapsOver3": 0
+   },
+   "USDCHF": {
+    "ohlc": 0,
+    "badClose": 0,
+    "extremeClipped": 0,
+    "gapsOver3": 0
+   },
+   "NZDUSD": {
+    "ohlc": 0,
+    "badClose": 0,
+    "extremeClipped": 0,
+    "gapsOver3": 0
+   },
+   "EURJPY": {
+    "ohlc": 0,
+    "badClose": 0,
+    "extremeClipped": 0,
+    "gapsOver3": 0
+   },
+   "GBPJPY": {
+    "ohlc": 0,
+    "badClose": 0,
+    "extremeClipped": 0,
+    "gapsOver3": 0
+   },
+   "EURGBP": {
+    "ohlc": 0,
+    "badClose": 0,
+    "extremeClipped": 0,
+    "gapsOver3": 0
+   },
+   "EURCHF": {
+    "ohlc": 0,
+    "badClose": 0,
+    "extremeClipped": 0,
+    "gapsOver3": 0
+   },
+   "EURAUD": {
+    "ohlc": 0,
+    "badClose": 0,
+    "extremeClipped": 0,
+    "gapsOver3": 0
+   },
+   "EURCAD": {
+    "ohlc": 0,
+    "badClose": 0,
+    "extremeClipped": 0,
+    "gapsOver3": 1
+   },
+   "GBPCHF": {
+    "ohlc": 0,
+    "badClose": 0,
+    "extremeClipped": 0,
+    "gapsOver3": 0
+   },
+   "GBPAUD": {
+    "ohlc": 0,
+    "badClose": 1,
+    "extremeClipped": 0,
+    "gapsOver3": 0
+   },
+   "AUDNZD": {
+    "ohlc": 0,
+    "badClose": 0,
+    "extremeClipped": 0,
+    "gapsOver3": 0
+   },
+   "AUDJPY": {
+    "ohlc": 0,
+    "badClose": 0,
+    "extremeClipped": 0,
+    "gapsOver3": 0
+   },
+   "CADJPY": {
+    "ohlc": 0,
+    "badClose": 0,
+    "extremeClipped": 0,
+    "gapsOver3": 0
+   },
+   "CHFJPY": {
+    "ohlc": 0,
+    "badClose": 0,
+    "extremeClipped": 0,
+    "gapsOver3": 0
+   },
+   "NZDJPY": {
+    "ohlc": 0,
+    "badClose": 0,
+    "extremeClipped": 0,
+    "gapsOver3": 0
+   },
+   "EURNZD": {
+    "ohlc": 0,
+    "badClose": 0,
+    "extremeClipped": 0,
+    "gapsOver3": 0
+   },
+   "GBPCAD": {
+    "ohlc": 0,
+    "badClose": 0,
+    "extremeClipped": 0,
+    "gapsOver3": 0
+   },
+   "GBPNZD": {
+    "ohlc": 0,
+    "badClose": 0,
+    "extremeClipped": 0,
+    "gapsOver3": 0
+   },
+   "AUDCAD": {
+    "ohlc": 0,
+    "badClose": 0,
+    "extremeClipped": 0,
+    "gapsOver3": 0
+   },
+   "AUDCHF": {
+    "ohlc": 0,
+    "badClose": 1,
+    "extremeClipped": 0,
+    "gapsOver3": 0
+   },
+   "NZDCAD": {
+    "ohlc": 0,
+    "badClose": 0,
+    "extremeClipped": 0,
+    "gapsOver3": 0
+   },
+   "NZDCHF": {
+    "ohlc": 0,
+    "badClose": 0,
+    "extremeClipped": 0,
+    "gapsOver3": 0
+   },
+   "CADCHF": {
+    "ohlc": 0,
+    "badClose": 0,
+    "extremeClipped": 0,
+    "gapsOver3": 0
+   }
+  },
+  "dataQualityStop": {
+   "EURUSD": {
+    "share": 0.029893924783027964,
+    "threshold": 0.005,
+    "excluded": false
+   },
+   "GBPUSD": {
+    "share": 0.024928092042186004,
+    "threshold": 0.005,
+    "excluded": false
+   },
+   "USDJPY": {
+    "share": 0.010858143607705779,
+    "threshold": 0.005,
+    "excluded": false
+   },
+   "AUDUSD": {
+    "share": 0.0021015761821366026,
+    "threshold": 0.005,
+    "excluded": false
+   },
+   "USDCAD": {
+    "share": 0.0017513134851138354,
+    "threshold": 0.005,
+    "excluded": false
+   },
+   "USDCHF": {
+    "share": 0.005604203152364273,
+    "threshold": 0.005,
+    "excluded": false
+   },
+   "NZDUSD": {
+    "share": 0.0287215411558669,
+    "threshold": 0.005,
+    "excluded": false
+   },
+   "EURJPY": {
+    "share": 0,
+    "threshold": 0.005,
+    "excluded": false
+   },
+   "GBPJPY": {
+    "share": 0,
+    "threshold": 0.005,
+    "excluded": false
+   },
+   "EURGBP": {
+    "share": 0,
+    "threshold": 0.005,
+    "excluded": false
+   },
+   "EURCHF": {
+    "share": 0,
+    "threshold": 0.005,
+    "excluded": false
+   },
+   "EURAUD": {
+    "share": 0,
+    "threshold": 0.005,
+    "excluded": false
+   },
+   "EURCAD": {
+    "share": 0.03228915662650603,
+    "threshold": 0.005,
+    "excluded": false
+   },
+   "GBPCHF": {
+    "share": 0,
+    "threshold": 0.005,
+    "excluded": false
+   },
+   "GBPAUD": {
+    "share": 0,
+    "threshold": 0.005,
+    "excluded": false
+   },
+   "AUDNZD": {
+    "share": 0.0003502626970227671,
+    "threshold": 0.005,
+    "excluded": false
+   },
+   "AUDJPY": {
+    "share": 0.0003502626970227671,
+    "threshold": 0.005,
+    "excluded": false
+   },
+   "CADJPY": {
+    "share": 0,
+    "threshold": 0.005,
+    "excluded": false
+   },
+   "CHFJPY": {
+    "share": 0,
+    "threshold": 0.005,
+    "excluded": false
+   },
+   "NZDJPY": {
+    "share": 0.0007005253940455342,
+    "threshold": 0.005,
+    "excluded": false
+   },
+   "EURNZD": {
+    "share": 0,
+    "threshold": 0.005,
+    "excluded": false
+   },
+   "GBPCAD": {
+    "share": 0.0003502626970227671,
+    "threshold": 0.005,
+    "excluded": false
+   },
+   "GBPNZD": {
+    "share": 0,
+    "threshold": 0.005,
+    "excluded": false
+   },
+   "AUDCAD": {
+    "share": 0,
+    "threshold": 0.005,
+    "excluded": false
+   },
+   "AUDCHF": {
+    "share": 0.0003502626970227671,
+    "threshold": 0.005,
+    "excluded": false
+   },
+   "NZDCAD": {
+    "share": 0,
+    "threshold": 0.005,
+    "excluded": false
+   },
+   "NZDCHF": {
+    "share": 0,
+    "threshold": 0.005,
+    "excluded": false
+   },
+   "CADCHF": {
+    "share": 0,
+    "threshold": 0.005,
+    "excluded": false
+   }
+  },
+  "excluded": [],
+  "defectYears": {
+   "EURUSD": [
+    "2011"
+   ],
+   "GBPUSD": [
+    "2011"
+   ],
+   "EURCAD": [
+    "2011"
+   ]
+  }
+ },
+ "caveats": [
+  "Grænsetesten (in-sample) lå uden for tolerance i begge æraer (TD mod NY-close: ΔE[R] 0.05–0.14 R), så hold-out (TD 1day) siger mindre om live-C1 (NY-close) end ønsket.",
+  "C1 er 'delvist set i aggregat (TradingView 2004 →); parametre ikke tunet på det'.",
+  "F1–F5 og B1–B4: konsistenstjek – 2001–2011 er litteraturens egen stikprøve.",
+  "Hold-outs dagsgrænse er ukendt (sandsynligvis NY16/NY17); defektår (R2c) og datakvalitets-stop (R2h) er anvendt automatisk og rapporteret her."
+ ],
+ "liveSizingC1Descriptive": {
+  "starts12": 96,
+  "starts24": 84,
+  "M1_6": 0,
+  "M1_12": 0,
+  "M2_6": 0,
+  "M2_12": 0,
+  "M4": -0.008601190476190465,
+  "pDaily12": 0,
+  "pMax12": 0,
+  "pDead12": 0,
+  "worstDay50": 2.2201597533932182,
+  "worstDay95": 2.5873996294008794,
+  "worstDay99": 2.5873996294008794,
+  "takenPerYear": 15.516630664785742
+ },
+ "streams": {
+  "T01": {
+   "from": "2002-07-01",
+   "to": "2011-12-30",
+   "sizing": {
+    "sigmaCap": 0.05,
+    "kappa": 1
+   },
+   "tNW": -0.9786795468764862,
+   "pNW": 0.8361308278891331,
+   "months": 117.52380952380952,
+   "trades": 391,
+   "testable": true,
+   "mean": -0.00008711340370435616,
+   "p": 0.8413158684131586,
+   "M2_12": 0,
+   "M4": -0.010189799999998889,
+   "sharpe": -0.29215680565703284,
+   "ftmo": {
+    "M1_6": 0,
+    "M1_12": 0,
+    "M2_6": 0,
+    "M2_12": 0,
+    "M3": 0,
+    "M4": -0.010189799999998889,
+    "pDaily": 0.0996,
+    "pMax": 0.0003,
+    "worstDay50": 0.02566391054926842,
+    "worstDay95": 0.3991321711755451,
+    "worstDay99": 0.3991322020570309,
+    "paths": 10000
+   },
+   "expR": -0.05494514671349017
+  },
+  "T02": {
+   "from": "2003-02-03",
+   "to": "2011-12-30",
+   "sizing": {
+    "sigmaCap": 0.08,
+    "kappa": 1
+   },
+   "tNW": -0.07152854158572303,
+   "pNW": 0.528511514101365,
+   "months": 110.23809523809524,
+   "trades": 763,
+   "testable": true,
+   "mean": -0.000022545064294046763,
+   "p": 0.53004699530047,
+   "M2_12": 0.0339,
+   "M4": -0.0065714140448063,
+   "sharpe": -0.02301125341537952,
+   "ftmo": {
+    "M1_6": 0.0543,
+    "M1_12": 0.1551,
+    "M2_6": 0.0063,
+    "M2_12": 0.0339,
+    "M3": 0.0024277503214665368,
+    "M4": -0.0065714140448063,
+    "pDaily": 0,
+    "pMax": 0,
+    "worstDay50": 0.021144027646675334,
+    "worstDay95": 0.026228591078924057,
+    "worstDay99": 0.029510660780950326,
+    "paths": 10000
+   }
+  },
+  "T03": {
+   "from": "2003-04-01",
+   "to": "2011-12-30",
+   "sizing": {
+    "sigmaCap": 0.08,
+    "kappa": 1
+   },
+   "tNW": 1.0850632599962977,
+   "pNW": 0.13894685893398773,
+   "months": 108.28571428571429,
+   "trades": 749,
+   "testable": true,
+   "mean": 0.00035344166628801545,
+   "p": 0.13608639136086392,
+   "M2_12": 0.0526,
+   "M4": -0.0047083077834857165,
+   "sharpe": 0.3499893444258219,
+   "ftmo": {
+    "M1_6": 0.0677,
+    "M1_12": 0.213,
+    "M2_6": 0.0085,
+    "M2_12": 0.0526,
+    "M3": 0.002955997475447008,
+    "M4": -0.0047083077834857165,
+    "pDaily": 0,
+    "pMax": 0,
+    "worstDay50": 0.021073070763199198,
+    "worstDay95": 0.026547741259021485,
+    "worstDay99": 0.030098466982136807,
+    "paths": 10000
+   }
+  },
+  "T04": {
+   "from": "2004-01-02",
+   "to": "2011-12-30",
+   "sizing": {
+    "sigmaCap": 0.08,
+    "kappa": 1
+   },
+   "tNW": -0.21939821732893183,
+   "pNW": 0.5868300323460018,
+   "months": 98.95238095238095,
+   "trades": 686,
+   "testable": true,
+   "mean": -0.00007466254432244027,
+   "p": 0.5973402659734026,
+   "M2_12": 0.011,
+   "M4": -0.0076649199924820055,
+   "sharpe": -0.07120664405104349,
+   "ftmo": {
+    "M1_6": 0.0244,
+    "M1_12": 0.099,
+    "M2_6": 0.0006,
+    "M2_12": 0.011,
+    "M3": 0.002168935075197054,
+    "M4": -0.0076649199924820055,
+    "pDaily": 0,
+    "pMax": 0,
+    "worstDay50": 0.021010670884617277,
+    "worstDay95": 0.027123137091265348,
+    "worstDay99": 0.030563309639319414,
+    "paths": 10000
+   }
+  },
+  "T05": {
+   "from": "2004-01-02",
+   "to": "2011-12-30",
+   "sizing": {
+    "sigmaCap": 0.08,
+    "kappa": 1
+   },
+   "tNW": 0.2389398948744931,
+   "pNW": 0.4055761445727877,
+   "months": 98.95238095238095,
+   "trades": 706,
+   "testable": true,
+   "mean": 0.00006174084218587331,
+   "p": 0.4092590740925907,
+   "M2_12": 0.023,
+   "M4": -0.007117936093671187,
+   "sharpe": 0.0782181077081169,
+   "ftmo": {
+    "M1_6": 0.0474,
+    "M1_12": 0.1383,
+    "M2_6": 0.0029,
+    "M2_12": 0.023,
+    "M3": 0.0022115598693186887,
+    "M4": -0.007117936093671187,
+    "pDaily": 0,
+    "pMax": 0,
+    "worstDay50": 0.020066546402821128,
+    "worstDay95": 0.02584443641599965,
+    "worstDay99": 0.03219288350161609,
+    "paths": 10000
+   }
+  },
+  "T06": {
+   "from": "2003-01-02",
+   "to": "2011-12-30",
+   "sizing": {
+    "sigmaCap": 0.08,
+    "kappa": 1
+   },
+   "tNW": 0.6298411909230992,
+   "pNW": 0.26439918897415404,
+   "months": 111.28571428571429,
+   "trades": 616,
+   "testable": true,
+   "mean": 0.00007849266433668325,
+   "p": 0.2806719328067193,
+   "M2_12": 0.0121,
+   "M4": -0.007025844501899175,
+   "sharpe": 0.184118596310478,
+   "ftmo": {
+    "M1_6": 0.0206,
+    "M1_12": 0.1293,
+    "M2_6": 0.0003,
+    "M2_12": 0.0121,
+    "M3": 0.0022111851587326547,
+    "M4": -0.007025844501899175,
+    "pDaily": 0,
+    "pMax": 0,
+    "worstDay50": 0.02373414953452957,
+    "worstDay95": 0.03998048761526074,
+    "worstDay99": 0.0414264201014084,
+    "paths": 10000
+   }
+  },
+  "T07": {
+   "from": "2003-01-02",
+   "to": "2011-12-30",
+   "sizing": {
+    "sigmaCap": 0.08,
+    "kappa": 1
+   },
+   "tNW": 1.4127852801238672,
+   "pNW": 0.07885948571602186,
+   "months": 111.28571428571429,
+   "trades": 471,
+   "testable": true,
+   "mean": 0.00023211894029436707,
+   "p": 0.07889211078892111,
+   "M2_12": 0.043,
+   "M4": -0.0038225614888307362,
+   "sharpe": 0.40604512854346486,
+   "ftmo": {
+    "M1_6": 0.0559,
+    "M1_12": 0.2534,
+    "M2_6": 0.0013,
+    "M2_12": 0.043,
+    "M3": 0.0030904648087143635,
+    "M4": -0.0038225614888307362,
+    "pDaily": 0,
+    "pMax": 0,
+    "worstDay50": 0.023271402085976223,
+    "worstDay95": 0.04103247329242532,
+    "worstDay99": 0.04301647929160912,
+    "paths": 10000
+   }
+  },
+  "T08": {
+   "from": "2003-01-02",
+   "to": "2011-12-30",
+   "sizing": {
+    "sigmaCap": 0.08,
+    "kappa": 1
+   },
+   "tNW": 0.466537029248006,
+   "pNW": 0.3204155910529465,
+   "months": 111.28571428571429,
+   "trades": 769,
+   "testable": true,
+   "mean": 0.00005468763623745895,
+   "p": 0.32296770322967705,
+   "M2_12": 0.0858,
+   "M4": -0.0033706483071685306,
+   "sharpe": 0.15847931705689686,
+   "ftmo": {
+    "M1_6": 0.1167,
+    "M1_12": 0.2722,
+    "M2_6": 0.0127,
+    "M2_12": 0.0858,
+    "M3": 0.0032290591379727676,
+    "M4": -0.0033706483071685306,
+    "pDaily": 0,
+    "pMax": 0,
+    "worstDay50": 0.02118816517572142,
+    "worstDay95": 0.030468321637720952,
+    "worstDay99": 0.03665233833354553,
+    "paths": 10000
+   }
+  },
+  "T09": {
+   "from": "2004-01-02",
+   "to": "2011-12-30",
+   "sizing": {
+    "sigmaCap": 0.08,
+    "kappa": 1
+   },
+   "tNW": 0.844529978199801,
+   "pNW": 0.1991866111430005,
+   "months": 98.95238095238095,
+   "trades": 366,
+   "testable": true,
+   "mean": 0.00009037433412723486,
+   "p": 0.18638136186381363,
+   "M2_12": 0.0147,
+   "M4": -0.006608267071557743,
+   "sharpe": 0.2728872255315628,
+   "ftmo": {
+    "M1_6": 0.0297,
+    "M1_12": 0.1499,
+    "M2_6": 0.0004,
+    "M2_12": 0.0147,
+    "M3": 0.0024728438704949246,
+    "M4": -0.006608267071557743,
+    "pDaily": 0,
+    "pMax": 0,
+    "worstDay50": 0.022009111757539945,
+    "worstDay95": 0.03551093329142285,
+    "worstDay99": 0.03698565514131569,
+    "paths": 10000
+   }
+  },
+  "T10": {
+   "from": "2003-04-01",
+   "to": "2011-12-30",
+   "sizing": {
+    "sigmaCap": 0.08,
+    "kappa": 1
+   },
+   "tNW": 1.6575386545548763,
+   "pNW": 0.04870529269216828,
+   "months": 108.28571428571429,
+   "trades": 434,
+   "testable": true,
+   "mean": 0.00015590921469164188,
+   "p": 0.048295170482951705,
+   "M2_12": 0.0331,
+   "M4": -0.004823137704349261,
+   "sharpe": 0.5256817283767392,
+   "ftmo": {
+    "M1_6": 0.0476,
+    "M1_12": 0.222,
+    "M2_6": 0.0011,
+    "M2_12": 0.0331,
+    "M3": 0.0027955130478629427,
+    "M4": -0.004823137704349261,
+    "pDaily": 0,
+    "pMax": 0,
+    "worstDay50": 0.021261226415270396,
+    "worstDay95": 0.03652690878463716,
+    "worstDay99": 0.03801236416192999,
+    "paths": 10000
+   }
+  },
+  "T11": {
+   "from": "2004-07-01",
+   "to": "2011-12-30",
+   "sizing": {
+    "sigmaCap": 0.08,
+    "kappa": 1
+   },
+   "tNW": 0.09409006814018338,
+   "pNW": 0.4625187443516786,
+   "months": 92.80952380952381,
+   "trades": 1302,
+   "testable": true,
+   "mean": 0.00010554526872140759,
+   "p": 0.45585441455854414,
+   "M2_12": 0.0089,
+   "M4": -0.007580886322530392,
+   "sharpe": 0.03181939613367853,
+   "ftmo": {
+    "M1_6": 0.0177,
+    "M1_12": 0.107,
+    "M2_6": 0.0001,
+    "M2_12": 0.0089,
+    "M3": 0.0020384227618347873,
+    "M4": -0.007580886322530392,
+    "pDaily": 0,
+    "pMax": 0,
+    "worstDay50": 0.02429040615677669,
+    "worstDay95": 0.03789154596098043,
+    "worstDay99": 0.039587640204273744,
+    "paths": 10000
+   }
+  },
+  "T12": {
+   "from": "2003-02-03",
+   "to": "2011-12-30",
+   "sizing": {
+    "sigmaCap": 0.08,
+    "kappa": 1
+   },
+   "tNW": -0.2767053160875645,
+   "pNW": 0.6089967409664834,
+   "months": 110.23809523809524,
+   "trades": 703,
+   "testable": true,
+   "mean": -0.000033531529512056836,
+   "p": 0.6038396160383962,
+   "M2_12": 0.0218,
+   "M4": -0.007376182283814994,
+   "sharpe": -0.08086770273447721,
+   "ftmo": {
+    "M1_6": 0.0548,
+    "M1_12": 0.1396,
+    "M2_6": 0.0029,
+    "M2_12": 0.0218,
+    "M3": 0.0021013344873674943,
+    "M4": -0.007376182283814994,
+    "pDaily": 0,
+    "pMax": 0,
+    "worstDay50": 0.022186344029902494,
+    "worstDay95": 0.029264753113197206,
+    "worstDay99": 0.03170777132303948,
+    "paths": 10000
+   }
+  },
+  "T13": {
+   "from": "2003-04-01",
+   "to": "2011-12-30",
+   "sizing": {
+    "sigmaCap": 0.08,
+    "kappa": 1
+   },
+   "tNW": 1.017978503502649,
+   "pNW": 0.15434410275921084,
+   "months": 108.28571428571429,
+   "trades": 662,
+   "testable": true,
+   "mean": 0.00012291793646224995,
+   "p": 0.15108489151084892,
+   "M2_12": 0.0338,
+   "M4": -0.005961715545351922,
+   "sharpe": 0.2867746563760363,
+   "ftmo": {
+    "M1_6": 0.0631,
+    "M1_12": 0.1972,
+    "M2_6": 0.0024,
+    "M2_12": 0.0338,
+    "M3": 0.002559245285940008,
+    "M4": -0.005961715545351922,
+    "pDaily": 0,
+    "pMax": 0,
+    "worstDay50": 0.023400640284150565,
+    "worstDay95": 0.031315457223174525,
+    "worstDay99": 0.03281169036896969,
+    "paths": 10000
+   }
+  },
+  "T14": {
+   "from": "2004-01-02",
+   "to": "2011-12-30",
+   "sizing": {
+    "sigmaCap": 0.08,
+    "kappa": 1
+   },
+   "tNW": -0.620260673799872,
+   "pNW": 0.7324569639100078,
+   "months": 98.95238095238095,
+   "trades": 553,
+   "testable": true,
+   "mean": -0.00008366352505901896,
+   "p": 0.7413258674132587,
+   "M2_12": 0.0087,
+   "M4": -0.008007142450751134,
+   "sharpe": -0.18296299377743494,
+   "ftmo": {
+    "M1_6": 0.0321,
+    "M1_12": 0.0921,
+    "M2_6": 0.0008,
+    "M2_12": 0.0087,
+    "M3": 0.001744755445484541,
+    "M4": -0.008007142450751134,
+    "pDaily": 0,
+    "pMax": 0,
+    "worstDay50": 0.022516235805300044,
+    "worstDay95": 0.0338712467933,
+    "worstDay99": 0.03738390951745729,
+    "paths": 10000
+   }
+  },
+  "T15": {
+   "from": "2002-09-02",
+   "to": "2011-12-30",
+   "sizing": {
+    "sigmaCap": 0.08,
+    "kappa": 1
+   },
+   "tNW": -0.8526436672791275,
+   "pNW": 0.8030715761918596,
+   "months": 115.38095238095238,
+   "trades": 415,
+   "testable": true,
+   "mean": -0.0001156904697943522,
+   "p": 0.8075192480751925,
+   "M2_12": 0,
+   "M4": -0.010232299999998877,
+   "sharpe": -0.27354796583347696,
+   "ftmo": {
+    "M1_6": 0,
+    "M1_12": 0.0002,
+    "M2_6": 0,
+    "M2_12": 0,
+    "M3": 0,
+    "M4": -0.010232299999998877,
+    "pDaily": 0.0958,
+    "pMax": 0.0006,
+    "worstDay50": 0.02628096223088494,
+    "worstDay95": 0.39945065986969375,
+    "worstDay99": 0.39945069515157294,
+    "paths": 10000
+   }
+  },
+  "T16": {
+   "from": "2004-03-01",
+   "to": "2011-12-30",
+   "sizing": {
+    "sigmaCap": 0.08,
+    "kappa": 1
+   },
+   "tNW": 0.4721873184000768,
+   "pNW": 0.31839655896294183,
+   "months": 97,
+   "trades": 686,
+   "testable": true,
+   "mean": 0.00021112510949831894,
+   "p": 0.31386861313868614,
+   "M2_12": 0.0463,
+   "M4": -0.005938668382363565,
+   "sharpe": 0.16201193506771455,
+   "ftmo": {
+    "M1_6": 0.078,
+    "M1_12": 0.1946,
+    "M2_6": 0.008,
+    "M2_12": 0.0463,
+    "M3": 0.0024484762297640596,
+    "M4": -0.005938668382363565,
+    "pDaily": 0,
+    "pMax": 0,
+    "worstDay50": 0.02176868861319803,
+    "worstDay95": 0.030784733756238025,
+    "worstDay99": 0.032499719640632474,
+    "paths": 10000
+   }
+  },
+  "T17": {
+   "from": "2003-03-03",
+   "to": "2011-12-30",
+   "sizing": {
+    "sigmaCap": 0.08,
+    "kappa": 1
+   },
+   "tNW": 0.6506297799690388,
+   "pNW": 0.2576426884891786,
+   "months": 109.28571428571429,
+   "trades": 616,
+   "testable": true,
+   "mean": 0.00009883484145580023,
+   "p": 0.2666733326667333,
+   "M2_12": 0.0241,
+   "M4": -0.006260547076079921,
+   "sharpe": 0.200726791486432,
+   "ftmo": {
+    "M1_6": 0.0403,
+    "M1_12": 0.1743,
+    "M2_6": 0.0005,
+    "M2_12": 0.0241,
+    "M3": 0.002518188335911037,
+    "M4": -0.006260547076079921,
+    "pDaily": 0,
+    "pMax": 0,
+    "worstDay50": 0.024569703829320888,
+    "worstDay95": 0.045813580092000206,
+    "worstDay99": 0.04621745405090816,
+    "paths": 10000
+   }
+  },
+  "T18": {
+   "from": "2004-03-01",
+   "to": "2011-12-30",
+   "sizing": {
+    "sigmaCap": 0.08,
+    "kappa": 1
+   },
+   "tNW": 0.6352928241974454,
+   "pNW": 0.26261866752451746,
+   "months": 97,
+   "trades": 366,
+   "testable": true,
+   "mean": 0.00007770087417935948,
+   "p": 0.251974802519748,
+   "M2_12": 0.0107,
+   "M4": -0.007318390542396298,
+   "sharpe": 0.20597978187865706,
+   "ftmo": {
+    "M1_6": 0.0255,
+    "M1_12": 0.1239,
+    "M2_6": 0.0005,
+    "M2_12": 0.0107,
+    "M3": 0.0020672430206900984,
+    "M4": -0.007318390542396298,
+    "pDaily": 0,
+    "pMax": 0,
+    "worstDay50": 0.02395634663992896,
+    "worstDay95": 0.03101915747173123,
+    "worstDay99": 0.03258633287897972,
+    "paths": 10000
+   }
+  },
+  "T19": {
+   "from": "2003-04-01",
+   "to": "2011-12-30",
+   "sizing": {
+    "sigmaCap": 0.08,
+    "kappa": 1
+   },
+   "tNW": -0.506512469345394,
+   "pNW": 0.6937515357657007,
+   "months": 108.28571428571429,
+   "trades": 703,
+   "testable": true,
+   "mean": -0.00007083027200905739,
+   "p": 0.6964303569643036,
+   "M2_12": 0.0124,
+   "M4": -0.007787625774788917,
+   "sharpe": -0.14143271289019163,
+   "ftmo": {
+    "M1_6": 0.0318,
+    "M1_12": 0.1065,
+    "M2_6": 0.0013,
+    "M2_12": 0.0124,
+    "M3": 0.0016443112655055937,
+    "M4": -0.007787625774788917,
+    "pDaily": 0,
+    "pMax": 0,
+    "worstDay50": 0.025124326195225644,
+    "worstDay95": 0.03595920055421964,
+    "worstDay99": 0.03857565567807064,
+    "paths": 10000
+   }
+  },
+  "T20": {
+   "from": "2004-07-01",
+   "to": "2011-12-30",
+   "sizing": {
+    "sigmaCap": 0.08,
+    "kappa": 1
+   },
+   "tNW": -0.5664904512738497,
+   "pNW": 0.714469823434092,
+   "months": 92.80952380952381,
+   "trades": 2420,
+   "testable": true,
+   "mean": -0.0005469112901063018,
+   "p": 0.7176282371762823,
+   "M2_12": 0,
+   "M4": -0.010756749999998825,
+   "sharpe": -0.20018069209923495,
+   "ftmo": {
+    "M1_6": 0,
+    "M1_12": 0,
+    "M2_6": 0,
+    "M2_12": 0,
+    "M3": 0,
+    "M4": -0.010756749999998825,
+    "pDaily": 0.1284,
+    "pMax": 0,
+    "worstDay50": 0.017591398589283158,
+    "worstDay95": 0.4008975682838438,
+    "worstDay99": 0.40325227998213076,
+    "paths": 10000
+   }
+  },
+  "T21": {
+   "from": "2004-09-01",
+   "to": "2011-12-30",
+   "sizing": {
+    "sigmaCap": 0.08,
+    "kappa": 1
+   },
+   "tNW": -0.2653461850892151,
+   "pNW": 0.6046285447478651,
+   "months": 90.71428571428571,
+   "trades": 1101,
+   "testable": true,
+   "mean": -0.0003759271797067431,
+   "p": 0.6108389161083891,
+   "M2_12": 0,
+   "M4": -0.010803993805922238,
+   "sharpe": -0.10145335060022062,
+   "ftmo": {
+    "M1_6": 0,
+    "M1_12": 0.0009,
+    "M2_6": 0,
+    "M2_12": 0,
+    "M3": 0.0023746271772728516,
+    "M4": -0.010803993805922238,
+    "pDaily": 0.129,
+    "pMax": 0.0005,
+    "worstDay50": 0.016509041343458986,
+    "worstDay95": 0.4034123844290366,
+    "worstDay99": 0.40682439904499834,
+    "paths": 10000
+   }
+  },
+  "T22": {
+   "from": "2002-07-01",
+   "to": "2011-12-30",
+   "sizing": {
+    "sigmaCap": 0.08,
+    "kappa": 1
+   },
+   "tNW": -0.8317429977989476,
+   "pNW": 0.7972230395312568,
+   "months": 117.52380952380952,
+   "trades": 525,
+   "testable": true,
+   "mean": -0.00009642207107104203,
+   "p": 0.7935206479352065,
+   "M2_12": 0,
+   "M4": -0.011956099999998674,
+   "sharpe": -0.25805054983636566,
+   "ftmo": {
+    "M1_6": 0,
+    "M1_12": 0,
+    "M2_6": 0,
+    "M2_12": 0,
+    "M3": 0,
+    "M4": -0.011956099999998674,
+    "pDaily": 0.1899,
+    "pMax": 0.0023,
+    "worstDay50": 0.02816678447123122,
+    "worstDay95": 0.393520715507076,
+    "worstDay99": 0.3935207228529487,
+    "paths": 10000
+   },
+   "expR": -0.045531727081291266
+  },
+  "T23": {
+   "from": "2003-02-03",
+   "to": "2011-12-30",
+   "sizing": {
+    "sigmaCap": 0.08,
+    "kappa": 1
+   },
+   "tNW": 1.4185207768423211,
+   "pNW": 0.07801943923836085,
+   "months": 110.23809523809524,
+   "trades": 396,
+   "testable": true,
+   "mean": 0.00010053958994713099,
+   "p": 0.0826917308269173,
+   "M2_12": 0.0084,
+   "M4": -0.007492032371607007,
+   "sharpe": 0.4617313382407375,
+   "ftmo": {
+    "M1_6": 0.0218,
+    "M1_12": 0.1074,
+    "M2_6": 0.0005,
+    "M2_12": 0.0084,
+    "M3": 0.0019117299897610893,
+    "M4": -0.007492032371607007,
+    "pDaily": 0,
+    "pMax": 0,
+    "worstDay50": 0.020565031907564868,
+    "worstDay95": 0.02994746369045609,
+    "worstDay99": 0.032078091134852715,
+    "paths": 10000
+   }
+  },
+  "CTRL": {
+   "from": "2002-07-01",
+   "to": "2011-12-30",
+   "sizing": {
+    "sigmaCap": 0.05,
+    "kappa": 1
+   },
+   "tNW": 0.24301837170279333,
+   "pNW": 0.40399563447906917,
+   "months": 117.52380952380952,
+   "trades": 400,
+   "testable": true,
+   "mean": 0.000018929263065182123,
+   "p": 0.3972602739726027,
+   "M2_12": 0,
+   "M4": -0.008497036743675673,
+   "sharpe": 0.06500842008329254,
+   "ftmo": {
+    "M1_6": 0.0004,
+    "M1_12": 0.0021,
+    "M2_6": 0,
+    "M2_12": 0,
+    "M3": 0.001329743498213438,
+    "M4": -0.008497036743675673,
+    "pDaily": 0,
+    "pMax": 0,
+    "worstDay50": 0.028447638532523967,
+    "worstDay95": 0.029586042717319128,
+    "worstDay99": 0.030034559909347225,
+    "paths": 10000
+   },
+   "expR": 0.011502219375535347
+  },
+  "B2": {
+   "from": "2004-01-02",
+   "to": "2011-12-30",
+   "sizing": {
+    "sigmaCap": 0.08,
+    "kappa": 1
+   },
+   "tNW": -0.6262972274234978,
+   "pNW": 0.7344400541568851,
+   "months": 98.95238095238095,
+   "trades": 686,
+   "testable": true,
+   "mean": -0.00022338102310664158,
+   "p": 0.7514248575142486,
+   "M2_12": 0.0084,
+   "M4": -0.007985147085715499,
+   "sharpe": -0.20830214501057814,
+   "ftmo": {
+    "M1_6": 0.0217,
+    "M1_12": 0.082,
+    "M2_6": 0.0006,
+    "M2_12": 0.0084,
+    "M3": 0.0018210284305825572,
+    "M4": -0.007985147085715499,
+    "pDaily": 0,
+    "pMax": 0,
+    "worstDay50": 0.02125873142039103,
+    "worstDay95": 0.027433194521815585,
+    "worstDay99": 0.03051057703786142,
+    "paths": 10000
+   }
+  },
+  "B3": {
+   "from": "2004-01-02",
+   "to": "2011-12-30",
+   "sizing": {
+    "sigmaCap": 0.08,
+    "kappa": 1
+   },
+   "tNW": -0.1003104272247617,
+   "pNW": 0.5399511171673078,
+   "months": 98.95238095238095,
+   "trades": 549,
+   "testable": true,
+   "mean": -0.00001344873252603901,
+   "p": 0.5545445455454454,
+   "M2_12": 0.0139,
+   "M4": -0.007586976815923667,
+   "sharpe": -0.03003005266890356,
+   "ftmo": {
+    "M1_6": 0.0335,
+    "M1_12": 0.1152,
+    "M2_6": 0.0015,
+    "M2_12": 0.0139,
+    "M3": 0.0019105302834698866,
+    "M4": -0.007586976815923667,
+    "pDaily": 0,
+    "pMax": 0,
+    "worstDay50": 0.02257075043475465,
+    "worstDay95": 0.03392599807325103,
+    "worstDay99": 0.03738390951745729,
+    "paths": 10000
+   }
+  },
+  "B4": {
+   "from": "2003-01-02",
+   "to": "2011-12-30",
+   "sizing": {
+    "sigmaCap": 0.08,
+    "kappa": 1
+   },
+   "tNW": -2.3096351687931578,
+   "pNW": 0.9895458460738019,
+   "months": 111.28571428571429,
+   "trades": 769,
+   "testable": true,
+   "mean": -0.0002667424854636915,
+   "p": 0.9919008099190081,
+   "M2_12": 0.0217,
+   "M4": -0.00796675221186445,
+   "sharpe": -0.7732300972594355,
+   "ftmo": {
+    "M1_6": 0.0479,
+    "M1_12": 0.0847,
+    "M2_6": 0.0084,
+    "M2_12": 0.0217,
+    "M3": 0.0013979420977685926,
+    "M4": -0.00796675221186445,
+    "pDaily": 0,
+    "pMax": 0,
+    "worstDay50": 0.02102885936820298,
+    "worstDay95": 0.02804602010702073,
+    "worstDay99": 0.034313864532364846,
+    "paths": 10000
+   }
+  }
+ },
+ "c1BarM2_12": 0,
+ "verdict": [],
+ "c1": {
+  "T01": {
+   "n": 391,
+   "expR": -0.05494514671349017,
+   "se": 0.043682787060643505,
+   "t": -1.2578214534986394,
+   "p": 0.8957717637002854,
+   "flag": "C1 ikke bekræftet 2001–2011",
+   "label": "delvist set i aggregat (TradingView 2004 →); parametre ikke tunet på det"
+  },
+  "CTRL": {
+   "n": 400,
+   "expR": 0.011502219375535347,
+   "se": 0.034457256580364734,
+   "t": 0.3338112350502628,
+   "p": 0.369261070248484,
+   "flag": null,
+   "label": "delvist set i aggregat (TradingView 2004 →); parametre ikke tunet på det"
+  }
+ }
+}
