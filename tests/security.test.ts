@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { test } from "node:test";
 import { createMemo } from "../src/lib/equity/memo";
-import { checkGate, clientIp, IP_MAX, OWNER_MAX, OWNER_KEY, recordFailure, USER_MAX, userKey, type CountFails } from "../src/lib/loginGuard";
+import { checkGate, clientIp, ipKey, IP_MAX, reserveGate, USER_WINDOW_MIN, OWNER_MAX, OWNER_KEY, recordFailure, USER_MAX, userKey, type CountFails } from "../src/lib/loginGuard";
 import { createLimiter } from "../src/lib/rateLimit";
 import { ownerVersion, tokenVersion, userSessionValid } from "../src/lib/sessionRules";
 
@@ -154,10 +154,50 @@ test("proxy-matcher: offentlige stier springes over, alt andet tjekkes (Nexts eg
   const runs = getMiddlewareRouteMatcher(getMiddlewareMatchers(matcher, {})) as (p: string, req: unknown, q: unknown) => boolean;
   const proxied = (p: string) => runs(p, { headers: {} }, {});
 
-  for (const p of ["/login", "/register", "/api/login", "/api/logout", "/api/register", "/api/invite/check", "/api/linkedin/start", "/api/linkedin/callback", "/api/cron/refresh", "/_next/static/chunks/a.js", "/_next/image", "/favicon.ico", "/apple-icon.png", "/manifest.webmanifest", "/sw.js", "/icons/qs-192.png"]) {
+  for (const p of ["/login", "/register", "/api/login", "/api/logout", "/api/register", "/api/invite/check", "/api/linkedin/start", "/api/linkedin/callback", "/api/linkedin/pending", "/api/cron/refresh", "/_next/static/chunks/a.js", "/_next/image", "/favicon.ico", "/apple-icon.png", "/manifest.webmanifest", "/sw.js", "/icons/qs-192.png"]) {
     assert.equal(proxied(p), false, `${p} skal være offentlig`);
   }
-  for (const p of ["/", "/aktier", "/api/snapshot", "/api/state", "/api/news", "/api/refresh", "/api/equity/analysis", "/api/equity/watchlist", "/api/fx/vol", "/lab", "/lab/x", "/api/lab", "/api/lab/surface", "/api/push", "/api/push/test", "/registerAdmin", "/login-x", "/loginx", "/api/cronjob", "/api/login2", "/iconsx", "/sw.jsx", "/manifestx"]) {
+  for (const p of ["/", "/aktier", "/api/snapshot", "/api/state", "/api/news", "/api/refresh", "/api/equity/analysis", "/api/equity/watchlist", "/api/fx/vol", "/lab", "/lab/x", "/api/lab", "/api/lab/surface", "/api/push", "/api/push/test", "/api/invite/create", "/api/invite", "/api/linkedin/admin", "/api/cron/other", "/registerAdmin", "/login-x", "/loginx", "/api/cronjob", "/api/login2", "/iconsx", "/sw.jsx", "/manifestx"]) {
     assert.equal(proxied(p), true, `${p} skal kræve login`);
   }
+});
+
+// ── Kapløb og IPv6 ─────────────────────────────────────────────────────────
+test("reserveGate: 30 parallelle forsøg fra én IP → højst IP_MAX slipper igennem", async () => {
+  const rows: { key: string; ok: boolean; id: number }[] = [];
+  let next = 1;
+  const tick = () => new Promise((r) => setTimeout(r, Math.random() * 3));
+  const reserve = async (key: string) => { await tick(); const id = next++; rows.push({ key, ok: false, id }); return id; };
+  const count = async (key: string) => { await tick(); return rows.filter((r) => r.key === key && !r.ok).length; };
+  const res = await Promise.all(Array.from({ length: 30 }, () => reserveGate(count, reserve, { kind: "owner", ip: "9.9.9.9" })));
+  const passed = res.filter((r) => r.gate.ok).length;
+  assert.ok(passed <= IP_MAX, `${passed} slap igennem`);
+  // Kommer alle forsøg samtidig, kan alle blive afvist (de tæller hinanden med) — det er den sikre side.
+  assert.ok(res.every((r) => r.ids.length === 1));
+});
+
+test("reserveGate: samme loft som checkGate; brugernavn reserveres også; fejl → 503", async () => {
+  const n = new Map<string, number>();
+  const reserve = async (key: string) => { n.set(key, (n.get(key) ?? 0) + 1); return n.get(key)!; };
+  const count = async (key: string) => n.get(key) ?? 0;
+  for (let i = 0; i < IP_MAX; i++) assert.equal((await reserveGate(count, reserve, { kind: "ip", ip: "1.1.1.1" })).gate.ok, true);
+  const g = await reserveGate(count, reserve, { kind: "ip", ip: "1.1.1.1" });
+  assert.equal(!g.gate.ok && g.gate.status, 429);
+  const u = await reserveGate(count, reserve, { kind: "user", ip: "2.2.2.2", username: "anna" });
+  assert.equal(u.ids.length, 2);
+  assert.equal(n.get(userKey("anna")), 1);
+  void USER_WINDOW_MIN;
+  const broken = await reserveGate(count, async () => { throw new Error("db nede"); }, { kind: "owner", ip: "3.3.3.3" });
+  assert.equal(!broken.gate.ok && broken.gate.status, 503);
+});
+
+test("ipKey: IPv6 samles pr. /64, IPv4 uændret", () => {
+  assert.equal(ipKey("203.0.113.7"), "203.0.113.7");
+  assert.equal(ipKey("ukendt"), "ukendt");
+  assert.equal(ipKey("2001:db8:1:2:aaaa::1"), "2001:db8:1:2::/64");
+  assert.equal(ipKey("2001:0db8:0001:0002:ffff:eeee:dddd:cccc"), "2001:db8:1:2::/64");
+  assert.equal(ipKey("2001:db8::1"), "2001:db8:0:0::/64");
+  assert.equal(ipKey("2001:db8::1"), ipKey("2001:db8::ffff"), "samme /64 → samme nøgle");
+  assert.notEqual(ipKey("2001:db8:0:1::1"), ipKey("2001:db8:0:2::1"));
+  assert.equal(ipKey("::ffff:198.51.100.2"), "198.51.100.2");
 });

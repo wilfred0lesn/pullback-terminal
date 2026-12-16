@@ -36,6 +36,8 @@ export const limits = {
   watchlist: createLimiter({ capacity: 40, refillPerSec: 0.5 }),
   fxVol: createLimiter({ capacity: 20, refillPerSec: 0.2 }),
   news: createLimiter({ capacity: 20, refillPerSec: 0.2 }),
+  /** Gem/opdatér push-abonnement: 10 i træk, derefter 1 pr. 30 s */
+  push: createLimiter({ capacity: 10, refillPerSec: 1 / 30 }),
   /** Prøvebesked til egen enhed: 3 i træk, derefter én pr. 5. minut */
   pushTest: createLimiter({ capacity: 3, refillPerSec: 1 / 300 }),
   /** MIN KANT: import (CSV-parsing) og læsning/kontoindstillinger */

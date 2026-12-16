@@ -23,8 +23,11 @@ export function db(): SupabaseClient {
   return client;
 }
 
+/** Fejl fra databasen. Teksten logges på serveren, men vises aldrig rå til klienten (se actions.ts fail()). */
+export class DbError extends Error {}
+
 export function must<T>(res: { data: T; error: { message: string } | null }, what: string): T {
-  if (res.error) throw new Error(`${what}: ${res.error.message}`);
+  if (res.error) throw new DbError(`${what}: ${res.error.message}`);
   return res.data;
 }
 
@@ -337,12 +340,28 @@ export async function recentFailedLogins(ip: string, minutes: number): Promise<n
     .eq("ip", ip)
     .eq("ok", false)
     .gte("ts", since);
-  if (res.error) throw new Error(`auth_attempts: ${res.error.message}`);
+  if (res.error) throw new DbError(`auth_attempts: ${res.error.message}`);
   return res.count ?? 0;
 }
 
 export async function recordLogin(ip: string, ok: boolean): Promise<void> {
   must(await db().from("auth_attempts").insert({ ip, ok }), "record login");
+}
+
+/** Gem et forsøg som forkert med det samme (reservation før tællingen) og returnér rækkens id. */
+export async function reserveAttempt(key: string): Promise<number> {
+  const row = must(await db().from("auth_attempts").insert({ ip: key, ok: false }).select("id").single(), "reserve attempt") as { id: number };
+  return row.id;
+}
+
+/** Fjern reservationer (forsøg, der blev afvist af spærringen, skal ikke forlænge den). */
+export async function dropAttempts(ids: number[]): Promise<void> {
+  must(await db().from("auth_attempts").delete().in("id", ids), "drop attempts");
+}
+
+/** Markér reserverede forsøg som vellykkede. */
+export async function markAttemptsOk(ids: number[]): Promise<void> {
+  must(await db().from("auth_attempts").update({ ok: true }).in("id", ids), "mark attempts ok");
 }
 
 /**
@@ -386,8 +405,12 @@ export async function listAllPushSubs(): Promise<(PushSub & { user_id: string | 
   })[];
 }
 
-export async function savePushSub(s: PushSub, uid: string | null): Promise<void> {
+/** Gem/opdatér et abonnement. Et endpoint, der allerede tilhører en anden bruger, overtages ikke: returnerer false. */
+export async function savePushSub(s: PushSub, uid: string | null): Promise<boolean> {
+  const cur = must(await db().from("push_subs").select("user_id").eq("endpoint", s.endpoint).maybeSingle(), "push_sub owner") as { user_id: string | null } | null;
+  if (cur && (cur.user_id ?? null) !== uid) return false;
   must(await db().from("push_subs").upsert({ ...s, user_id: uid, fails: 0 }, { onConflict: "endpoint" }), "save push_sub");
+  return true;
 }
 
 export async function deletePushSub(endpoint: string): Promise<void> {

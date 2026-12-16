@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { readJsonCapped } from "@/lib/readJson";
 import { authConfigured, checkPasscode, createSessionToken, OWNER, SESSION_COOKIE, sessionCookieOptions, verifyPassword, type Me } from "@/lib/auth";
 import { loginFailed, loginGate, loginSucceeded } from "@/lib/loginGate";
 import { clientIp, type GuardTarget } from "@/lib/loginGuard";
@@ -12,7 +13,7 @@ export async function POST(req: NextRequest) {
   let passcode = "";
   let username = "";
   try {
-    const body = (await req.json()) as { passcode?: unknown; username?: unknown };
+    const body = await readJsonCapped<{ passcode?: unknown; username?: unknown }>(req, 4096);
     if (typeof body.passcode === "string") passcode = body.passcode.slice(0, 200);
     username = cleanUsername(body.username).slice(0, 40);
   } catch {
@@ -38,7 +39,7 @@ export async function POST(req: NextRequest) {
     await new Promise((r) => setTimeout(r, 700));
     return NextResponse.json({ ok: false, error: username ? "Forkert brugernavn eller adgangskode" : "Forkert adgangskode" }, { status: 401 });
   }
-  await loginSucceeded(ip);
+  await loginSucceeded(gate.ids);
   const res = NextResponse.json({ ok: true });
   res.cookies.set(SESSION_COOKIE, await createSessionToken(me), sessionCookieOptions);
   return res;

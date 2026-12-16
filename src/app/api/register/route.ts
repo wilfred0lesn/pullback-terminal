@@ -1,11 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { readJsonCapped } from "@/lib/readJson";
 import { authConfigured, createSessionToken, hashPassword, SESSION_COOKIE, sessionCookieOptions } from "@/lib/auth";
 import { newAccountSettings, PHASES, type Phase } from "@/lib/config";
 import { LI_PENDING_COOKIE } from "@/lib/linkedin";
 import { repo } from "@/lib/repo";
-import { loginFailed, loginGate } from "@/lib/loginGate";
+import { loginFailed, loginGate, loginSucceeded } from "@/lib/loginGate";
 import { clientIp } from "@/lib/loginGuard";
-import { cleanAvatar, cleanDisplayName, cleanUsername, consumeInvite, createUser, deletePending, deleteUser, getPending, inviteValid, USERNAME_RE, usernameTaken } from "@/lib/users";
+import { AVATAR_MAX, cleanAvatar, cleanDisplayName, cleanUsername, consumeInvite, createUser, deletePending, deleteUser, getPending, inviteValid, USERNAME_RE, usernameTaken } from "@/lib/users";
 
 const fin = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
 const bad = (error: string, status = 400) => NextResponse.json({ ok: false, error }, { status });
@@ -16,7 +17,9 @@ export async function POST(req: NextRequest) {
   const ip = clientIp(req.headers);
   let b: Record<string, unknown>;
   try {
-    b = (await req.json()) as Record<string, unknown>;
+    // Avataren må fylde op til AVATAR_MAX tegn; resten af felterne er små
+    b = await readJsonCapped<Record<string, unknown>>(req, AVATAR_MAX + 16_384);
+    if (!b || typeof b !== "object" || Array.isArray(b)) return bad("Ugyldig forespørgsel");
   } catch {
     return bad("Ugyldig forespørgsel");
   }
@@ -29,6 +32,8 @@ export async function POST(req: NextRequest) {
     await loginFailed({ kind: "ip", ip });
     return bad("Invitationskoden er forkert, brugt eller udløbet");
   }
+  // Koden er gyldig: herefter er det formularfejl, ikke gætteri, så forsøget tæller ikke mod spærringen
+  await loginSucceeded(gate.ids);
 
   // Profil
   const name = cleanDisplayName(b.name);

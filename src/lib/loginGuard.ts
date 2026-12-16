@@ -56,14 +56,64 @@ export async function checkGate(count: CountFails, t: GuardTarget): Promise<Gate
   }
 }
 
+/** Gem et forsøg som "forkert" med det samme og giv dets id tilbage (så et vellykket forsøg kan markeres bagefter). */
+export type Reserve = (key: string) => Promise<number>;
+
+/**
+ * Som checkGate, men uden kapløb: forsøget skrives i tællerne FØR de læses, så tællingen også rummer dette
+ * og alle samtidige forsøg. Højst IP_MAX (hhv. USER_MAX) forsøg pr. vindue kan derfor slippe igennem, også
+ * når mange sendes parallelt. Lykkes forsøget, markeres de returnerede id'er som ok (de tæller så ikke).
+ * Fejler skrivning eller læsning, afvises forsøget (fail closed).
+ */
+export async function reserveGate(count: CountFails, reserve: Reserve, t: GuardTarget): Promise<{ gate: Gate; ids: number[] }> {
+  let ids: number[] = [];
+  try {
+    ids = await Promise.all([reserve(t.ip), ...(t.kind === "user" ? [reserve(userKey(t.username))] : [])]);
+    const [ip, other] = await Promise.all([
+      count(t.ip, IP_WINDOW_MIN),
+      t.kind === "user" ? count(userKey(t.username), USER_WINDOW_MIN) : Promise.resolve(0),
+    ]);
+    // Tællingen indeholder dette forsøg, så grænsen er "> MAX" (samme loft som checkGates ">= MAX" før forsøget)
+    if (ip > IP_MAX) return { gate: TOO_MANY(IP_WINDOW_MIN), ids };
+    if (t.kind === "user" && other > USER_MAX) return { gate: TOO_MANY(USER_WINDOW_MIN), ids };
+    return { gate: { ok: true }, ids };
+  } catch {
+    return { gate: UNAVAILABLE, ids };
+  }
+}
+
+/**
+ * Nøglen for en IP i tællerne. IPv6 samles pr. /64-net, fordi én kunde typisk råder over et helt /64 og ellers
+ * kunne skifte adresse for hvert gæt. IPv4 (og "ukendt") bruges som de er.
+ */
+export function ipKey(ip: string): string {
+  if (!ip.includes(":")) return ip;
+  const v4 = ip.lastIndexOf(".") > ip.lastIndexOf(":"); // fx ::ffff:1.2.3.4
+  if (v4) return ip.slice(ip.lastIndexOf(":") + 1);
+  const [head, tail = ""] = ip.toLowerCase().split("::");
+  const h = head ? head.split(":") : [];
+  const tl = tail ? tail.split(":") : [];
+  const groups = ip.includes("::") ? [...h, ...Array(Math.max(0, 8 - h.length - tl.length)).fill("0"), ...tl] : h;
+  if (groups.length !== 8) return ip;
+  return groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":") + "::/64";
+}
+
 /**
  * Gem et forkert forsøg i de relevante tællere. Når ejerens advarselsgrænse nås, får ejeren én advarsel
  * (højst én pr. time). Skrivefejl sluges: selve afvisningen af forsøget er allerede sket.
  * Returnerer true, hvis der blev sendt en advarsel.
  */
-export async function recordFailure(count: CountFails, record: RecordFail, t: GuardTarget, alertOwner: () => Promise<void>): Promise<boolean> {
+export async function recordFailure(
+  count: CountFails,
+  record: RecordFail,
+  t: GuardTarget,
+  alertOwner: () => Promise<void>,
+  opts: { reserved?: boolean } = {},
+): Promise<boolean> {
   try {
-    await Promise.all([record(t.ip), t.kind === "user" ? record(userKey(t.username)) : t.kind === "owner" ? record(OWNER_KEY) : Promise.resolve()]);
+    // Er forsøget allerede reserveret (reserveGate), står IP- og brugernavnstællerne der i forvejen.
+    if (opts.reserved) await (t.kind === "owner" ? record(OWNER_KEY) : Promise.resolve());
+    else await Promise.all([record(t.ip), t.kind === "user" ? record(userKey(t.username)) : t.kind === "owner" ? record(OWNER_KEY) : Promise.resolve()]);
     if (t.kind !== "owner") return false;
     if ((await count(OWNER_KEY, OWNER_WINDOW_MIN)) < OWNER_MAX) return false;
     if ((await count(ALERT_KEY, ALERT_WINDOW_MIN)) > 0) return false;

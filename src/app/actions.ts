@@ -4,7 +4,7 @@ import { assertSession } from "@/lib/auth";
 import { newAccountSettings, PHASES, SYMBOL_MAP, type AccountSettings, type Phase } from "@/lib/config";
 import { loadSnapshot } from "@/lib/load";
 import { repo } from "@/lib/repo";
-import type { Account, BalancePoint, TradeRow } from "@/lib/store";
+import { DbError, type Account, type BalancePoint, type TradeRow } from "@/lib/store";
 import { cleanAvatar, cleanDisplayName, createInvite, inviteStats, updateUser, type User } from "@/lib/users";
 
 export interface ActionState {
@@ -28,7 +28,12 @@ async function state(uid: string | null, extra: Partial<ActionState> = {}): Prom
 }
 
 function fail(e: unknown): ActionState {
-  return { ok: false, error: e instanceof Error ? e.message : "Ukendt fejl" };
+  // Egne valideringsfejl vises som de er; database- og andre interne fejl logges og vises generisk.
+  if (e instanceof DbError || !(e instanceof Error)) {
+    console.error("action:", e);
+    return { ok: false, error: "Serverfejl — prøv igen om lidt" };
+  }
+  return { ok: false, error: e.message };
 }
 
 async function findAccount(uid: string | null, id: unknown): Promise<Account> {

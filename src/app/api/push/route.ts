@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { pushPublicKey } from "@/lib/push";
+import { limitKey, limits } from "@/lib/rateLimit";
 import { deletePushSub, hasDb, listPushSubs, savePushSub } from "@/lib/store";
 
 const B64URL = /^[A-Za-z0-9_-]{16,200}$/;
@@ -11,7 +12,13 @@ function validEndpoint(v: unknown): v is string {
   try {
     const u = new URL(v);
     if (u.protocol !== "https:") return false;
-    return /(^|\.)(googleapis\.com|push\.apple\.com|mozilla\.com|mozaws\.net|windows\.com|microsoft\.com)$/.test(u.hostname);
+    // Kun de egentlige push-tjenester (Chrome/Edge via FCM, Safari, Firefox, Windows/WNS)
+    return (
+      u.hostname === "fcm.googleapis.com" ||
+      u.hostname === "updates.push.services.mozilla.com" ||
+      /(^|\.)push\.apple\.com$/.test(u.hostname) ||
+      /(^|\.)notify\.windows\.com$/.test(u.hostname)
+    ) && (u.port === "" || u.port === "443");
   } catch {
     return false;
   }
@@ -31,6 +38,8 @@ export async function GET() {
 export async function POST(req: Request) {
   const me = await getSession();
   if (!me) return NextResponse.json({ ok: false }, { status: 401 });
+  const lim = limits.push.take(limitKey(me.uid));
+  if (!lim.ok) return NextResponse.json({ ok: false, error: "For mange forsøg — vent lidt" }, { status: 429, headers: { "Retry-After": String(lim.retryAfter) } });
   if (!hasDb() || !pushPublicKey()) return NextResponse.json({ ok: false, error: "Notifikationer er ikke sat op på serveren" }, { status: 400 });
   let body: { subscription?: { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } }; quiet?: unknown; label?: unknown };
   try {
@@ -45,13 +54,14 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "Ugyldigt abonnement" }, { status: 400 });
   }
   if ((await listPushSubs(me.uid)).length >= 20) return NextResponse.json({ ok: false, error: "For mange enheder — slå en fra først" }, { status: 400 });
-  await savePushSub({
+  const saved = await savePushSub({
     endpoint: sub!.endpoint as string,
     p256dh,
     auth,
     quiet: body.quiet === true,
     label: typeof body.label === "string" ? body.label.replace(/[\u0000-\u001f]/g, "").slice(0, 60) : null,
   }, me.uid);
+  if (!saved) return NextResponse.json({ ok: false, error: "Enheden er tilknyttet en anden bruger — slå notifikationer fra dér først" }, { status: 409 });
   return NextResponse.json({ ok: true });
 }
 

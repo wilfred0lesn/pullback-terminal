@@ -30,10 +30,11 @@ export async function proxy(req: NextRequest) {
 
 // Offentlige stier springes over. Hvert navn er forankret (efterfølges af "/", "." eller slut), så fx en
 // fremtidig side /registerAdmin eller /login-x IKKE slipper uden om tjekket. "." tillades, fordi Next kan
-// spørge efter transport-varianter som /login.rsc. Testet med Nexts egen matcher i tests/proxy.test.ts.
+// spørge efter transport-varianter som /login.rsc. Testet med Nexts egen matcher i tests/security.test.ts. API-ruter står med fuld sti, så nye under-ruter
+// (fx /api/invite/ny) automatisk kræver login.
 // Skal være en literal (Next læser den statisk ved build).
 export const config = {
   matcher: [
-    "/((?!(?:login|register|api/login|api/logout|api/register|api/invite|api/linkedin|api/cron|_next/static|_next/image|icons|favicon\\.ico|apple-icon\\.png|manifest\\.webmanifest|sw\\.js)(?:[/.]|$)).*)",
+    "/((?!(?:login|register|api/login|api/logout|api/register|api/invite/check|api/linkedin/(?:start|callback|pending)|api/cron/refresh|_next/static|_next/image|icons|favicon\\.ico|apple-icon\\.png|manifest\\.webmanifest|sw\\.js)(?:[/.]|$)).*)",
   ],
 };
