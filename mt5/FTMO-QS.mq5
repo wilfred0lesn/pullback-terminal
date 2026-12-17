@@ -1250,7 +1250,9 @@ void RunDaily(const string closedDay, const int ageSec)
       LogLine(StringFormat("%s  regime %s  z %s  sig %d %s  close %s  stop %s",
                            g_syms[i].base, rtxt, ztxt, bar.sig, bar.reason,
                            Px(g_syms[i].name, bar.closePx),
-                           (bar.stop > 0.0 ? Px(g_syms[i].name, bar.stop) : "-")));
+                           // The replay keeps the last trade's stop after the model goes flat.
+                           // Print it only while the model holds a position, or it reads as a live stop.
+                           (bar.pos != 0 && bar.stop > 0.0 ? Px(g_syms[i].name, bar.stop) : "-")));
 
       bool closing = (bar.sig == 2 || bar.sig == -2 || bar.stopHit);
       if(closing)
