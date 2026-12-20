@@ -28,7 +28,7 @@ self.addEventListener("push", (event) => {
       body: typeof data.body === "string" ? data.body.slice(0, 600) : "",
       tag: typeof data.tag === "string" ? data.tag.slice(0, 60) : "ftmo-qs",
       renotify: true,
-      icon: "/icons/qs-192.png",
+      icon: "/icons/qs-dots-192.png",
       badge: "/icons/qs-badge.png",
       // Kun stier på vores egen side accepteres som mål for klikket
       data: { url: sameOriginPath(data.url) },

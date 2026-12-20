@@ -21,8 +21,8 @@ test("manifest: identitet, scope og visning til desktop-app", () => {
   // Eksisterende felter er bevaret
   assert.equal(m.name, "FTMO-QS Terminal");
   assert.equal(m.short_name, "FTMO-QS");
-  assert.equal(m.theme_color, "#03050a");
-  assert.equal(m.background_color, "#03050a");
+  assert.equal(m.theme_color, "#000000");
+  assert.equal(m.background_color, "#000000");
   assert.ok(m.icons?.some((i) => i.sizes === "512x512" && i.purpose === "maskable"));
   assert.ok(m.icons?.some((i) => i.sizes === "192x192"));
 });

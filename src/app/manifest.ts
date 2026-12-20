@@ -27,18 +27,18 @@ export default function manifest(): MetadataRoute.Manifest {
     // ("focus-existing" ville kun fokusere uden at skifte side, så genvejene ville ikke virke uden launchQueue-kode.)
     // Et klik på Dock-ikonet for en kørende app aktiverer bare vinduet (macOS) og skifter ikke side.
     launch_handler: { client_mode: ["navigate-existing", "auto"] },
-    background_color: "#03050a",
-    theme_color: "#03050a",
+    background_color: "#000000",
+    theme_color: "#000000",
     icons: [
-      { src: "/icons/qs-192.png", sizes: "192x192", type: "image/png" },
-      { src: "/icons/qs-512.png", sizes: "512x512", type: "image/png" },
-      { src: "/icons/qs-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: "/icons/qs-dots-192.png", sizes: "192x192", type: "image/png" },
+      { src: "/icons/qs-dots-512.png", sizes: "512x512", type: "image/png" },
+      { src: "/icons/qs-dots-mask.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
     shortcuts: APP_SHORTCUTS.map((s) => ({
       name: s.name,
       short_name: s.name,
       url: s.url,
-      icons: [{ src: "/icons/qs-192.png", sizes: "192x192", type: "image/png" }],
+      icons: [{ src: "/icons/qs-dots-192.png", sizes: "192x192", type: "image/png" }],
     })),
   };
 }

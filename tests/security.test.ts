@@ -154,7 +154,7 @@ test("proxy-matcher: offentlige stier springes over, alt andet tjekkes (Nexts eg
   const runs = getMiddlewareRouteMatcher(getMiddlewareMatchers(matcher, {})) as (p: string, req: unknown, q: unknown) => boolean;
   const proxied = (p: string) => runs(p, { headers: {} }, {});
 
-  for (const p of ["/login", "/register", "/api/login", "/api/logout", "/api/register", "/api/invite/check", "/api/linkedin/start", "/api/linkedin/callback", "/api/linkedin/pending", "/api/cron/refresh", "/_next/static/chunks/a.js", "/_next/image", "/favicon.ico", "/apple-icon.png", "/manifest.webmanifest", "/sw.js", "/icons/qs-192.png"]) {
+  for (const p of ["/login", "/register", "/api/login", "/api/logout", "/api/register", "/api/invite/check", "/api/linkedin/start", "/api/linkedin/callback", "/api/linkedin/pending", "/api/cron/refresh", "/_next/static/chunks/a.js", "/_next/image", "/favicon.ico", "/apple-icon.png", "/manifest.webmanifest", "/sw.js", "/icons/qs-dots-192.png"]) {
     assert.equal(proxied(p), false, `${p} skal være offentlig`);
   }
   for (const p of ["/", "/aktier", "/api/snapshot", "/api/state", "/api/news", "/api/refresh", "/api/equity/analysis", "/api/equity/watchlist", "/api/fx/vol", "/lab", "/lab/x", "/api/lab", "/api/lab/surface", "/api/push", "/api/push/test", "/api/invite/create", "/api/invite", "/api/linkedin/admin", "/api/cron/other", "/registerAdmin", "/login-x", "/loginx", "/api/cronjob", "/api/login2", "/iconsx", "/sw.jsx", "/manifestx"]) {
