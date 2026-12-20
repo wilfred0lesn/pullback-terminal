@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { cls } from "@/lib/format";
 import { ScreenTabs } from "../stocks/ScreenTabs";
 
-export function Shell({ name, sub, active, children }: { name: string; sub: string; active: "tid" | "held"; children: React.ReactNode }) {
+export function Shell({ name, sub, active, children }: { name: string; sub: string; active: "tid" | "held" | "crypto"; children: React.ReactNode }) {
   return (
     <div className="term fx2 p2">
       <header className="topbar">

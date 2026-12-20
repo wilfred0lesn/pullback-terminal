@@ -4,6 +4,7 @@ import { cls } from "@/lib/format";
 const TABS = [
   ["fx", "/", "FX-TERMINAL"],
   ["aktier", "/aktier", "AKTIER"],
+  ["crypto", "/crypto", "CRYPTO"],
   ["kant", "/kant", "MIN KANT"],
   ["lab", "/lab", "LAB"],
   ["cockpit", "/lab-ui", "COCKPIT"],
@@ -14,7 +15,7 @@ const TABS = [
   ["tokens", "/tokens", "TOKENS"],
 ] as const;
 
-/** Fast genvej i toppen mellem FX-terminalen, aktieskærmen, MIN KANT (egen handel), LAB, cockpittet, blindtesten, tidsmaskinen, heldmaskinen, lotberegneren og tokenforbruget */
+/** Fast genvej i toppen mellem FX-terminalen, aktieskærmen, crypto, MIN KANT (egen handel), LAB, cockpittet, blindtesten, tidsmaskinen, heldmaskinen, lotberegneren og tokenforbruget */
 export function ScreenTabs({ active }: { active: (typeof TABS)[number][0] }) {
   return (
     <nav className="screen-tabs" aria-label="Skærme">

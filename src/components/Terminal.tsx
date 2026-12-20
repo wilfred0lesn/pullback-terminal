@@ -577,6 +577,8 @@ export default function Terminal({
           return router.push("/blind");
         case "TID":
           return router.push("/tid");
+        case "CRYPTO":
+          return router.push("/crypto");
         case "HELD":
           return router.push("/held");
         case "LOT":

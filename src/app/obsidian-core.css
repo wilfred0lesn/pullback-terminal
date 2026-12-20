@@ -1202,6 +1202,253 @@
   }
 }
 
+/* ── Crypto ──────────────────────────────────────────────── */
+.cr-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  color: var(--ob-mute);
+  font-size: 12px;
+}
+.cr-link {
+  padding: 2px 8px;
+  background: var(--ob-amber);
+  color: #000;
+  font-weight: 600;
+}
+.cr-link.live {
+  background: var(--ob-live);
+}
+.cr-link.down {
+  background: var(--ob-bad);
+}
+.cr-err {
+  color: var(--ob-bad);
+}
+.cr-coins {
+  display: grid;
+  grid-template-columns: repeat(11, minmax(0, 1fr));
+  gap: 1px;
+  border: 1px solid var(--ob-line);
+  background: var(--ob-line);
+}
+.cr-coins > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px;
+  background: var(--ob-s1);
+  color: var(--ob-mute);
+  font-size: 11px;
+}
+.cr-coins b {
+  color: var(--ob-ink);
+  font-size: 13px;
+  font-weight: 400;
+}
+.cr-coins b.mv-up {
+  color: var(--long);
+}
+.cr-coins b.mv-dn {
+  color: var(--short);
+}
+.cr-coins i {
+  display: block;
+  height: 3px;
+  background: #27404b;
+}
+.cr-coins u {
+  display: block;
+  height: 100%;
+  background: var(--long);
+}
+.cr-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 12px;
+  align-items: start;
+}
+.cr-bots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 12px;
+}
+.cr-bot {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--ob-line);
+  background: var(--ob-s1);
+}
+.cr-bot.halt {
+  border-color: var(--ob-bad);
+}
+.cr-bot header {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--ob-mute);
+  font-size: 11px;
+}
+.cr-bot header i {
+  min-width: 18px;
+  padding: 1px 0;
+  background: var(--ob-off);
+  color: var(--ob-ink);
+  font-style: normal;
+  text-align: center;
+}
+.cr-bot header b {
+  color: var(--ob-ink);
+  font-size: 15px;
+  font-weight: 500;
+}
+.cr-bot header em {
+  margin-left: auto;
+  color: var(--ob-ink);
+  font-size: 15px;
+  font-style: normal;
+}
+.cr-bot em.tl-pass,
+.cr-tape em.tl-pass,
+.cr-bot dd.tl-pass {
+  color: var(--ob-live);
+}
+.cr-bot em.tl-dead,
+.cr-tape em.tl-dead,
+.cr-bot dd.tl-dead {
+  color: var(--ob-bad);
+}
+.cr-curve {
+  height: 84px;
+  border: 1px solid var(--ob-line);
+  background: var(--ob-bg);
+}
+.cr-curve svg {
+  display: block;
+}
+.cr-curve line {
+  stroke: var(--ob-line-2);
+  stroke-dasharray: 2 4;
+}
+.cr-curve path {
+  fill: none;
+  stroke: var(--ob-ink);
+  stroke-width: 1.5;
+}
+.cr-bot dl {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  font-size: 12px;
+}
+.cr-bot dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.cr-bot dt {
+  color: var(--ob-mute);
+}
+.cr-bot dd {
+  margin: 0;
+  color: var(--ob-ink);
+  text-align: right;
+}
+.cr-verdict {
+  padding-top: 8px;
+  border-top: 1px solid var(--ob-line);
+  color: var(--ob-text);
+  font-size: 12px;
+}
+.cr-bot summary {
+  min-height: 24px;
+  color: var(--ob-slate-2);
+  font-size: 12px;
+  cursor: pointer;
+}
+.cr-bot details p {
+  padding-top: 6px;
+  color: var(--ob-text);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.cr-tape {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--ob-line);
+  background: var(--ob-s1);
+}
+.cr-tape ol {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.cr-tape li {
+  display: grid;
+  grid-template-columns: 62px 78px 40px minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+  min-height: 26px;
+  border-top: 1px solid var(--ob-line);
+  color: var(--ob-mute);
+  font-size: 11px;
+  animation: cr-in 0.35s ease-out;
+}
+.cr-tape li b {
+  color: var(--ob-ink);
+  font-weight: 400;
+}
+.cr-tape em {
+  color: var(--ob-text);
+  font-style: normal;
+}
+.cr-tape .buy {
+  color: var(--long);
+}
+.cr-tape .sell {
+  color: var(--short);
+}
+@keyframes cr-in {
+  from {
+    background: var(--ob-line-2);
+    transform: translateX(14px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cr-tape li {
+    animation: none;
+  }
+}
+.cr-addr {
+  color: var(--ob-ink);
+}
+@media (max-width: 1100px) {
+  .cr-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cr-coins {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .cr-tape {
+    order: -1;
+  }
+  .cr-tape li:nth-child(n + 9) {
+    display: none;
+  }
+}
+@media (max-width: 860px) {
+  .cr-coins {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .cr-bots {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* ── Telefon ────────────────────────────────────────────────
    Safari på iPhone zoomer hele siden ud, hvis ét element er bredere end skærmen. Derfor må intet panel
    kunne skubbe bredden: knapper brydes, tabeller ruller i deres egen boks, og siden selv klipper. */

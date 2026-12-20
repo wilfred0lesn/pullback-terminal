@@ -11,7 +11,8 @@ const cspReportOnly = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  "connect-src 'self'",
+  // Kraken: åbne markedsdata til papirhandel på /crypto, direkte fra browseren
+  "connect-src 'self' https://api.kraken.com wss://ws.kraken.com",
   // Nyheds-TV (kun efter klik på START), se src/lib/data/news.ts tvEmbedUrl
   "frame-src https://www.youtube-nocookie.com",
   "worker-src 'self'",

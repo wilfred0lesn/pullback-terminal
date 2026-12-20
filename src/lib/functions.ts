@@ -32,6 +32,7 @@ export type FnId =
   | "BLIND"
   | "TID"
   | "HELD"
+  | "CRYPTO"
   | "BAL"
   | "NY"
   | "SET"
@@ -58,6 +59,7 @@ export const FUNCTIONS: Fn[] = [
   { code: "TV", alias: ["LIVE", "VIDEO"], name: "Live-TV", desc: "Bloomberg TV og andre nyhedskanaler live", group: "MARKED" },
   { code: "AKT", alias: ["EQ", "AKTIESIDE"], name: "Aktiesiden", desc: "Separat aktieskærm: favoritter, varmekort, screener og aktieanalyser", group: "AKTIER" },
   { code: "KANT", alias: ["MINKANT", "EDGE", "EGEN"], name: "Min kant", desc: "Din egen manuelle handel fra FTMO-journalen: E[R], advarsler og pass-chance (adskilt fra C1)", group: "KONTO" },
+  { code: "CRYPTO", alias: ["KRYPTO", "COIN", "PHANTOM"], name: "Crypto", desc: "Fem robotter handler crypto på livekurser med legetøjspenge", group: "MARKED" },
   { code: "IMAP", alias: ["HEATMAP", "VARMEKORT", "MAP"], name: "Aktie-varmekort", desc: "Alle aktier som felter efter markedsværdi, farvet efter afkast og samlet pr. branche", group: "AKTIER" },
   { code: "EQS", alias: ["SCREENER", "AKTIER", "STOCKS"], name: "Aktie-screener", desc: "Sortér og filtrér aktier efter branche, afkast, RSI, volumen og 52 uger", group: "AKTIER" },
   { code: "SECT", alias: ["SEKTOR", "SEKTORER", "BRANCHER", "BI"], name: "Brancher", desc: "Brancher rangeret efter afkast i alle perioder", group: "AKTIER" },
