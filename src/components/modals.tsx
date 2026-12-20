@@ -785,7 +785,7 @@ export function HelpModal({ snap, onClose }: { snap: Snapshot; onClose: () => vo
         </p>
         <h4>FUNKTIONER (SKRIV KODEN + ENTER)</h4>
         <p>
-          Som på en Bloomberg-terminal: skriv en kode i den gule linje og tryk Enter. Et par foran koden vælger parret, fx{" "}
+          Som på en Bloomberg-terminal: skriv en kode i kommandolinjen og tryk Enter. Et par foran koden vælger parret, fx{" "}
           <code>EURUSD HP</code>. Forslag vises, mens du skriver; pil ned og Enter vælger.
         </p>
         <div className="fnhelp">

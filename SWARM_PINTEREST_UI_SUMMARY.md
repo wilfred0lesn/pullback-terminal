@@ -1,6 +1,37 @@
-# Obsidian Telemetry & Mobile Cockpit (`/lab-ui`)
+# Obsidian Telemetry: whole app and mobile cockpit
+
+The design started in `/lab-ui` (phase 1, further down) and now covers the whole app (phase 2, first section).
 
 Branch `swarm/ui-pinterest-lab-20261219`, local commits only. Nothing pushed or deployed. C1 engine, risk settings, auth, `.env` and databases are untouched.
+
+## Phase 2: unified across the app
+
+| Area | What changed |
+|---|---|
+| Shared tokens | `--ob-*` palette lives in `src/app/globals.css`. The older names (`--bg`, `--panel`, `--txt` …) are roles on top of it, so every screen follows. Glow, gradients, scanlines and the separate grey `.fx2` palette are gone. |
+| Shared components | `src/app/obsidian-core.css`: MT5 strip, dot matrix, cells, micro-headers, active tabs, modals, login box. |
+| Screens | `/`, `/aktier`, `/kant`, `/lab`, `/login`, `/register`, all modals, Launchpad and boot screens. |
+| Charts | Price chart, stock chart, sparklines, heatmaps, correlation, Monte Carlo and the 3D surface use the new colours. |
+| MT5 bar | Read-only `Mt5Bar` under the header on the four main screens. No heartbeat source exists, so it shows SIGNAL-ONLY with empty fields. It has no demo switch. |
+| Navigation | COCKPIT tab on every screen; `/lab-ui` has the same tabs on desktop and "← TERMINAL" on mobile. |
+| Responsive | FX key figures get their own row below 2000 px. On phones, tabs and menu buttons are 40 px high. |
+
+**Colour meaning changed.** Amber/ice is price direction (long/short, up/down). Olive/red is P/L and state. They used to share green/red. In code: `move()` for price, `tone()` for P/L. Amber is also the warning colour, as in `/lab-ui`; warnings always carry a text label.
+
+Unchanged: C1 engine, API routes, auth, database code, existing tests. The main app manifest keeps `#03050a`, because an existing test fixes that value, so the installed app's splash screen is very slightly blue.
+
+### Verification, phase 2
+
+| Check | Result |
+|---|---|
+| `npx next typegen && npx tsc --noEmit`, `npm run lint`, `npm run build` | Pass |
+| All 23 test files, run in parallel groups | 208 pass, 0 fail (3 new in `tests/obsidian.test.ts`) |
+| `node scripts/app-shots.mjs` (synthetic prices, no database) | No console errors or horizontal overflow at 360, 390, 1024, 1440 and 1920 px |
+
+Not verified visually:
+
+- `/login`: it redirects when no passcode is set. It uses the same styles as `/register`, which was checked.
+- `/aktier` and `/kant` with real content, order tickets and open trades: there was no such data here.
 
 ## Preview
 
@@ -33,7 +64,7 @@ One selected pair is shared by every instrument.
 
 ## Design tokens
 
-In `src/app/lab-ui/obsidian.css`, scoped to `[data-theme="obsidian"]`.
+In `src/app/globals.css`, shared by every screen.
 
 | Token | Value | Use |
 |---|---|---|
@@ -53,9 +84,9 @@ Small slate labels use a lighter `#7f9cbd` for legibility. Currency colours alwa
 - `public/lab-ui-sw.js`, `public/icons/lab-ui.webmanifest`
 - `tests/labui.test.ts`, `scripts/labui-shots.mjs`
 
-No existing screen, route or dependency was changed.
+Phase 1 changed no existing screen, route or dependency.
 
-## Verification
+## Verification, phase 1
 
 | Check | Result |
 |---|---|

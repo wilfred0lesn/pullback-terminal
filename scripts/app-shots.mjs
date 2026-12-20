@@ -57,7 +57,7 @@ async function shot(name, path, { w = 1440, h = 1000, mobile = false, act, full 
   await Promise.all([send("Page.enable"), send("Runtime.enable")]);
   await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile });
   await send("Page.navigate", { url: BASE + path });
-  for (let i = 0; i < 80 && !(await js("!!document.querySelector('.term,.ob:not(.ob-boot),.auth-form') && document.readyState === 'complete'")); i++) await sleep(250);
+  for (let i = 0; i < 80 && !(await js("!!document.querySelector('.term,.ob:not(.ob-boot),.boot-box input') && document.readyState === 'complete'")); i++) await sleep(250);
   await sleep(1500);
   if (act) {
     await js(act);

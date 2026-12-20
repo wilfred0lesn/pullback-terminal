@@ -280,7 +280,7 @@
   letter-spacing: 0;
 }
 /* Nøgletallene får deres egen linje, før de bliver klemt væk af faner og ure */
-@media (max-width: 1640px) {
+@media (max-width: 2000px) {
   .term.fx2:not(.p2) .topbar {
     flex-wrap: wrap;
   }
