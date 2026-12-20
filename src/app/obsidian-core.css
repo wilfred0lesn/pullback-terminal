@@ -1533,6 +1533,165 @@
   }
 }
 
+/* Crypto-skat */
+/* ── CRYPTO · skattelog (TaxPanel) ─────────────────────────── */
+.tx {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.tx-add {
+  display: grid;
+  gap: 6px;
+  color: var(--ob-mute);
+  font-size: 11px;
+}
+.tx-input {
+  flex: 1 1 260px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--ob-line);
+  background: var(--ob-s1);
+  color: var(--ob-ink);
+  font: inherit;
+  font-size: 13px;
+}
+.tx-input:focus-visible {
+  outline: 1px solid var(--ob-ice);
+  outline-offset: 0;
+}
+.tx-addrs {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tx-addrs li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: var(--ob-mute);
+  font-size: 11px;
+}
+.tx-addrs code {
+  overflow: hidden;
+  color: var(--ob-ink);
+  text-overflow: ellipsis;
+}
+.tx-addrs .btn {
+  margin-left: auto;
+}
+.tx-warn {
+  color: var(--ob-amber);
+}
+.tx-alert {
+  padding: 8px 10px;
+  border-left: 2px solid var(--ob-bad);
+  color: var(--ob-ink);
+}
+.tx-status {
+  color: var(--ob-mute);
+  font-size: 11px;
+}
+.tx-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--ob-line);
+}
+.tx-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.tx-table caption {
+  padding: 8px 10px;
+  color: var(--ob-olive);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-align: left;
+}
+.tx-table th {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--ob-line);
+  color: var(--ob-mute);
+  font-weight: 400;
+  text-align: left;
+}
+.tx-table td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--ob-off);
+  color: var(--ob-text);
+  vertical-align: top;
+}
+.tx-table td:first-child,
+.tx-table td:nth-child(3),
+.tx-table td:nth-child(4) {
+  white-space: nowrap;
+}
+.tx-table td:nth-child(3),
+.tx-table td:nth-child(4),
+.tx-table th:nth-child(3),
+.tx-table th:nth-child(4) {
+  text-align: right;
+}
+.tx-table b {
+  color: var(--ob-ink);
+  font-weight: 500;
+}
+.tx-table em {
+  color: var(--ob-amber);
+  font-style: normal;
+}
+.tx-review td:first-child {
+  box-shadow: inset 2px 0 0 var(--ob-amber);
+}
+.tx-empty {
+  padding: 18px 12px;
+  border: 1px dashed var(--ob-line);
+  color: var(--ob-mute);
+  font-size: 12px;
+  text-align: center;
+}
+.tx-more {
+  color: var(--ob-mute);
+  font-size: 11px;
+  line-height: 1.6;
+}
+.tx-more summary {
+  min-height: 32px;
+  color: var(--ob-text);
+  cursor: pointer;
+}
+.tx-more ul {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 8px;
+  padding-left: 16px;
+}
+@media (max-width: 480px) {
+  .tx-table {
+    font-size: 11px;
+  }
+  .tx-table th,
+  .tx-table td {
+    padding: 6px;
+  }
+  /* Værdi skjules på smalle skærme; tid, handel og resultat er nok */
+  .tx-table th:nth-child(3),
+  .tx-table td:nth-child(3) {
+    display: none;
+  }
+  .tx .bl-actions .btn {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+  .tx-addrs .btn {
+    flex: 0 0 auto;
+  }
+}
+
 /* ── Telefon ────────────────────────────────────────────────
    Safari på iPhone zoomer hele siden ud, hvis ét element er bredere end skærmen. Derfor må intet panel
    kunne skubbe bredden: knapper brydes, tabeller ruller i deres egen boks, og siden selv klipper. */

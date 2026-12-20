@@ -8,6 +8,7 @@ import type { Perp } from "@/lib/crypto/hyper";
 import { useRunner, type CoinView, type View } from "./useRunner";
 import { TurboIgnition } from "./TurboIgnition";
 import { TurboPanel } from "./TurboPanel";
+import { TaxPanel } from "./TaxPanel";
 import { Wallet } from "./Wallet";
 
 const NAME = Object.fromEntries(BOTS.map((b) => [b.id, b.name]));
@@ -204,6 +205,7 @@ export default function CryptoTerminal({ owner }: { owner: boolean }) {
         <p className="bl-note">Forbinder til markedet…</p>
       )}
       {boom && act.view && <TurboIgnition gear={act.view.gear} onBoom={() => act.setRunning(true)} onDone={() => setBoom(false)} />}
+      {owner && <TaxPanel />}
       {owner && <Wallet />}
       <p className="bl-note">Både TURBO og ROLIG kører, mens siden er åben. Kontiene gemmes kun i denne browser.</p>
     </Shell>
