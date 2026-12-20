@@ -4,7 +4,7 @@
 import { COST_PIPS, LIVE_SYMBOLS, SYMBOL_MAP, type AccountSettings } from "./config";
 import { currencyClash } from "./research/portfolio";
 import { riskBudget, sizeLots, type LotSizing, type RiskBudget } from "./quant/sizing";
-import type { Snapshot, SymSnap } from "./snapshot";
+import { REASONS, type Snapshot, type SymSnap } from "./snapshot";
 import type { Account, TradeRow } from "./store";
 
 export interface Ticket {
@@ -238,4 +238,59 @@ export function mcSamples(snap: Snapshot, lotUnits: number, shift = 0): { r: num
   const known = [...bySym.values()].filter((v) => v > 0).sort((a, b) => a - b);
   const fallback = known.length ? known[Math.floor(known.length / 2)] : 1500;
   return snap.mc.map(([r, i]) => ({ r: r + shift, rpl: bySym.get(LIVE_SYMBOLS[i]?.sym ?? "") || fallback }));
+}
+
+/** Uden kendt handelstakt i snapshot */
+export const TPY_FALLBACK = 60;
+/** Handelstakten for én plads måles over de seneste år, hvor alle par har data */
+const SLOT_RATE_YEARS = 5;
+
+/**
+ * Indeks i `snap.model.trades` for de handler, en konto med ÉN åben plads kunne have taget.
+ * Samme regler som `simulatePortfolio`: et exit på åbningen frigør pladsen samme dag, et stop først dagen efter,
+ * og den billigste handel (omkostning i R) vælges, når flere signaler kommer samme dag.
+ */
+export function oneSlotTrades(snap: Snapshot): number[] {
+  const { syms, trades } = snap.model;
+  const stopOf = new Map(snap.syms.map((s) => [s.sym, s.stopDistNext / s.pip]));
+  const cost = syms.map((s) => (COST_PIPS[s] ?? 1) / (stopOf.get(s) || 100));
+  const order = trades.map((_, i) => i).sort((a, b) => {
+    const x = trades[a];
+    const y = trades[b];
+    return x[3] < y[3] ? -1 : x[3] > y[3] ? 1 : cost[x[0]] - cost[y[0]] || x[0] - y[0];
+  });
+  const stop = REASONS.indexOf("stop");
+  const out: number[] = [];
+  let busyTo = "";
+  let byStop = false;
+  for (const i of order) {
+    const t = trades[i];
+    if (t[3] < busyTo || (byStop && t[3] === busyTo)) continue;
+    out.push(i);
+    busyTo = t[4];
+    byStop = t[8] === stop;
+  }
+  return out;
+}
+
+/**
+ * Handelspulje og takt til Monte Carlo for en konto.
+ * Med én plads bruges kun de handler, der kunne tages efter hinanden. Ellers afspilles overlappende signaler,
+ * der vinder og taber sammen, som om de kom på række, og chancen for at bestå bliver for høj.
+ * Puljens gennemsnit flyttes til alle signalers gennemsnit: en bedre edge i netop de valgte handler er ikke bevist.
+ * Med flere pladser er puljen uændret (alle signaler), og tallet er fortsat for højt.
+ */
+export function mcPool(snap: Snapshot, a: Pick<AccountSettings, "lotUnits" | "maxOpen">, shift = 0) {
+  const raw = snap.portfolio?.all?.tradesPerYear;
+  const all = { samples: mcSamples(snap, a.lotUnits, shift), tradesPerYear: Number.isFinite(raw) ? raw : TPY_FALLBACK, oneSlot: false };
+  // Ældre snapshots uden modelhandler falder tilbage til alle signaler
+  if (a.maxOpen !== 1 || !snap.model?.trades?.length || snap.model.trades.length !== snap.mc.length) return all;
+  const idx = oneSlotTrades(snap);
+  if (idx.length < 20) return all;
+  const mean = (l: { r: number }[]) => l.reduce((s, x) => s + x.r, 0) / l.length;
+  const own = idx.map((i) => all.samples[i]);
+  const d = mean(all.samples) - mean(own);
+  const from = `${Number(snap.lastClosed.slice(0, 4)) - SLOT_RATE_YEARS}${snap.lastClosed.slice(4)}`;
+  const recent = idx.filter((i) => snap.model.trades[i][3] >= from).length;
+  return { samples: own.map((x) => ({ ...x, r: x.r + d })), tradesPerYear: recent / SLOT_RATE_YEARS || all.tradesPerYear, oneSlot: true };
 }

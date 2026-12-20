@@ -13,7 +13,7 @@ import {
   type NewAccountInput,
 } from "@/app/actions";
 import { COST_PIPS, LIVE_SYMBOLS, REALISM, SYMBOL_MAP, TV_REFERENCE, type AccountSettings } from "@/lib/config";
-import { derive, livePx, mcSamples, ticketText, type AccountView, type OpenPosition, type Ticket } from "@/lib/derive";
+import { derive, livePx, mcPool, ticketText, type AccountView, type OpenPosition, type Ticket } from "@/lib/derive";
 import { ago, clock, cls, countdown, day, isNum, lots, pct, px, signed, signedUsd, stamp, move, tone, usd } from "@/lib/format";
 import { FUNCTIONS, parseCommand } from "@/lib/functions";
 import { quotesFromSnapshot, QUOTES_KEY } from "@/lib/lotcalc";
@@ -202,7 +202,6 @@ export default function Terminal({
   const d = view.d;
   const multi = views.length > 1;
   const funded = !(account.targetPct > 0);
-  const tpy = isNum(snap.portfolio.all.tradesPerYear) ? snap.portfolio.all.tradesPerYear : 60;
 
   const switchAccount = useCallback((id: string) => {
     setActiveId(id);
@@ -254,6 +253,7 @@ export default function Terminal({
   const mcInput = useMemo(() => {
     const own = snap.portfolio.all.expR;
     const shift = mcEdge === "tv" && isNum(own) ? TV_REFERENCE.expR - own : 0;
+    const pool = mcPool(snap, account, shift);
     return {
       balance: account.balance,
       acctSize: account.acctSize,
@@ -264,15 +264,15 @@ export default function Terminal({
       kCush: account.kCush,
       capPct: account.capPct,
       lotStep: account.lotStep,
-      samples: mcSamples(snap, account.lotUnits, shift),
-      tradesPerYear: tpy,
-      horizon: Math.max(10, Math.round(mcYears * tpy)),
+      samples: pool.samples,
+      tradesPerYear: pool.tradesPerYear,
+      horizon: Math.max(10, Math.round(mcYears * pool.tradesPerYear)),
       paths: 3000,
       block: 8,
       seed: 20261113,
       keep: 110,
     };
-  }, [snap, account, mcYears, mcEdge, tpy]);
+  }, [snap, account, mcYears, mcEdge]);
   const mc = useMemo(() => simulateChallenge(mcInput), [mcInput]);
 
   // ── Datasynk ─────────────────────────────────────────────────────────────
@@ -686,7 +686,7 @@ export default function Terminal({
         mc={mc}
         account={account}
         funded={funded}
-        tradesPerYear={tpy}
+        tradesPerYear={mcInput.tradesPerYear}
         years={mcYears}
         setYears={setMcYears}
         edge={mcEdge}
@@ -1049,7 +1049,6 @@ export default function Terminal({
         <NewAccountModal
           snap={snap}
           edge={mcEdge}
-          tradesPerYear={tpy}
           existingNames={accounts.map((a) => a.name)}
           busy={busy}
           error={formErr}

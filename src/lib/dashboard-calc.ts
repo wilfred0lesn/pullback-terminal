@@ -23,7 +23,7 @@ import type {
   SignalToday,
 } from "./dashboard-types";
 import { DASHBOARD_VERSION } from "./dashboard-types";
-import { derive, mcSamples, type Derived } from "./derive";
+import { derive, mcPool, type Derived } from "./derive";
 import { stamp } from "./format";
 import type { McInput } from "./quant/montecarlo";
 import { passSensitivityPoint, wilson } from "./quant/riskref";
@@ -59,6 +59,7 @@ export function edgeBand(e: { mean: number; se: number; n: number } = OOS_EDGE, 
 
 /** Dashboard-captions (ordret fra Head-master/Quant, HM-UI1) */
 export const CAPTION_SURVIVE = "Sandsynlighed for ikke at ramme max-loss-gulvet inden for horisonten. Ikke en garanti.";
+export const CAPTION_ONE_SLOT = "Regnet med én åben handel ad gangen.";
 export const captionHorizon = (n: number) => `Horisont: de næste ${n} handler.`;
 /**
  * Båndets caption (Quant/Head-master, 16:57):
@@ -74,17 +75,14 @@ export const PASS_PATHS = 2000;
 export const PASS_BLOCK = 8;
 /**
  * Horisont N i handler = max(10, round(2 × tradesPerYear)), samme formel som terminalens MC-panel og
- * PASS-skærmen (Terminal.tsx: `horizon: Math.max(10, Math.round(mcYears * tpy))`, mcYears-standard 2).
- * tradesPerYear = snap.portfolio.all.tradesPerYear, ellers 60 (samme fallback som Terminal.tsx).
+ * PASS-skærmen (Terminal.tsx: `horizon: Math.max(10, Math.round(mcYears * pool.tradesPerYear))`, mcYears-standard 2).
+ * tradesPerYear kommer fra mcPool: med én plads kun de handler, der kan tages efter hinanden.
  */
 export const DASH_HORIZON_FACTOR = 2;
-export const TPY_FALLBACK = 60;
 
 /** Samme kilde og formel som PASS-skærmen/MC-panelet. */
-export function horizonTradesOf(snap: Snapshot): number {
-  const raw = snap.portfolio?.all?.tradesPerYear;
-  const tpy = fin(raw) ? raw : TPY_FALLBACK;
-  return Math.max(10, Math.round(DASH_HORIZON_FACTOR * tpy));
+export function horizonTradesOf(snap: Snapshot, a: Pick<AccountSettings, "lotUnits" | "maxOpen">): number {
+  return Math.max(10, Math.round(DASH_HORIZON_FACTOR * mcPool(snap, a).tradesPerYear));
 }
 
 // ── Små hjælpere ───────────────────────────────────────────────────────────
@@ -446,9 +444,9 @@ const isFunded = (a: AccountSettings) => !(a.targetPct > 0);
 /** Beregner pass/survive for én konto: 3 punkter (lo/center/hi) à PASS_PATHS stier med samme seed. */
 export function computePass(snap: Snapshot, account: Account): Section<PassProbability> {
   const a = account.settings;
-  const samples = mcSamples(snap, a.lotUnits);
+  const { samples, tradesPerYear, oneSlot } = mcPool(snap, a);
   if (samples.length < 20) return fail("not_computable", "For få historiske handler til simulering");
-  const horizonTrades = horizonTradesOf(snap);
+  const horizonTrades = horizonTradesOf(snap, a);
   const funded = isFunded(a);
   const metric: PassProbability["metric"] = funded ? "survive" : "pass";
   const seed = passSeed(account.id);
@@ -462,7 +460,7 @@ export function computePass(snap: Snapshot, account: Account): Section<PassProba
     capPct: a.capPct,
     lotStep: a.lotStep,
     samples,
-    tradesPerYear: fin(snap.portfolio?.all?.tradesPerYear) ? snap.portfolio.all.tradesPerYear : TPY_FALLBACK,
+    tradesPerYear,
     horizon: horizonTrades,
     paths: PASS_PATHS,
     block: PASS_BLOCK,
@@ -493,6 +491,7 @@ export function computePass(snap: Snapshot, account: Account): Section<PassProba
     horizonTrades,
     captions: [
       captionHorizon(horizonTrades),
+      ...(oneSlot ? [CAPTION_ONE_SLOT] : []),
       ...(funded ? [CAPTION_SURVIVE] : []),
       captionEdgeBand(e),
       LABEL_MC,
@@ -519,7 +518,7 @@ export function passFor(snap: Snapshot, account: Account, history: BalancePoint[
     center: e.mean,
     se: e.se,
     n: e.n,
-    horizonTrades: horizonTradesOf(snap),
+    horizonTrades: horizonTradesOf(snap, account.settings),
   });
   return memo.get(key, () => computePass(snap, account));
 }

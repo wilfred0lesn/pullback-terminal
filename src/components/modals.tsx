@@ -15,7 +15,7 @@ import {
   type AccountSettings,
   type Phase,
 } from "@/lib/config";
-import { mcSamples, type OpenPosition, type Ticket } from "@/lib/derive";
+import { mcPool, type OpenPosition, type Ticket } from "@/lib/derive";
 import { cls, isNum, lots as fmtLots, num, pct, px, short, signedUsd, sizeLabel, usd } from "@/lib/format";
 import { FUNCTIONS } from "@/lib/functions";
 import { simulateChallenge } from "@/lib/quant/montecarlo";
@@ -514,7 +514,6 @@ function uniqueName(base: string, taken: string[]): string {
 export function NewAccountModal(props: {
   snap: Snapshot;
   edge: "own" | "tv";
-  tradesPerYear: number;
   existingNames: string[];
   busy: boolean;
   error: string | null;
@@ -535,7 +534,7 @@ export function NewAccountModal(props: {
   const validBal = validSize && isNum(balance) && balance > acctSize * 0.9 && balance <= acctSize * 2;
   const finalName = name.trim() || uniqueName(`FTMO ${sizeLabel(acctSize)}`, props.existingNames);
 
-  const { snap, edge, tradesPerYear } = props;
+  const { snap, edge } = props;
   const preview = useMemo(() => {
     if (!validBal) return null;
     const st = newAccountSettings({ acctSize, phase, accType, capPct: cap, balance });
@@ -544,6 +543,7 @@ export function NewAccountModal(props: {
     const eurLots = eur ? sizeLots(budget.riskUsd, eur.stopDistNext, eur.usdPerUnit, st) : null;
     const own = snap.portfolio.all.expR;
     const shift = edge === "tv" && isNum(own) ? TV_REFERENCE.expR - own : 0;
+    const pool = mcPool(snap, st, shift);
     const base = {
       acctSize,
       maxLossPct: st.maxLossPct,
@@ -551,9 +551,9 @@ export function NewAccountModal(props: {
       kCush: st.kCush,
       capPct: st.capPct,
       lotStep: st.lotStep,
-      samples: mcSamples(snap, st.lotUnits, shift),
-      tradesPerYear,
-      horizon: Math.round(5 * tradesPerYear),
+      samples: pool.samples,
+      tradesPerYear: pool.tradesPerYear,
+      horizon: Math.round(5 * pool.tradesPerYear),
       paths: 1500,
       block: 8,
       keep: 0,
@@ -561,7 +561,7 @@ export function NewAccountModal(props: {
     const cur = simulateChallenge({ ...base, balance, targetPct: st.targetPct > 0 ? st.targetPct : 1e6, seed: 7 });
     const p2 = phase === "Challenge" ? simulateChallenge({ ...base, balance: acctSize, targetPct: 5, seed: 8 }) : null;
     return { st, budget, eur, eurLots, cur, p2 };
-  }, [validBal, acctSize, phase, accType, cap, balance, snap, edge, tradesPerYear]);
+  }, [validBal, acctSize, phase, accType, cap, balance, snap, edge]);
 
   const submit = () => props.onSubmit({ name: finalName, acctSize, phase, accType, capPct: cap, balance });
 
