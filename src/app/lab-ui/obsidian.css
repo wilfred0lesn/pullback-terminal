@@ -104,7 +104,7 @@ body:has([data-theme="obsidian"])::after {
 .ob-src .sp {
   flex: 1;
 }
-.ob-src .err {
+.ob-src .fail {
   color: var(--ob-bad);
 }
 .ob-src button,
@@ -196,7 +196,6 @@ body:has([data-theme="obsidian"])::after {
   min-width: 0;
 }
 .ob-cell .k {
-  color: var(--ob-slate);
   color: #7f9cbd;
   font-size: 11px;
   white-space: nowrap;
@@ -279,7 +278,7 @@ body:has([data-theme="obsidian"])::after {
   height: 1px;
   background: var(--ob-line);
 }
-.ob-h .note {
+.ob-h .aside {
   color: var(--ob-mute);
   font-size: 11px;
 }
@@ -410,7 +409,7 @@ body:has([data-theme="obsidian"])::after {
   transition: stroke-opacity 0.12s;
 }
 .ob-links.dimmed path:not(.on) {
-  stroke-opacity: 0.09;
+  stroke-opacity: 0.22;
 }
 .ob-links path.on {
   stroke-width: 1.4;
@@ -421,7 +420,7 @@ body:has([data-theme="obsidian"])::after {
 .ob-feeder {
   fill: none;
   stroke: #fff;
-  stroke-opacity: 0.07;
+  stroke-opacity: 0.13;
 }
 .ob-feeder.on {
   stroke-opacity: 0.9;
@@ -534,19 +533,19 @@ body:has([data-theme="obsidian"])::after {
   position: absolute;
   transform: translateX(-50%);
 }
-.ob-ruler .legend {
+.ob-ruler .marks {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 18px;
   margin-top: 8px;
 }
-.ob-ruler .legend i {
+.ob-ruler .marks i {
   display: inline-block;
   width: 9px;
   height: 9px;
   margin-right: 3px;
 }
-.ob-ruler .legend b {
+.ob-ruler .marks b {
   color: var(--ob-ink);
   font-weight: 500;
 }
@@ -587,7 +586,7 @@ body:has([data-theme="obsidian"])::after {
   height: 34px;
 }
 .ob-bus .row.head {
-  height: 50px;
+  height: 68px;
   align-items: end;
 }
 .ob-bus .track {
@@ -802,7 +801,7 @@ body:has([data-theme="obsidian"])::after {
 .ob-mt5.card .state {
   padding: 14px;
 }
-.ob-mt5.card .grid {
+.ob-mt5.card .cells {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
 }
@@ -815,7 +814,7 @@ body:has([data-theme="obsidian"])::after {
   grid-column: span 2;
 }
 .ob-mt5.card .ob-cell:last-child {
-  grid-column: 1 / -1;
+  grid-column: span 2;
 }
 .ob-mt5.card .off {
   fill: #222428;
@@ -866,8 +865,15 @@ body:has([data-theme="obsidian"])::after {
 .is-mobile .ob-bus .ob-guards {
   margin-bottom: 8px;
 }
+.is-mobile .ob-switch {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
 .is-mobile .ob-switch .lbl {
-  width: 100%;
+  grid-column: 1 / -1;
+}
+.is-mobile .ob-switch button {
+  text-align: center;
 }
 .is-mobile :is(.ob-switch, .ob-filter) button {
   min-height: 40px;
@@ -912,7 +918,7 @@ body:has([data-theme="obsidian"])::after {
   color: var(--ob-ink);
   font-size: 15px;
 }
-.ob-card .big {
+.ob-card .quote {
   margin: 6px 0;
   color: #fff;
   font-size: 42px;

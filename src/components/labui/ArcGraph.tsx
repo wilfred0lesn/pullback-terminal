@@ -113,7 +113,7 @@ export function ArcGraph({ feed, sel, onSel, compact }: Props) {
         <g className={cls("ob-links", near.size > 0 && "dimmed")}>
           {links.map((l) => {
             const on = l.a === focus || l.b === focus;
-            return <path key={l.a + l.b} d={arc(l)} className={cls(on && "on", l.rho < 0 && "neg")} strokeOpacity={on ? 0.95 : 0.1 + (Math.abs(l.rho) - 0.5) * 0.7} />;
+            return <path key={l.a + l.b} d={arc(l)} className={cls(on && "on", l.rho < 0 && "neg")} strokeOpacity={on ? 0.95 : 0.2 + (Math.abs(l.rho) - 0.5) * 0.8} />;
           })}
         </g>
 

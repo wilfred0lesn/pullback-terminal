@@ -106,7 +106,7 @@ export function LossRuler({ g }: { g: GuardView }) {
         {ref < 1 && <span style={{ left: `${ref * 100}%` }}>{REF_DAY_LOSS_PCT}% ref</span>}
         <span>{Number(l.limitPct.toFixed(2))}% grænse</span>
       </div>
-      <ul className="legend">
+      <ul className="marks">
         <li>
           <i className="used" /> tabt i dag <b>{usd(l.usedUsd, 0)}</b>
         </li>

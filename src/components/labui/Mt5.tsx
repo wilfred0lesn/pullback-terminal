@@ -28,16 +28,22 @@ const stateClass = (st: Mt5Status) => `st-${st.halted && st.state === "live" ? "
 
 function Cells({ hb, st }: Pick<Mt5Props, "hb" | "st">) {
   const guard = !hb || hb.guard === null ? "–" : hb.guard === "ok" ? "■ OK" : hb.guard === "warn" ? "▲ ADVARSEL" : "✕ STOPPET";
+  // Uden frisk heartbeat er TIL/FRA kun det, EA'en sidst meldte
+  const old = hb && (st.state === "stale" || st.state === "offline") ? "sidst kendt" : undefined;
   return (
     <>
       <Cell k="Heartbeat" className="hb" sub={<Segs v={st.ageMs === null ? null : st.ageMs / STALE_MS} n={18} tone={st.state === "stale" ? "warn" : st.state === "offline" ? "bad" : undefined} />}>
         {age(st.ageMs)}
       </Cell>
       <Cell k="Latency">{hb && st.state !== "offline" ? `${hb.latencyMs} ms` : "–"}</Cell>
-      <Cell k="AutoTrading">{onOff(hb?.autoTrading)}</Cell>
-      <Cell k="AllowLive">{onOff(hb?.allowLive)}</Cell>
-      <Cell k="Magic">{hb?.magic ?? "–"}</Cell>
+      <Cell k="AutoTrading" sub={old}>
+        {onOff(hb?.autoTrading)}
+      </Cell>
+      <Cell k="AllowLive" sub={old}>
+        {onOff(hb?.allowLive)}
+      </Cell>
       <Cell k="Par">{hb?.pairs ?? "–"}</Cell>
+      <Cell k="Magic">{hb?.magic ?? "–"}</Cell>
       <Cell k="FTMO-vagt" className={hb?.guard === "halted" ? "bad" : hb?.guard === "warn" ? "warn" : undefined}>
         {guard}
       </Cell>
@@ -87,7 +93,7 @@ export function Mt5Card(p: Mt5Props) {
         <DotWord word={word(p.st)} cells={11} />
         <span className="detail">{p.st.detail}</span>
       </div>
-      <div className="grid">
+      <div className="cells">
         <Cells hb={p.hb} st={p.st} />
       </div>
     </section>

@@ -113,7 +113,7 @@ export default function Cockpit({ demo, ssrMobile, initialView, initialMt5 }: { 
     <div className={cls("ob-src", feed.synthetic && "syn")} role="note">
       <b>{feed.synthetic ? "ILLUSTRATIVE / SYNTHETIC DATA" : "LIVE DATA · KUN LÆSNING"}</b>
       <span className="txt">{feed.synthetic ? "Opdigtede kurser og konto, rigtig C1-motor" : `Hentet for ${Math.max(0, Math.round((now - feed.at) / 1000))}s siden`}</span>
-      {msg && <span className="err">{msg}</span>}
+      {msg && <span className="fail">{msg}</span>}
       <span className="sp" />
       <button onClick={goLive} disabled={busy}>
         {busy ? "HENTER" : feed.synthetic ? "HENT LIVE" : "OPDATER"}
@@ -188,7 +188,7 @@ function Desktop({ feed, pair, sel, onSel, mt5, closeIn }: Shared) {
           </section>
           <section className="chart">
             <Head t="Struktur, dagsbars">
-              <span className="note">kun visning, indgår ikke i C1</span>
+              <span className="aside">kun visning, indgår ikke i C1</span>
             </Head>
             <PairLine pair={pair} zIn={feed.zIn} />
             <StructureChart p={pair} regimeThr={feed.regimeThr} />
@@ -241,7 +241,7 @@ function Deck({ pairs, sel, onSel }: { pairs: PairView[]; sel: string; onSel: (s
             <b>{p.s.sym}</b>
             <span className={`tag is-${p.stage}`}>{STAGE_WORD[p.stage]}</span>
           </header>
-          <div className="big">{px(p.price, p.s.digits)}</div>
+          <div className="quote">{px(p.price, p.s.digits)}</div>
           <footer>
             <Side side={p.side} />
             <span>z {signed(p.s.z)}</span>
