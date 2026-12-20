@@ -1456,6 +1456,14 @@
 }
 
 /* Turbo */
+.cr-boom {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
 .cr-radar {
   position: relative;
   border: 1px solid var(--ob-line);

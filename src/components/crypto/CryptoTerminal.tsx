@@ -6,6 +6,7 @@ import { cls, signedUsd, usd } from "@/lib/format";
 import { Cell, Pick, Shell, useSize } from "../timeluck/bits";
 import type { Perp } from "@/lib/crypto/hyper";
 import { useRunner, type CoinView, type View } from "./useRunner";
+import { TurboIgnition } from "./TurboIgnition";
 import { TurboPanel } from "./TurboPanel";
 import { Wallet } from "./Wallet";
 
@@ -110,7 +111,7 @@ function Stream({ tape }: { tape: Tape[] }) {
 type Act = ReturnType<typeof useRunner>;
 export type Mode = "turbo" | "rolig";
 
-function Controls({ v, act, mode }: { v: View; act: Act; mode: Mode }) {
+function Controls({ v, act, mode, ignite }: { v: View; act: Act; mode: Mode; ignite: () => void }) {
   const [wipe, setWipe] = useState(false);
   const src = mode === "turbo" ? v.hyper : v;
   const used = mode === "turbo" ? v.turbo.some((l) => l.b.n > 0) : v.lines.some((l) => l.b.fills > 0);
@@ -123,7 +124,7 @@ function Controls({ v, act, mode }: { v: View; act: Act; mode: Mode }) {
         {mode === "rolig" && v.candles !== "klar" && <span className={v.candles === "fejl" ? "cr-err" : undefined}>{v.candles === "fejl" ? `Historik: ${v.candleError}. Prøver igen.` : "Henter historik til TREND, UDBRUD og SPURT"}</span>}
       </div>
       <div className="bl-actions">
-        <button type="button" className={cls("btn", !v.running && "bl-go")} onClick={() => act.setRunning(!v.running)}>{v.running ? "PAUSE" : used ? "FORTSÆT" : "START ROBOTTERNE"}</button>
+        <button type="button" className={cls("btn", !v.running && "bl-go")} onClick={() => (!v.running && mode === "turbo" ? ignite() : act.setRunning(!v.running))}>{v.running ? "PAUSE" : used ? "FORTSÆT" : "START ROBOTTERNE"}</button>
         {v.running && <button type="button" className="btn danger" onClick={act.sellAll}>STOP OG LUK ALT</button>}
         {used && !wipe && <button type="button" className="btn" onClick={() => setWipe(true)}>NULSTIL</button>}
         {wipe && (
@@ -167,10 +168,10 @@ function Calm({ v }: { v: View }) {
   );
 }
 
-function Live({ v, act, mode }: { v: View; act: Act; mode: Mode }) {
+function Live({ v, act, mode, ignite }: { v: View; act: Act; mode: Mode; ignite: () => void }) {
   return (
     <>
-      <Controls key={mode} v={v} act={act} mode={mode} />
+      <Controls key={mode} v={v} act={act} mode={mode} ignite={ignite} />
       {mode === "turbo" ? <TurboPanel v={v} shots={act.shots} setGear={act.setGear} /> : <Calm v={v} />}
       <Coins coins={mode === "turbo" ? v.hyper.coins : v.coins} />
     </>
@@ -180,22 +181,29 @@ function Live({ v, act, mode }: { v: View; act: Act; mode: Mode }) {
 export default function CryptoTerminal({ owner }: { owner: boolean }) {
   const act = useRunner(owner);
   const [mode, setMode] = useState<Mode>("turbo");
+  const [boom, setBoom] = useState(false);
+  const pick = (m: Mode) => {
+    setMode(m);
+    // Skift til TURBO, mens robotterne allerede kører, skal også mærkes
+    if (m === "turbo" && mode !== "turbo" && act.view?.running) setBoom(true);
+  };
   return (
     <Shell name="CRYPTO" sub="PAPIRHANDEL · INGEN RIGTIGE PENGE" active="crypto">
       <section className="bl-head">
         <h1>{mode === "turbo" ? "Fuld indsats. Handler på sekunder." : "Fem robotter. Samme marked. Hvem overlever gebyrerne?"}</h1>
         <p>{mode === "turbo" ? "Fem robotter satser 90 % af kontoen med gearing, både op og ned, og reagerer på hver kursændring. Brænder en konto af, får robotten en ny." : `Hver robot får ${usd(START_USD, 0)} i legetøjspenge og handler på rigtige livekurser. Den ene kaster bare med en mønt. Kan de andre ikke slå den, er de ikke pengene værd.`}</p>
       </section>
-      <Pick<Mode> label="Tempo" value={mode} options={[["turbo", "TURBO"], ["rolig", "ROLIG"]]} onChange={setMode} />
+      <Pick<Mode> label="Tempo" value={mode} options={[["turbo", "TURBO"], ["rolig", "ROLIG"]]} onChange={pick} />
       {!owner ? (
         <p className="bl-note">Siden er kun åben for ejeren af terminalen.</p>
       ) : act.other ? (
         <p className="bl-note">Robotterne kører allerede i et andet vindue. Luk det, så tager dette vindue over.</p>
       ) : act.view ? (
-        <Live v={act.view} act={act} mode={mode} />
+        <Live v={act.view} act={act} mode={mode} ignite={() => setBoom(true)} />
       ) : (
         <p className="bl-note">Forbinder til markedet…</p>
       )}
+      {boom && act.view && <TurboIgnition gear={act.view.gear} onBoom={() => act.setRunning(true)} onDone={() => setBoom(false)} />}
       {owner && <Wallet />}
       <p className="bl-note">Både TURBO og ROLIG kører, mens siden er åben. Kontiene gemmes kun i denne browser.</p>
     </Shell>
