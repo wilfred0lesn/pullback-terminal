@@ -19,6 +19,8 @@ export class Feed {
   /** Beskeder i alt, til måleren på skærmen */
   msgs = 0;
   candleError = "";
+  /** Kaldes, hver gang en mønts ordrebog er ændret */
+  onBook: ((sym: string, now: number) => void) | null = null;
   private ws: WebSocket | null = null;
   private tries = 0;
   private lastMsg = 0;
@@ -61,10 +63,12 @@ export class Feed {
       this.link = "live";
       this.tries = 0;
       for (const d of m.data) {
-        const b = this.e.books.get(d.symbol.split("/")[0]);
+        const sym = d.symbol.split("/")[0];
+        const b = this.e.books.get(sym);
         if (!b) continue;
         if (m.type === "snapshot") b.set(lv(d.bids), lv(d.asks), now);
         else b.update(lv(d.bids), lv(d.asks), now);
+        this.onBook?.(sym, now);
       }
     };
     ws.onclose = () => {

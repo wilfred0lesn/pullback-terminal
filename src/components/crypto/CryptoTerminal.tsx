@@ -3,8 +3,10 @@
 import { useState } from "react";
 import { BOTS, REAL, START_USD, type BotInfo, type Line, type Tape } from "@/lib/crypto/paper";
 import { cls, signedUsd, usd } from "@/lib/format";
-import { Cell, Shell, useSize } from "../timeluck/bits";
+import { Cell, Pick, Shell, useSize } from "../timeluck/bits";
+import type { Perp } from "@/lib/crypto/hyper";
 import { useRunner, type CoinView, type View } from "./useRunner";
+import { TurboPanel } from "./TurboPanel";
 import { Wallet } from "./Wallet";
 
 const NAME = Object.fromEntries(BOTS.map((b) => [b.id, b.name]));
@@ -70,15 +72,15 @@ function Bot({ b, l, rank, lo, hi }: { b: BotInfo; l: Line; rank: number; lo: nu
   );
 }
 
-function Coins({ coins }: { coins: CoinView[] }) {
+function Coins({ coins }: { coins: (CoinView & Partial<Perp>)[] }) {
   return (
     <div className="cr-coins">
       {coins.map((c) => (
         <div key={c.sym}>
-          <span>{c.sym}</span>
+          <span>{c.sym}{c.lev ? <em>{c.lev}x</em> : null}</span>
           <b className={cls(c.dir > 0 && "mv-up", c.dir < 0 && "mv-dn")}>{price(c.px)}</b>
           <i aria-hidden><u style={{ width: `${50 + 50 * c.press}%` }} /></i>
-          <small>{c.px === null ? "venter" : `spread ${(c.spread * 1e4).toFixed(1)} bp`}</small>
+          <small>{c.px === null ? "venter" : c.chg === undefined ? `spread ${(c.spread * 1e4).toFixed(1)} bp` : `${pct(c.chg, 1)} i døgnet`}</small>
         </div>
       ))}
     </div>
@@ -105,8 +107,37 @@ function Stream({ tape }: { tape: Tape[] }) {
   );
 }
 
-function Live({ v, act }: { v: View; act: ReturnType<typeof useRunner> }) {
+type Act = ReturnType<typeof useRunner>;
+export type Mode = "turbo" | "rolig";
+
+function Controls({ v, act, mode }: { v: View; act: Act; mode: Mode }) {
   const [wipe, setWipe] = useState(false);
+  const src = mode === "turbo" ? v.hyper : v;
+  const used = mode === "turbo" ? v.turbo.some((l) => l.b.n > 0) : v.lines.some((l) => l.b.fills > 0);
+  return (
+    <>
+      <div className="cr-bar">
+        <span className={cls("cr-link", src.link)}>{src.link === "live" ? "LIVE" : src.link === "connecting" ? "FORBINDER" : "AFBRUDT"}</span>
+        <span>{mode === "turbo" ? "Hyperliquid" : "Kraken"} · {src.rate} opdateringer/s</span>
+        <span>{v.running ? "Robotterne kører" : "Pause"} · {ran(mode === "turbo" ? v.turboRan : v.ran)} i alt</span>
+        {mode === "rolig" && v.candles !== "klar" && <span className={v.candles === "fejl" ? "cr-err" : undefined}>{v.candles === "fejl" ? `Historik: ${v.candleError}. Prøver igen.` : "Henter historik til TREND, UDBRUD og SPURT"}</span>}
+      </div>
+      <div className="bl-actions">
+        <button type="button" className={cls("btn", !v.running && "bl-go")} onClick={() => act.setRunning(!v.running)}>{v.running ? "PAUSE" : used ? "FORTSÆT" : "START ROBOTTERNE"}</button>
+        {v.running && <button type="button" className="btn danger" onClick={act.sellAll}>STOP OG LUK ALT</button>}
+        {used && !wipe && <button type="button" className="btn" onClick={() => setWipe(true)}>NULSTIL</button>}
+        {wipe && (
+          <>
+            <button type="button" className="btn danger" onClick={() => { act.reset(mode === "turbo"); setWipe(false); }}>JA, START {mode === "turbo" ? "TURBO" : "DE ROLIGE"} FORFRA</button>
+            <button type="button" className="btn" onClick={() => setWipe(false)}>FORTRYD</button>
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+
+function Calm({ v }: { v: View }) {
   const total = v.lines.reduce((s, l) => s + l.net, 0);
   const cost = v.lines.reduce((s, l) => s + l.cost, 0);
   const fills = v.lines.reduce((s, l) => s + l.b.fills, 0);
@@ -115,64 +146,58 @@ function Live({ v, act }: { v: View; act: ReturnType<typeof useRunner> }) {
   // Alle robotter på samme skala, så kurverne kan sammenlignes direkte
   const lo = Math.min(START_USD - 2, ...all);
   const hi = Math.max(START_USD + 2, ...all);
-  const open = v.lines.some((l) => Object.keys(l.b.pos).length > 0);
   return (
     <>
-      <div className="cr-bar">
-        <span className={cls("cr-link", v.link)}>{v.link === "live" ? "LIVE" : v.link === "connecting" ? "FORBINDER" : "AFBRUDT"}</span>
-        <span>Kraken · {v.rate} opdateringer/s</span>
-        <span>{v.running ? "Robotterne kører" : "Pause"} · {ran(v.ran)} i alt</span>
-        {v.candles !== "klar" && <span className={v.candles === "fejl" ? "cr-err" : undefined}>{v.candles === "fejl" ? `Historik: ${v.candleError}. Prøver igen.` : "Henter historik til TREND, UDBRUD og SPURT"}</span>}
-      </div>
-      <div className="bl-actions">
-        <button type="button" className={cls("btn", !v.running && "bl-go")} onClick={() => act.setRunning(!v.running)}>{v.running ? "PAUSE" : fills ? "FORTSÆT" : "START ROBOTTERNE"}</button>
-        {open && <button type="button" className="btn danger" onClick={act.sellAll}>STOP OG SÆLG ALT</button>}
-        {fills > 0 && !wipe && <button type="button" className="btn" onClick={() => setWipe(true)}>NULSTIL</button>}
-        {wipe && (
-          <>
-            <button type="button" className="btn danger" onClick={() => { act.reset(); setWipe(false); }}>JA, START FORFRA</button>
-            <button type="button" className="btn" onClick={() => setWipe(false)}>FORTRYD</button>
-          </>
-        )}
-      </div>
       <div className="bl-cells">
         <Cell k="ALLE FEM ROBOTTER" v={signedUsd(total)} s={`af ${usd(START_USD * BOTS.length, 0)} i legetøjspenge`} c={tone(total)} />
         <Cell k="SPIST AF OMKOSTNINGER" v={usd(cost)} s="gebyrer, spread og netværk" />
         <Cell k="HANDLER" v={String(fills)} s={v.ran > 60000 ? `${(fills / (v.ran / 60000)).toFixed(1)} i minuttet` : "køb og salg"} />
         <Cell k="BARE EJE SOL" v={v.sol === null ? "–" : pct(v.sol)} s="siden start, til sammenligning" />
       </div>
-      <Coins coins={v.coins} />
       <div className="cr-main">
         <div className="cr-bots">
           {BOTS.map((b) => <Bot key={b.id} b={b} l={v.lines.find((l) => l.id === b.id)!} rank={order.indexOf(b.id) + 1} lo={lo} hi={hi} />)}
         </div>
         <Stream tape={v.tape} />
       </div>
+      <p className="bl-note">
+        Uden gearing, som almindelige køb i Phantom. Hver ordre handles efter {REAL.delayMs / 1000} sekund til den kurs, der gælder da, gennem ordrebogen på Kraken. Gebyret er sat som hos Jupiter: 0,1 % pr. handel og 0,02 % for SOL. {Math.round(REAL.failPct * 100)} % af ordrerne fejler. Forsinkelse, fejl og netværksgebyr er antagelser. På Solana kan prisen være dårligere, især for memecoins. Skatten er et groft loft med op til 53 % af gevinster og cirka 26 % fradrag for tab, ikke rådgivning.
+      </p>
+    </>
+  );
+}
+
+function Live({ v, act, mode }: { v: View; act: Act; mode: Mode }) {
+  return (
+    <>
+      <Controls key={mode} v={v} act={act} mode={mode} />
+      {mode === "turbo" ? <TurboPanel v={v} shots={act.shots} setGear={act.setGear} /> : <Calm v={v} />}
+      <Coins coins={mode === "turbo" ? v.hyper.coins : v.coins} />
     </>
   );
 }
 
 export default function CryptoTerminal({ owner }: { owner: boolean }) {
   const act = useRunner(owner);
+  const [mode, setMode] = useState<Mode>("turbo");
   return (
     <Shell name="CRYPTO" sub="PAPIRHANDEL · INGEN RIGTIGE PENGE" active="crypto">
       <section className="bl-head">
-        <h1>Fem robotter. Samme marked. Hvem overlever gebyrerne?</h1>
-        <p>Hver robot får {usd(START_USD, 0)} i legetøjspenge og handler på rigtige livekurser. Den ene kaster bare med en mønt. Kan de andre ikke slå den, er de ikke pengene værd.</p>
+        <h1>{mode === "turbo" ? "Fuld indsats. Handler på sekunder." : "Fem robotter. Samme marked. Hvem overlever gebyrerne?"}</h1>
+        <p>{mode === "turbo" ? "Fem robotter satser 90 % af kontoen med gearing, både op og ned, og reagerer på hver kursændring. Brænder en konto af, får robotten en ny." : `Hver robot får ${usd(START_USD, 0)} i legetøjspenge og handler på rigtige livekurser. Den ene kaster bare med en mønt. Kan de andre ikke slå den, er de ikke pengene værd.`}</p>
       </section>
+      <Pick<Mode> label="Tempo" value={mode} options={[["turbo", "TURBO"], ["rolig", "ROLIG"]]} onChange={setMode} />
       {!owner ? (
         <p className="bl-note">Siden er kun åben for ejeren af terminalen.</p>
       ) : act.other ? (
         <p className="bl-note">Robotterne kører allerede i et andet vindue. Luk det, så tager dette vindue over.</p>
       ) : act.view ? (
-        <Live v={act.view} act={act} />
+        <Live v={act.view} act={act} mode={mode} />
       ) : (
         <p className="bl-note">Forbinder til markedet…</p>
       )}
       {owner && <Wallet />}
-      <p className="bl-note">
-        Robotterne kører kun, mens siden er åben, og kontoen gemmes kun i denne browser. Hver ordre handles efter {REAL.delayMs / 1000} sekund til den kurs, der gælder da, gennem ordrebogen på Kraken. Gebyret er sat som hos Jupiter: 0,1 % pr. handel og 0,02 % for SOL. {Math.round(REAL.failPct * 100)} % af ordrerne fejler. Forsinkelse, fejl og netværksgebyr er antagelser. På Solana kan prisen være dårligere, især for memecoins. Phantoms egen byttefunktion koster 0,85 % pr. handel og ville være langt dyrere. Skatten er et groft loft med op til 53 % af gevinster og cirka 26 % fradrag for tab, ikke rådgivning.
-      </p>
+      <p className="bl-note">Både TURBO og ROLIG kører, mens siden er åben. Kontiene gemmes kun i denne browser.</p>
     </Shell>
   );
 }

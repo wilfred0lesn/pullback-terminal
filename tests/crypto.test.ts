@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Book, buyUsd, closesFilled, COINS, parseOhlc, sellQty } from "../src/lib/crypto/market";
 import { annualVol, BOTS, Engine, freshState, line, parseState, REAL, START_USD, trendShare } from "../src/lib/crypto/paper";
+import { cross, freshTurbo, parseTurbo, Turbo, TURBO, TURBOS, tline } from "../src/lib/crypto/turbo";
+import { pickPerps, setTop } from "../src/lib/crypto/hyper";
 import { parseCommand } from "../src/lib/functions";
 
 test("ordrebog: sortering, sletning og dybde", () => {
@@ -144,3 +146,106 @@ test("gemt tilstand: frem og tilbage, og ødelagte data afvises", () => {
   assert.equal(BOTS.length, 5);
 });
 test("CRYPTO kan åbnes fra kommandolinjen", () => assert.equal(parseCommand("crypto", []).fn?.code, "CRYPTO"));
+
+const TC = COINS.map((c) => ({ sym: c.sym, lev: 40 }));
+function turbo(gear: 3 | 10 | 25, secs: number, px: (i: number) => number, seed = 11) {
+  const books = new Map(COINS.map((c) => [c.sym, new Book()]));
+  const e = new Turbo(freshTurbo(), books, TC, seeded(seed));
+  e.gear = gear;
+  for (let i = 0; i < secs * 10; i++) {
+    const p = px(i);
+    for (const c of COINS) {
+      books.get(c.sym)!.set([[p * 0.9999, 1e6]], [[p * 1.0001, 1e6]], T0 + i * 100);
+      e.pump(T0 + i * 100, c.sym);
+    }
+  }
+  return e;
+}
+test("TURBO: fladt marked koster præcis gebyr og spread pr. handel, uanset gearing", () => {
+  for (const g of [3, 25] as const) {
+    const l = tline(turbo(g, 600, () => 100), "terning");
+    assert.ok(l.b.n > 50, `${l.b.n}`);
+    assert.ok(Math.abs(l.gross!) < 1e-9);
+    assert.ok(Math.abs(l.cost! - (2 * TURBO.fee + 0.0002) * 1e4) < 1e-6, `${l.cost}`);
+    assert.ok(Math.abs(l.b.cost + l.b.pnl) < 1e-6);
+    assert.equal(l.b.wins, 0);
+  }
+});
+test("TURBO: regnskabet går op på tværs af afbrændte konti", () => {
+  const e = turbo(25, 1200, (i) => 100 * (1 + 0.001 * Math.sin(i / 40)));
+  assert.ok(e.s.bots.terning.busts > 0);
+  e.flat(T0 + 1200_000);
+  for (const b of e["books"].values()) b.at = T0 + 1200_400;
+  e.pump(T0 + 1200_400, null, true);
+  for (const { id } of TURBOS) {
+    const b = e.s.bots[id];
+    assert.equal(Object.keys(b.pos).length, 0);
+    // Kontoen genstarter på 1.000; det, der var tilbage ved afbrænding, er mindre end grænsen pr. konto
+    const left = TURBO.start * (b.busts + 1) + b.pnl - b.cash;
+    assert.ok(left >= -TURBO.bust * b.busts && left < TURBO.bust * b.busts + 1e-6, `${id} ${left}`);
+  }
+});
+test("TURBO: JAGT og MODSTRØM er hinandens modsætning, og begge betaler", () => {
+  const e = turbo(3, 120, (i) => (i < 600 ? 100 : 100.5));
+  const j = tline(e, "jagt");
+  const m = tline(e, "mod");
+  assert.ok(j.b.n > 0 && j.b.n === m.b.n);
+  assert.ok(Math.abs(j.gross! + m.gross!) < 0.05);
+  assert.ok(Math.abs(j.net! + m.net! + j.cost! + m.cost!) < 0.05);
+});
+test("TURBO: short tjener på fald, og gammel kurs handles ikke", () => {
+  const b = new Book();
+  b.set([[99, 1], [98, 1]], [[101, 1]], 1);
+  assert.equal(cross(b, -1, 2), 197);
+  assert.equal(cross(b, 1, 2), 202);
+  const e = turbo(10, 20, () => 100);
+  const n = e.s.seq;
+  for (let i = 0; i < 50; i++) e.pump(T0 + 20_000 + TURBO.staleMs + i * 250, null);
+  assert.equal(e.s.seq, n);
+  // Bare faldende kurser: LYN X kan ikke tabe før omkostninger ved at gå ned
+  const s = freshTurbo();
+  s.bots.terning.pos.BTC = { side: -1, qty: 1, usd: 100, midUsd: 100, fee: 0, t: 0, lev: 10, max: 40 };
+  const k = new Map(COINS.map((c) => [c.sym, new Book()]));
+  k.get("BTC")!.set([[89.9, 9]], [[90, 9]], T0);
+  assert.ok(Math.abs(new Turbo(s, k, TC).equity("terning") - (TURBO.start + 10 - 90 * TURBO.fee)) < 1e-9);
+});
+test("TURBO: gemt tilstand annullerer åbne sekundhandler", () => {
+  const e = turbo(10, 30, () => 100);
+  const p = parseTurbo(JSON.stringify(e.s))!;
+  assert.ok(p.bots.terning.n > 0 && Object.keys(p.bots.terning.pos).length === 0);
+  for (const bad of ["", "{}", "null", JSON.stringify({ ...e.s, bots: {} })]) assert.equal(parseTurbo(bad), null);
+});
+
+test("TURBO: møntens gearingsloft gælder, og et stort fald tvangslukker", () => {
+  const books = new Map([["A", new Book()]]);
+  const px = (p: number, t: number) => books.get("A")!.set([[p * 0.9999, 1e6]], [[p * 1.0001, 1e6]], t);
+  const s = freshTurbo();
+  const e = new Turbo(s, books, [{ sym: "A", lev: 5 }], () => 0.1);
+  e.gear = 25;
+  px(100, T0);
+  e.pump(T0, "A");
+  px(100, T0 + 300);
+  e.pump(T0 + 300, "A");
+  const p = s.bots.terning.pos.A;
+  assert.ok(p && p.lev === 5 && Math.abs(p.usd - 1500) < 1);
+  // Ved 5x med loft 5 lukkes der ved cirka 10 % imod
+  px(p.side > 0 ? 91 : 109, T0 + 400);
+  e.pump(T0 + 400, "A");
+  assert.equal(s.bots.terning.liqs, 0);
+  px(p.side > 0 ? 89 : 111, T0 + 500);
+  e.pump(T0 + 500, "A");
+  assert.equal(s.bots.terning.liqs, 1);
+  assert.ok(!s.bots.terning.pos.A);
+});
+test("Hyperliquid: vildeste mønter vælges, og bedste pris fletter rigtigt ind i bogen", () => {
+  const mk = (name: string, vol: number, now: string, lev = 10, del = false) => [{ name, maxLeverage: lev, isDelisted: del }, { dayNtlVlm: String(vol), prevDayPx: "1", markPx: now, funding: "0" }] as const;
+  const x = [mk("BTC", 1e9, "1"), mk("VILD", 6e6, "0.7"), mk("TYND", 1e5, "3"), mk("DØD", 9e9, "5", 10, true), mk("ROLIG", 9e7, "1.01")];
+  assert.deepEqual(pickPerps([{ universe: x.map((a) => a[0]) }, x.map((a) => a[1])]).map((p) => p.sym), ["BTC", "VILD", "ROLIG"]);
+  const b = new Book();
+  b.set([[99, 1], [98, 1]], [[101, 1], [102, 1]], 1);
+  setTop(b, [101, 5], [102, 2], 2);
+  assert.deepEqual(b.bids, [[101, 5], [99, 1], [98, 1]]);
+  assert.deepEqual(b.asks, [[102, 2]]);
+  setTop(b, [97, 1], [98, 3], 3);
+  assert.deepEqual([b.bids[0], b.asks[0], b.ok], [[97, 1], [98, 3], true]);
+});
