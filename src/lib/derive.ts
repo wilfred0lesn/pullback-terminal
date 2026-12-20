@@ -218,7 +218,7 @@ export function ticketText(t: Ticket): string {
     `Volume: ${t.sizing.lots.toFixed(2)} lot`,
     `Entry: market (ref ${t.entryRef.toFixed(d)})`,
     `Stop Loss: ${t.stop.toFixed(d)}`,
-    `Exit: daglig close ${t.side > 0 ? ">" : "<"} SMA5 eller tidsstop ${t.timeStopDay ?? ""}`.trim(),
+    `Exit: daglig close ${t.side > 0 ? ">" : "<"} SMA7 eller tidsstop ${t.timeStopDay ?? ""}`.trim(),
     `Risiko: $${t.sizing.riskUsd.toFixed(2)}`,
   ].join("\n");
 }

@@ -76,6 +76,9 @@ async function ensureAccounts(r: Repo, list: Account[]): Promise<Account[]> {
   return r.listAccounts();
 }
 
+/** Samme generiske tekst som /api/state viser inviterede brugere */
+export const GENERIC_REFRESH_ERROR = "Seneste opdatering fejlede";
+
 const NO_SYSTEM: SystemState = { refresh_started_at: null, refresh_ok_at: null, last_error: null, credits_left: null };
 
 export async function loadTerminal(uid: string | null): Promise<TerminalData> {
@@ -93,7 +96,9 @@ export async function loadTerminal(uid: string | null): Promise<TerminalData> {
     accounts: await ensureAccounts(r, accounts),
     trades,
     balances,
-    system,
+    // Den rå fejltekst (Twelve Data/Postgres) kun til ejeren (uid = null); inviterede brugere får en generisk status
+    system: uid === null || !system.last_error ? system : { ...system, last_error: GENERIC_REFRESH_ERROR },
     mode: live ? "live" : "local",
   };
 }
+

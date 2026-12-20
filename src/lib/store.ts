@@ -320,7 +320,61 @@ export async function tryLockRefresh(staleSeconds = 240): Promise<boolean> {
   return Boolean(must(await db().rpc("try_lock_refresh", { stale_seconds: staleSeconds }), "try_lock_refresh"));
 }
 
-export async function finishRefresh(ok: boolean, error: string | null, credits: number | null): Promise<void> {
+/**
+ * Opdateringslås med ejer-token (HM-SEC1). Token = refresh_started_at for den kørsel, der tog låsen (sat af databasen),
+ * så der kræves ingen ny kolonne eller funktion: både tag, forlæng og slip er betingede UPDATE ... WHERE refresh_started_at = token.
+ * En kørsel, hvis lås er udløbet og overtaget, rammer 0 rækker og kan hverken forlænge eller slippe den nyere lås.
+ */
+export type LockToken = string;
+
+const missingRpc = (e: { code?: string; message: string } | null, name: string) =>
+  e !== null && ((e.code ?? "") === "PGRST202" || (e.code ?? "") === "42883" || e.message.includes(name));
+
+export async function acquireRefreshLock(staleSeconds = 240): Promise<LockToken | null> {
+  const staleBefore = new Date(Date.now() - staleSeconds * 1000).toISOString();
+  const now = new Date().toISOString();
+  const rows = must(
+    await db()
+      .from("system_state")
+      .update({ refresh_started_at: now, updated_at: now })
+      .eq("id", 1)
+      .or(`refresh_started_at.is.null,refresh_started_at.lt.${staleBefore}`)
+      .select("refresh_started_at"),
+    "acquire lock",
+  ) as { refresh_started_at: string }[] | null;
+  return rows?.length === 1 ? rows[0].refresh_started_at : null;
+}
+
+/** Hjerteslag: forlæng egen lås. Returnerer det nye token, eller null hvis låsen ikke længere er vores. */
+export async function heartbeatRefreshLock(token: LockToken): Promise<LockToken | null> {
+  const now = new Date().toISOString();
+  const rows = must(
+    await db().from("system_state").update({ refresh_started_at: now, updated_at: now }).eq("id", 1).eq("refresh_started_at", token).select("refresh_started_at"),
+    "heartbeat lock",
+  ) as { refresh_started_at: string }[] | null;
+  return rows?.length === 1 ? rows[0].refresh_started_at : null;
+}
+
+/**
+ * Slip egen lås (kun hvis refresh_started_at stadig er vores token). ok = null: rør ikke FX-status (aktiejobbet).
+ * Returnerer false, hvis låsen var overtaget af en nyere kørsel; så skrives intet.
+ */
+export async function releaseRefreshLock(token: LockToken, ok: boolean | null, error: string | null, credits: number | null): Promise<boolean> {
+  const patch: Record<string, unknown> = { refresh_started_at: null, updated_at: new Date().toISOString() };
+  if (ok !== null) {
+    patch.last_error = error;
+    if (ok) patch.refresh_ok_at = new Date().toISOString();
+  }
+  if (credits !== null) patch.credits_left = credits;
+  const rows = must(await db().from("system_state").update(patch).eq("id", 1).eq("refresh_started_at", token).select("id"), "release lock") as unknown[] | null;
+  return (rows?.length ?? 0) === 1;
+}
+
+export async function finishRefresh(ok: boolean, error: string | null, credits: number | null, token?: LockToken | null): Promise<void> {
+  if (token) {
+    if (!(await releaseRefreshLock(token, ok, error, credits))) console.warn("[refresh] låsen var overtaget af en nyere kørsel; status ikke skrevet");
+    return;
+  }
   const patch: Record<string, unknown> = {
     refresh_started_at: null,
     last_error: error,
@@ -352,6 +406,23 @@ export async function recordLogin(ip: string, ok: boolean): Promise<void> {
 export async function reserveAttempt(key: string): Promise<number> {
   const row = must(await db().from("auth_attempts").insert({ ip: key, ok: false }).select("id").single(), "reserve attempt") as { id: number };
   return row.id;
+}
+
+/**
+ * Atomar reservation (Postgres-funktionen reserve_login_attempt fra migration 20261217000000): insert og tælling i
+ * samme transaktion under en lås pr. nøgle. Findes funktionen ikke endnu (migrationen ikke kørt), returneres null,
+ * og kalderen bruger den gamle insert+count.
+ */
+export async function reserveAttemptAtomic(key: string, minutes: number, max: number): Promise<{ id: number | null; n: number } | null> {
+  const res = await db().rpc("reserve_login_attempt", { p_key: key, p_minutes: minutes, p_max: max });
+  if (res.error) {
+    const code = (res.error as { code?: string }).code ?? "";
+    if (code === "PGRST202" || code === "42883" || /reserve_login_attempt/.test(res.error.message)) return null;
+    throw new DbError(`reserve attempt: ${res.error.message}`);
+  }
+  const d = res.data as { id?: unknown; n?: unknown } | null;
+  if (!d || typeof d !== "object" || typeof d.n !== "number") throw new DbError("reserve attempt: uventet svar");
+  return { id: typeof d.id === "number" ? d.id : null, n: d.n };
 }
 
 /** Fjern reservationer (forsøg, der blev afvist af spærringen, skal ikke forlænge den). */
@@ -406,6 +477,24 @@ export async function listAllPushSubs(): Promise<(PushSub & { user_id: string | 
 }
 
 /** Gem/opdatér et abonnement. Et endpoint, der allerede tilhører en anden bruger, overtages ikke: returnerer false. */
+export type SavePushResult = "ok" | "taken" | "limit";
+
+/**
+ * Gem/opdatér et abonnement atomart (Postgres-funktionen save_push_sub): ejer-tjek, enhedsloft og skrivning under lås,
+ * så parallelle kald hverken kan overtage en anden brugers endpoint eller komme over loftet.
+ * Returnerer null, hvis funktionen ikke findes endnu (migrationen ikke kørt).
+ */
+export async function savePushSubAtomic(s: PushSub, uid: string | null, max: number): Promise<SavePushResult | null> {
+  const res = await db().rpc("save_push_sub", { p_endpoint: s.endpoint, p_p256dh: s.p256dh, p_auth: s.auth, p_quiet: s.quiet, p_label: s.label, p_user_id: uid, p_max: max });
+  if (res.error) {
+    if (missingRpc(res.error as { code?: string; message: string }, "save_push_sub")) return null;
+    throw new DbError(`save push_sub: ${res.error.message}`);
+  }
+  const v = res.data;
+  if (v === "ok" || v === "taken" || v === "limit") return v;
+  throw new DbError("save push_sub: uventet svar");
+}
+
 export async function savePushSub(s: PushSub, uid: string | null): Promise<boolean> {
   const cur = must(await db().from("push_subs").select("user_id").eq("endpoint", s.endpoint).maybeSingle(), "push_sub owner") as { user_id: string | null } | null;
   if (cur && (cur.user_id ?? null) !== uid) return false;

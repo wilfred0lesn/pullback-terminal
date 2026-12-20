@@ -1,6 +1,6 @@
 // Findes brugeren stadig, og hvilken sessionsversion har den? Læses fra users (memoiseret 60 s pr. instans),
 // så et slettet eller "logget ud overalt"-brugerkonto mister adgang til API'et inden for et minut.
-// Virker også uden kolonnen session_version (migrationen i supabase/proposed/ er ikke kørt): så tjekkes
+// Virker også uden kolonnen session_version (migrationen 20261217000000_sec1_missing_schema.sql er ikke kørt): så tjekkes
 // kun, at brugeren findes, og versionen er altid 0.
 import "server-only";
 

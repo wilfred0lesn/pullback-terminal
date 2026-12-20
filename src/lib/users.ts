@@ -4,7 +4,7 @@ import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { localDataPath } from "./localdir";
-import { db, hasDb, must } from "./store";
+import { db, DbError, hasDb, must } from "./store";
 
 export interface User {
   id: string;
@@ -126,7 +126,12 @@ export async function createUser(u: { username: string; name: string; passHash: 
     return toUser(full);
   }
   const res = await db().from("users").insert(row).select(COLS).single();
-  if (res.error) throw new Error(res.error.code === "23505" ? "Brugernavnet er optaget" : `Kunne ikke oprette bruger: ${res.error.message}`);
+  if (res.error) {
+    if (res.error.code === "23505") throw new Error("Brugernavnet er optaget");
+    // Databasens fejltekst logges på serveren, men vises aldrig til klienten
+    console.error("create user:", res.error.message);
+    throw new DbError("Kunne ikke oprette bruger");
+  }
   return toUser(res.data as UserRow);
 }
 
@@ -150,7 +155,11 @@ export async function updateUser(id: string, patch: { name?: string; avatar?: st
     return toUser(u);
   }
   const res = await db().from("users").update(patch).eq("id", id).select(COLS).single();
-  if (res.error) throw new Error(res.error.code === "23505" ? "LinkedIn-profilen er allerede knyttet til en anden bruger" : `Kunne ikke gemme profilen: ${res.error.message}`);
+  if (res.error) {
+    if (res.error.code === "23505") throw new Error("LinkedIn-profilen er allerede knyttet til en anden bruger");
+    console.error("update user:", res.error.message);
+    throw new DbError("Kunne ikke gemme profilen");
+  }
   return toUser(res.data as UserRow);
 }
 

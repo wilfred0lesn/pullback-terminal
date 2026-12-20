@@ -4,6 +4,7 @@ import { authConfigured, createSessionToken, hashPassword, SESSION_COOKIE, sessi
 import { newAccountSettings, PHASES, type Phase } from "@/lib/config";
 import { LI_PENDING_COOKIE } from "@/lib/linkedin";
 import { repo } from "@/lib/repo";
+import { DbError } from "@/lib/store";
 import { loginFailed, loginGate, loginSucceeded } from "@/lib/loginGate";
 import { clientIp } from "@/lib/loginGuard";
 import { AVATAR_MAX, cleanAvatar, cleanDisplayName, cleanUsername, consumeInvite, createUser, deletePending, deleteUser, getPending, inviteValid, USERNAME_RE, usernameTaken } from "@/lib/users";
@@ -70,7 +71,12 @@ export async function POST(req: NextRequest) {
   try {
     user = await createUser({ username, name, passHash: await hashPassword(password), avatar, linkedinSub: pending?.sub ?? null });
   } catch (e) {
-    return bad(e instanceof Error ? e.message : "Kunne ikke oprette bruger");
+    // Egne beskeder ("Brugernavnet er optaget") vises; databasefejl logges og vises generisk
+    if (e instanceof DbError || !(e instanceof Error)) {
+      console.error("register:", e instanceof Error ? e.message : String(e));
+      return bad("Kunne ikke oprette bruger", 500);
+    }
+    return bad(e.message);
   }
   // Invitationen bruges først nu; nåede en anden den i mellemtiden, rulles brugeren tilbage
   if (!(await consumeInvite(invite, user.id))) {

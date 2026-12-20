@@ -9,13 +9,13 @@ import { fetchHourlyBatch, TwelveDataError } from "./data/twelvedata";
 import { notifyClose } from "./push";
 import { buildSnapshot, type Snapshot } from "./snapshot";
 import {
+  acquireRefreshLock,
   finishRefresh,
   getBars,
   getEco,
   logSignals,
   saveEco,
   saveSnapshot,
-  tryLockRefresh,
   upsertBars,
   type BarRow,
 } from "./store";
@@ -41,7 +41,8 @@ export async function runRefresh(): Promise<RefreshResult> {
   const t0 = Date.now();
   const apiKey = process.env.TWELVEDATA_API_KEY;
   if (!apiKey) return { ok: false, error: "TWELVEDATA_API_KEY mangler" };
-  if (!(await tryLockRefresh())) return { ok: true, skipped: "kører allerede" };
+  const lock = await acquireRefreshLock();
+  if (!lock) return { ok: true, skipped: "kører allerede" };
 
   let credits: number | null = null;
   try {
@@ -157,7 +158,7 @@ export async function runRefresh(): Promise<RefreshResult> {
     await logSignals(snap);
     // ALRT: besked første gang en ny dag er lukket (fejl her må ikke vælte opdateringen)
     await notifyClose(snap).catch(() => null);
-    await finishRefresh(true, null, credits);
+    await finishRefresh(true, null, credits, lock);
     return {
       ok: true,
       lastClosed: snap.lastClosed,
@@ -168,7 +169,7 @@ export async function runRefresh(): Promise<RefreshResult> {
     };
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    await finishRefresh(false, msg.slice(0, 500), credits).catch(() => {});
+    await finishRefresh(false, msg.slice(0, 500), credits, lock).catch(() => {});
     return { ok: false, error: msg, ms: Date.now() - t0 };
   }
 }

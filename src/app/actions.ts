@@ -257,7 +257,7 @@ export async function updateProfileAction(inp: { name: string; avatar: string | 
     if (!name) throw new Error("Skriv dit navn");
     return { ok: true, profile: await updateUser(me.uid, { name, avatar: cleanAvatar(inp.avatar) }) };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "Ukendt fejl" };
+    return fail(e);
   }
 }
 
@@ -267,7 +267,7 @@ export async function unlinkLinkedinAction(): Promise<ProfileState> {
     if (!me.uid) throw new Error("Ejeren har ingen profil");
     return { ok: true, profile: await updateUser(me.uid, { linkedin_sub: null }) };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "Ukendt fejl" };
+    return fail(e);
   }
 }
 
@@ -291,6 +291,6 @@ export async function createInviteAction(note: string): Promise<InviteState> {
     const inv = await createInvite(cleanDisplayName(note) || null);
     return { ok: true, code: inv.code, expires: inv.expires, open: stats.open + 1, users: stats.users };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "Ukendt fejl" };
+    return fail(e);
   }
 }

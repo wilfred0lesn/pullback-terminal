@@ -3,7 +3,7 @@
 // tager højst 4 hold á 8 symboler. Flere cron-slots i løbet af natten når hele universet.
 import "server-only";
 
-import { tryLockRefresh } from "../store";
+import { acquireRefreshLock, heartbeatRefreshLock } from "../store";
 import { buildEquitySnapshot } from "./build";
 import { DEEP_BARS, pickDeep, pickDue, expectedDay, sourceRebased } from "./schedule";
 import { EqSourceError, fetchDailyBatch, isFinalDay } from "./source";
@@ -18,6 +18,9 @@ const MAX_BATCHES = 4;
 const GAP_MS = 61500;
 /** Start ikke et nyt hold, hvis kørslen så kan ramme maxDuration (300 s) */
 const BUDGET_MS = 235000;
+/** Låsen regnes som forældet efter 240 s (try_lock_refresh); hjerteslaget holder den i live mindst så ofte */
+export const LOCK_STALE_S = 240;
+const HEARTBEAT_MS = 60_000;
 /** Nye symboler får straks den dybe historik (5 år); eksisterende får den i ledig kapacitet (pickDeep) */
 const BACKFILL = DEEP_BARS;
 /** Dage der skal indlæses til snapshot (252 handelsdage + helligdage) */
@@ -57,7 +60,28 @@ export async function runEquityRefresh(): Promise<EqRefreshResult> {
   if (!due.length) return { ok: true, skipped: "intet at hente", due: 0, ms: Date.now() - t0 };
 
   // Samme lås som FX-jobbet: de deler nøglens minutgrænse
-  if (!(await tryLockRefresh())) return { ok: true, skipped: "en anden opdatering kører" };
+  let lock = await acquireRefreshLock(LOCK_STALE_S);
+  if (!lock) return { ok: true, skipped: "en anden opdatering kører" };
+  // Hjerteslag: kørslen kan vare op til maxDuration (300 s), altså længere end låsens 240 s. Uden hjerteslag
+  // kunne en anden opdatering overtage låsen midt i kørslen (og bruge credits dobbelt).
+  let beatAt = Date.now();
+  let lost = false;
+  const heartbeat = async (force = false) => {
+    if (lost || lock === null) return;
+    if (!force && Date.now() - beatAt < HEARTBEAT_MS) return;
+    try {
+      const next = await heartbeatRefreshLock(lock);
+      if (next === null) {
+        lost = true;
+        console.warn("[equity] opdateringslåsen er overtaget af en nyere kørsel");
+        return;
+      }
+      lock = next;
+      beatAt = Date.now();
+    } catch {
+      // Hjerteslaget fejlede (forbigående DB-fejl): prøv igen næste gang; låsen udløber først efter 240 s
+    }
+  };
 
   let credits: number | null = null;
   let fetched = 0;
@@ -65,9 +89,13 @@ export async function runEquityRefresh(): Promise<EqRefreshResult> {
   let fatal: string | null = null;
   try {
     for (let i = 0; i < due.length; i += BATCH) {
+      await heartbeat();
+      if (lost) break;
       if (i > 0) {
         if (Date.now() - t0 + GAP_MS > BUDGET_MS) break;
         await sleep(GAP_MS);
+        await heartbeat(true);
+        if (lost) break;
       }
       const group = due.slice(i, i + BATCH);
       const outputsize = Math.max(...group.map((u) => (needsDeep(u.sym) ? BACKFILL : 15)));
@@ -139,7 +167,8 @@ export async function runEquityRefresh(): Promise<EqRefreshResult> {
     for (const [s, d] of Object.entries(state.deepTried)) if (d < day) delete state.deepTried[s];
     await saveEqState(state);
   } finally {
-    await releaseSharedLock(credits).catch(() => {});
+    await heartbeat(true);
+    if (lock !== null) await releaseSharedLock(credits, lock).catch(() => false);
   }
   return {
     ok: fatal === null,

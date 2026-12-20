@@ -559,7 +559,7 @@ function guard<T>(f: () => Section<T>, onError?: (e: unknown) => void): Section<
 
 export async function buildDashboard(
   src: DashSources,
-  opts: { nowMs?: number; memo?: PassMemo; onError?: (where: string, e: unknown) => void } = {},
+  opts: { nowMs?: number; memo?: PassMemo; onError?: (where: string, e: unknown) => void; owner?: boolean } = {},
 ): Promise<DashboardV1> {
   const nowMs = opts.nowMs ?? Date.now();
   const memo = opts.memo ?? passMemo;
@@ -578,8 +578,11 @@ export async function buildDashboard(
   else if (snapL.v.v !== SNAPSHOT_VERSION) snapErr = fail("snapshot_outdated", "Markedsdata har et gammelt format og opdateres ved næste kørsel.");
   else snap = snapL.v;
 
+  // Den rå fejltekst kun til ejeren; alle andre får en generisk status (som /api/state). Standard er "ikke ejer".
+  const sysRaw = sysL.ok ? sysL.v : null;
+  const sys = opts.owner === true || !sysRaw?.last_error ? sysRaw : { ...sysRaw, last_error: "Seneste opdatering fejlede" };
   const freshness: Section<DataFreshness> = snap
-    ? guard(() => ok(buildFreshness(snap, sysL.ok ? sysL.v : null, nowMs)), log("freshness"))
+    ? guard(() => ok(buildFreshness(snap, sys, nowMs)), log("freshness"))
     : (snapErr as Section<DataFreshness>);
   const session = guard(() => ok(buildSession(nowMs)), log("session"));
   const signals: Section<SignalToday[]> = snap

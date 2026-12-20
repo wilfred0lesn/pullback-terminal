@@ -3,6 +3,7 @@ import { composeAlert } from "@/lib/alerts";
 import { getSession } from "@/lib/auth";
 import { pushPublicKey, sendPush } from "@/lib/push";
 import { limitKey, limits } from "@/lib/rateLimit";
+import { readJsonCapped } from "@/lib/readJson";
 import { tooMany } from "@/lib/tooMany";
 import { getSnapshot, hasDb, listAccounts, listPushSubs, listTrades } from "@/lib/store";
 
@@ -16,7 +17,7 @@ export async function POST(req: Request) {
   if (!hasDb() || !pushPublicKey()) return NextResponse.json({ ok: false, error: "Notifikationer er ikke sat op på serveren" }, { status: 400 });
   let endpoint: unknown;
   try {
-    endpoint = ((await req.json()) as { endpoint?: unknown }).endpoint;
+    endpoint = (await readJsonCapped<{ endpoint?: unknown }>(req, 4096))?.endpoint;
   } catch {
     endpoint = null;
   }

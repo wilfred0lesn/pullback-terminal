@@ -1,7 +1,7 @@
 // Aktiedata i Supabase: dagsbars (eq_bars), snapshot og jobtilstand (rækker i snapshots).
 import "server-only";
 
-import { db, must } from "../store";
+import { db, must, releaseRefreshLock } from "../store";
 import type { EqMeta } from "./build";
 import type { EqBar, EqSnapshot } from "./types";
 
@@ -109,10 +109,9 @@ export async function saveEqState(s: EqState): Promise<void> {
 
 /**
  * Slip den fælles opdateringslås (samme lås som FX-jobbet, fordi begge deler nøglens minutgrænse)
- * uden at røre FX-jobbets status (refresh_ok_at / last_error).
+ * uden at røre FX-jobbets status (refresh_ok_at / last_error). Kun hvis låsen stadig er denne kørsels
+ * (token = refresh_started_at, se releaseRefreshLock); returnerer false, hvis en nyere kørsel har overtaget den.
  */
-export async function releaseSharedLock(credits: number | null): Promise<void> {
-  const patch: Record<string, unknown> = { refresh_started_at: null, updated_at: new Date().toISOString() };
-  if (credits !== null) patch.credits_left = credits;
-  must(await db().from("system_state").update(patch).eq("id", 1), "release lock");
+export async function releaseSharedLock(credits: number | null, token: string): Promise<boolean> {
+  return releaseRefreshLock(token, null, null, credits);
 }

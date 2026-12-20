@@ -23,6 +23,7 @@ export async function GET() {
   if (!lim.ok) return tooMany(lim.retryAfter);
   const dashboard = await buildDashboard(dashboardSources(me.uid), {
     onError: (where, e) => console.error(`[dashboard] ${where}:`, e instanceof Error ? e.message : String(e)),
+    owner: me.role === "owner",
   });
   return NextResponse.json({ ok: true, dashboard } satisfies DashboardResponse, { headers: NO_STORE });
 }

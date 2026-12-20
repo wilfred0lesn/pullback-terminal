@@ -2,10 +2,13 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getSession, type Me } from "@/lib/auth";
 import { personalReport } from "@/lib/personal/engine";
 import { sanitizeAccount } from "@/lib/personal/rules";
+import { readJsonCapped } from "@/lib/readJson";
 import { deletePersonal, getPersonal, savePersonal, type PersonalData } from "@/lib/personal/store";
 import { limitKey, limits } from "@/lib/rateLimit";
 import { tooMany } from "@/lib/tooMany";
 
+/** Lille JSON-krop (kontoindstillinger / bekræftelse) */
+const JSON_MAX_BYTES = 4096;
 const NO_STORE = { "Cache-Control": "no-store" };
 const fail = (error: string, status: number) => NextResponse.json({ ok: false, error }, { status, headers: NO_STORE });
 
@@ -45,7 +48,8 @@ export async function PUT(req: NextRequest) {
   if ("res" in g) return g.res;
   let body: { account?: unknown };
   try {
-    body = (await req.json()) as { account?: unknown };
+    body = await readJsonCapped<{ account?: unknown }>(req, JSON_MAX_BYTES);
+    if (!body || typeof body !== "object") return fail("Ugyldig forespørgsel", 400);
   } catch {
     return fail("Ugyldig forespørgsel", 400);
   }
@@ -66,7 +70,7 @@ export async function DELETE(req: NextRequest) {
   if ("res" in g) return g.res;
   let confirm: unknown = null;
   try {
-    confirm = ((await req.json()) as { confirm?: unknown }).confirm;
+    confirm = (await readJsonCapped<{ confirm?: unknown }>(req, JSON_MAX_BYTES))?.confirm;
   } catch {
     confirm = null;
   }

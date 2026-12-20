@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth";
 import { favoritesStructure } from "@/lib/equity/analysis";
 import { addFavorite, getFavorites, removeFavorite, toItems, type FavResult } from "@/lib/equity/favorites";
 import { limitKey, limits } from "@/lib/rateLimit";
+import { readJsonCapped } from "@/lib/readJson";
 import { tooMany } from "@/lib/tooMany";
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -38,7 +39,7 @@ export async function POST(req: NextRequest) {
   if (!lim.ok) return tooMany(lim.retryAfter);
   let sym: unknown = null;
   try {
-    sym = ((await req.json()) as { sym?: unknown }).sym;
+    sym = (await readJsonCapped<{ sym?: unknown }>(req, 4096))?.sym;
   } catch {
     return NextResponse.json({ ok: false, error: "Ugyldig forespørgsel" }, { status: 400, headers: NO_STORE });
   }

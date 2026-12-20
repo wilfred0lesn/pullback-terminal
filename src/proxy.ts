@@ -28,13 +28,14 @@ export async function proxy(req: NextRequest) {
   return NextResponse.redirect(new URL("/login", req.url));
 }
 
-// Offentlige stier springes over. Hvert navn er forankret (efterfølges af "/", "." eller slut), så fx en
-// fremtidig side /registerAdmin eller /login-x IKKE slipper uden om tjekket. "." tillades, fordi Next kan
-// spørge efter transport-varianter som /login.rsc. Testet med Nexts egen matcher i tests/security.test.ts. API-ruter står med fuld sti, så nye under-ruter
-// (fx /api/invite/ny) automatisk kræver login.
+// Offentlige stier springes over. Hvert navn er forankret, så fx en fremtidig side /registerAdmin eller /login-x
+// IKKE slipper uden om tjekket. Sider og API-ruter må kun efterfølges af slut, "/" (slut) eller ".rsc" o.l.
+// (Nexts transport-varianter) — IKKE af "/noget": en fremtidig under-rute som /api/login/x eller /login/x kræver
+// login. Mapperne _next/static, _next/image og icons må have børn. Testet med Nexts egen matcher i
+// tests/security.test.ts. API-ruter står med fuld sti, så nye under-ruter (fx /api/invite/ny) automatisk kræver login.
 // Skal være en literal (Next læser den statisk ved build).
 export const config = {
   matcher: [
-    "/((?!(?:login|register|api/login|api/logout|api/register|api/invite/check|api/linkedin/(?:start|callback|pending)|api/cron/refresh|_next/static|_next/image|icons|favicon\\.ico|apple-icon\\.png|manifest\\.webmanifest|sw\\.js)(?:[/.]|$)).*)",
+    "/((?!(?:(?:login|register|api/login|api/logout|api/register|api/invite/check|api/linkedin/(?:start|callback|pending)|api/cron/refresh|favicon\\.ico|apple-icon\\.png|manifest\\.webmanifest|sw\\.js)(?:/|\\.[A-Za-z0-9]+)?$|(?:_next/static|_next/image|icons)(?:[/.]|$))).*)",
   ],
 };
