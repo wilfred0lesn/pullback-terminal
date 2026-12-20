@@ -21,7 +21,7 @@ export interface BotInfo {
   judge: number;
 }
 export const BOTS: BotInfo[] = [
-  { id: "trend", name: "TREND", tempo: "dage", rule: "Ejer BTC, ETH og SOL, når dagskursen har sat ny top i ni vinduer fra 5 til 360 dage. Sælger under midten af vinduet.", proof: "Bedst dokumenteret", maxLoss: 0.2, judge: 200 },
+  { id: "trend", name: "TREND", tempo: "dage", rule: "Ejer BTC, ETH og SOL, når dagskursen har sat ny top i ni vinduer fra 5 til 360 dage. Sælger under midten af vinduet. Testet på 2022-2026, som reglen aldrig havde set: +9,3 % om året mod −9,9 % ved bare at eje, og største fald 10 % mod 77 %. Næsten al gevinsten kom i 2023-24.", proof: "Bestod lukket test 2022-2026", maxLoss: 0.2, judge: 200 },
   { id: "hour", name: "UDBRUD", tempo: "timer", rule: "Køber, når en time lukker over de sidste 24, og kursen er højere end for en uge siden. Sælger under midten.", proof: "Lidt dokumentation", maxLoss: 0.15, judge: 400 },
   { id: "spurt", name: "SPURT", tempo: "minutter", rule: "Køber memecoins, der springer til ny timetop. Ud ved +1,5 %, −1 % eller efter 30 minutter.", proof: "Ingen dokumentation", maxLoss: 0.3, judge: 200 },
   { id: "flash", name: "LYN", tempo: "sekunder", rule: "Køber, når ordrebogen er fuld af købere, og kursen stiger. Ud efter 20 sekunder, eller når presset vender.", proof: "Forventes at tabe", maxLoss: 0.3, judge: 200 },
@@ -293,7 +293,8 @@ export class Engine {
       const want = (eq * trendShare(c) * Math.min(1, 0.25 / (annualVol(c) || 1))) / CORE.length;
       const have = (x.pos[sym]?.qty ?? 0) * this.books.get(sym)!.mid;
       if (want < 1 && have > 0) this.send({ bot: "trend", sym, side: -1, size: 1 }, now);
-      else if (want - have > 0.05 * eq || (have === 0 && want > 0.01 * eq)) this.send({ bot: "trend", sym, side: 1, size: want - have }, now);
+      // Samme bånd på 5 % af kontoen som i den lukkede test (research/trend)
+      else if (want - have > 0.05 * eq) this.send({ bot: "trend", sym, side: 1, size: want - have }, now);
       else if (have - want > 0.05 * eq) this.send({ bot: "trend", sym, side: -1, size: 1 - want / have }, now);
     }
     return true;
