@@ -555,6 +555,414 @@
   }
 }
 
+/* ── Blindtest (BLIND, /blind) ──────────────────────────── */
+.bl {
+  display: grid;
+  gap: 14px;
+  max-width: 1320px;
+  padding: 16px 12px;
+}
+.bl > * {
+  min-width: 0;
+}
+.bl p,
+.bl h1,
+.bl h2,
+.bl dl,
+.bl dd,
+.bl ul {
+  margin: 0;
+  padding: 0;
+}
+.bl h1 {
+  color: var(--ob-ink);
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: -0.04em;
+  outline: none;
+}
+.bl h1 span {
+  display: inline-block;
+}
+.bl h2 {
+  color: var(--ob-olive);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+.bl-head {
+  display: grid;
+  gap: 10px;
+  max-width: 68ch;
+  color: var(--ob-text);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.bl-head .big {
+  color: var(--ob-ink);
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+.bl-note,
+.bl-test {
+  max-width: 90ch;
+  color: var(--ob-mute);
+  font-size: 11px;
+  line-height: 1.6;
+}
+.bl-test .ob-origin {
+  margin: 0 6px 0 0;
+}
+.bl .btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  font-size: 12px;
+}
+.bl .btn.bl-go {
+  background: var(--ob-ink);
+  border-color: var(--ob-ink);
+  color: #000;
+  font-weight: 600;
+}
+.bl .btn.bl-go:is(:hover, :focus-visible) {
+  background: var(--ob-text);
+}
+.bl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--ob-text);
+  font-size: 12px;
+}
+
+.bl-chart {
+  height: min(52vh, 540px);
+  min-height: 240px;
+  border: 1px solid var(--ob-line);
+  background: var(--ob-bg);
+}
+.bl-chart svg {
+  display: block;
+}
+.bl-chart line {
+  stroke: var(--ob-line-2);
+}
+.bl-chart .close,
+.bl-chart .now {
+  stroke-dasharray: 2 4;
+}
+.bl-chart .stop {
+  stroke: var(--ob-bad);
+}
+.bl-chart .ma {
+  fill: none;
+  stroke: var(--ob-mute);
+}
+.bl-chart .u line {
+  stroke: var(--ob-amber);
+}
+.bl-chart .u rect {
+  fill: var(--ob-amber);
+}
+.bl-chart .d line {
+  stroke: var(--ob-ice);
+}
+.bl-chart .d rect {
+  fill: var(--ob-ice);
+}
+.bl-chart text {
+  fill: var(--ob-mute);
+  font-size: 10px;
+}
+.bl-chart circle {
+  stroke: #000;
+  stroke-width: 1.5;
+}
+.bl-chart .won {
+  fill: var(--ob-live);
+}
+.bl-chart .lost {
+  fill: var(--ob-bad);
+}
+
+.bl-play {
+  display: grid;
+  gap: 12px;
+}
+.bl-prog {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--ob-olive);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.bl-prog .ob-segs {
+  flex: 1;
+}
+.bl-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  color: var(--ob-text);
+  font-size: 12px;
+}
+.bl-ask b {
+  font-size: 18px;
+  font-weight: 400;
+}
+.bl-ans {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.bl-ans button {
+  min-height: 56px;
+  border: 1px solid var(--ob-line-2);
+  background: var(--ob-s1);
+  color: var(--ob-ink);
+  font-size: 14px;
+  touch-action: manipulation;
+}
+.bl-ans button:active,
+.bl-ans button:focus-visible {
+  background: var(--ob-ink);
+  color: #000;
+  outline: none;
+}
+.bl-ans kbd {
+  margin: 0 6px;
+  color: var(--ob-mute);
+  font: inherit;
+}
+@media (hover: hover) {
+  .bl-ans button:hover {
+    border-color: var(--ob-ink);
+  }
+}
+@media (hover: none) {
+  .bl-ans kbd {
+    display: none;
+  }
+}
+
+.bl-live {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 14px;
+  border: 1px solid var(--ob-line);
+  border-left: 6px solid var(--ob-amber);
+  background: var(--ob-s1);
+  color: var(--ob-text);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.bl-live h2 {
+  color: var(--ob-amber);
+}
+.bl-live b {
+  font-weight: 500;
+}
+.bl-live b:not(.mv-up, .mv-dn) {
+  color: var(--ob-ink);
+}
+
+.bl-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 12px;
+  align-items: start;
+}
+.bl-revbox {
+  min-width: 0;
+  scroll-margin-top: 8px;
+}
+.bl-rev header {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding-bottom: 8px;
+  color: var(--ob-mute);
+  font-size: 12px;
+}
+.bl-rev header b {
+  color: var(--ob-ink);
+  font-size: 16px;
+  font-weight: 400;
+}
+.bl-rev .sp {
+  flex: 1;
+}
+.bl-rev .ph {
+  color: var(--ob-amber);
+}
+.bl-scrub {
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  appearance: none;
+  background: linear-gradient(var(--ob-line-2), var(--ob-line-2)) center / 100% 1px no-repeat;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+.bl-scrub::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 32px;
+  border: 0;
+  border-radius: 0;
+  background: var(--ob-ink);
+}
+.bl-scrub::-moz-range-thumb {
+  width: 18px;
+  height: 32px;
+  border: 0;
+  border-radius: 0;
+  background: var(--ob-ink);
+}
+.bl-scrub:focus-visible {
+  outline: 1px solid var(--ob-ink);
+}
+.bl-marks {
+  position: relative;
+  height: 16px;
+  color: var(--ob-mute);
+  font-size: 10px;
+}
+.bl-marks span {
+  position: absolute;
+  left: 0;
+}
+.bl-marks span + span {
+  transform: translateX(-50%);
+}
+.bl-marks span.end {
+  right: 0;
+  left: auto !important;
+  transform: none;
+}
+.bl-rev dl {
+  margin-top: 8px;
+  border-top: 1px solid var(--ob-line);
+  font-size: 12px;
+}
+.bl-rev dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--ob-line);
+  color: var(--ob-mute);
+}
+.bl-rev dl > div.on {
+  color: var(--ob-ink);
+}
+.bl-list {
+  list-style: none;
+  border-top: 1px solid var(--ob-line);
+}
+.bl-list button {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 10px;
+  border: 0;
+  border-bottom: 1px solid var(--ob-line);
+  background: none;
+  color: var(--ob-text);
+  font-size: 12px;
+  text-align: left;
+}
+.bl-list button b {
+  color: var(--ob-ink);
+  font-weight: 400;
+}
+.bl-list button.on {
+  background: var(--ob-s2);
+  box-shadow: inset 3px 0 0 var(--ob-ink);
+}
+.bl-list button:focus-visible {
+  outline: 1px solid var(--ob-ink);
+  outline-offset: -1px;
+}
+
+.bl-dom {
+  display: grid;
+  gap: 10px;
+  margin-top: 6px;
+}
+.bl-verdict {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+  border: 1px solid var(--ob-line);
+  border-left: 6px solid var(--ob-slate);
+  background: var(--ob-s1);
+  color: var(--ob-text);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.bl-verdict b {
+  color: var(--ob-ink);
+  font-size: 18px;
+  font-weight: 400;
+}
+.bl-verdict .rule {
+  color: var(--ob-ink);
+}
+.bl-verdict.guess,
+.bl-verdict.same {
+  border-left-color: var(--ob-amber);
+}
+.bl-verdict.cost {
+  border-left-color: var(--ob-bad);
+}
+.bl-verdict.saved {
+  border-left-color: var(--ob-live);
+}
+.bl-cells {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  border: 1px solid var(--ob-line);
+  background: var(--ob-line);
+}
+.bl-cells .ob-cell {
+  border: 0;
+  background: var(--ob-s1);
+}
+.bl-cells .ob-cell .k {
+  white-space: normal;
+}
+@media (max-width: 860px) {
+  .bl h1 {
+    font-size: 24px;
+  }
+  .bl-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bl-cells {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bl-cells .ob-cell {
+    padding: 12px;
+  }
+  .bl-chart {
+    height: 38vh;
+  }
+}
+
 /* ── Telefon ────────────────────────────────────────────────
    Safari på iPhone zoomer hele siden ud, hvis ét element er bredere end skærmen. Derfor må intet panel
    kunne skubbe bredden: knapper brydes, tabeller ruller i deres egen boks, og siden selv klipper. */

@@ -16,7 +16,7 @@ const PORT = 9400 + (process.pid % 400);
 const profile = mkdtempSync(join(tmpdir(), "appshots-"));
 const chrome = spawn(
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-  ["--headless=new", "--hide-scrollbars", `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`, "about:blank"],
+  ["--headless=new", "--hide-scrollbars", "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows", `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`, "about:blank"],
   { stdio: "ignore" },
 );
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -81,6 +81,11 @@ const cmd = (c) => `(() => { const i = document.querySelector('.cmd input'); i.f
   i.dispatchEvent(new Event('input', { bubbles: true }));
   setTimeout(() => i.form.requestSubmit(), 150); })()`;
 const phone = { w: 390, h: 844, mobile: true };
+/** Starter en blindtest, og svarer skiftevis på alle 12 kort og venter på afsløringen */
+const blindStart = "document.querySelector('.bl-go').click()";
+const blindPlay = `(async () => { const nap = (ms) => new Promise((r) => setTimeout(r, ms)); ${blindStart}; await nap(300);
+  for (let i = 0; i < 12; i++) { document.querySelectorAll('.bl-ans button')[i % 3 ? 1 : 0].click(); await nap(400); }
+  await nap(3500); })()`;
 const jobs = [
   ["fx", "/", { h: 1000 }],
   ["fx-mid", "/", { h: 1000, act: "scrollTo(0, 900)" }],
@@ -94,6 +99,12 @@ const jobs = [
   ["modal-wcrs", "/", { act: cmd("WCRS") }],
   ["modal-btst", "/", { act: cmd("BTST") }],
   ["modal-help", "/", { act: "[...document.querySelectorAll('.fn')].find((b) => b.textContent.includes('HJÆLP')).click()" }],
+  ["blind", "/blind", {}],
+  ["blind-play", "/blind", { act: blindStart }],
+  ["blind-report", "/blind", { act: blindPlay, full: true }],
+  ["m-blind", "/blind", { ...phone, w: 393 }],
+  ["m-blind-play", "/blind", { ...phone, w: 393, act: blindStart }],
+  ["m-blind-report", "/blind", { ...phone, w: 393, act: blindPlay, full: true }],
   ["lot", "/beregner", {}],
   ["modal-lot", "/", { act: cmd("CADJPY LOT") }],
   ["m-lot", "/beregner", phone],
