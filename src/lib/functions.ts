@@ -29,6 +29,7 @@ export type FnId =
   | "PINE"
   | "LOT"
   | "TOK"
+  | "BLIND"
   | "BAL"
   | "NY"
   | "SET"
@@ -66,6 +67,7 @@ export const FUNCTIONS: Fn[] = [
   { code: "PASS", alias: ["KELLY", "PASSCHANCE"], name: "Pass-chance og Kelly", desc: "Pass-chance mod usikkerheden i edge, og Kelly som reference (kun info)", group: "ANALYSE" },
   { code: "VOL", alias: ["VOLA", "GARCH"], name: "Volatilitet pr. par", desc: "Betinget vol nu, 21-dages prognose og percentil pr. par (kun info)", group: "ANALYSE" },
   { code: "LAB", alias: ["KANDIDATER", "SKYGGE", "SHADOW"], name: "Lab", desc: "Egen side: kandidater i skyggedrift, 3D-overflader, beslutningstid og runde 4 (kun info)", group: "ANALYSE" },
+  { code: "BLIND", alias: ["BLINDT", "VETO"], name: "Blindtest", desc: "Skjulte signaler: tag eller spring over, og se om dit nej er noget værd", group: "ANALYSE" },
   { code: "CORR", alias: ["KORR"], name: "Korrelationsmatrix", desc: "60 dages korrelation mellem alle par", group: "ANALYSE", takesSym: true },
   { code: "BTST", alias: ["BACKTEST", "TRADES"], name: "Backtest-handler", desc: "Alle modellens handler med filter og CSV", group: "ANALYSE", takesSym: true },
   { code: "PORT", alias: ["RESULTAT", "BTCA"], name: "Resultat mod model", desc: "Dine handler pr. par og måned, og mod modellens", group: "KONTO" },
