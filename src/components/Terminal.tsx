@@ -16,6 +16,7 @@ import { COST_PIPS, LIVE_SYMBOLS, REALISM, SYMBOL_MAP, TV_REFERENCE, type Accoun
 import { derive, livePx, mcSamples, ticketText, type AccountView, type OpenPosition, type Ticket } from "@/lib/derive";
 import { ago, clock, cls, countdown, day, isNum, lots, pct, px, signed, signedUsd, stamp, move, tone, usd } from "@/lib/format";
 import { FUNCTIONS, parseCommand } from "@/lib/functions";
+import { quotesFromSnapshot, QUOTES_KEY } from "@/lib/lotcalc";
 import { defaultLayout, parseLayout, setTile, type Layout, type Tile } from "@/lib/launchpad";
 import type { TerminalData } from "@/lib/load";
 import { simulateChallenge } from "@/lib/quant/montecarlo";
@@ -27,6 +28,7 @@ import { AccountSwitcher } from "./AccountSwitcher";
 import { InviteModal, ProfileModal, UserChip, type MeInfo } from "./profile";
 import { AlrtScreen } from "./AlrtScreen";
 import { CommandLine } from "./CommandLine";
+import { LotCalculator } from "./calc/LotCalculator";
 import { Launchpad, LaunchBar } from "./Launchpad";
 import { NextAction } from "./NextAction";
 import { CommandPalette, type PaletteItem } from "./CommandPalette";
@@ -35,6 +37,7 @@ import { mockDashboard, type MockVariant } from "./dashboardMock";
 import {
   CloseModal,
   HelpModal,
+  Modal,
   NewAccountModal,
   PhaseModal,
   PineModal,
@@ -84,6 +87,7 @@ type ModalState =
   | { kind: "pass" }
   | { kind: "vol" }
   | { kind: "eco" }
+  | { kind: "lot"; sym: string }
   | { kind: "alrt" }
   | { kind: "phase" }
   | { kind: "profile" }
@@ -226,6 +230,15 @@ export default function Terminal({
   const exits = useMemo<ExitItem[]>(() => views.flatMap((v) => v.d.exits.map((p) => ({ a: v.a, p }))), [views]);
   const soonExits = useMemo<ExitItem[]>(() => views.flatMap((v) => v.d.open.filter((p) => p.exitAtClose).map((p) => ({ a: v.a, p }))), [views]);
   const symList = useMemo(() => snap.syms.map((s) => s.sym), [snap.syms]);
+  // Kurserne gemmes også i browseren, så /beregner kan bruge dem uden at hente noget
+  const calcQuotes = useMemo(() => quotesFromSnapshot(snap), [snap]);
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(QUOTES_KEY, JSON.stringify(calcQuotes));
+    } catch {
+      // blokeret lager: /beregner beder så om kursen
+    }
+  }, [calcQuotes]);
   /** Valutaer i åbne handler (alle konti) og dagens signaler — fremhæves i kalenderen */
   const mine = useMemo(() => {
     const set = new Set<string>();
@@ -558,6 +571,8 @@ export default function Terminal({
           const n = Math.round(Number(c.args[0]));
           return setWs(n >= 0 && n <= 4 && c.args.length ? n : ws > 0 ? ws : 1);
         }
+        case "LOT":
+          return openModal({ kind: "lot", sym });
         case "PINE":
           return openModal({ kind: "pine", at: new Date().toISOString() });
         case "BAL": {
@@ -974,6 +989,12 @@ export default function Terminal({
         {me.profile && <button onClick={() => openModal({ kind: "profile" })}>PROFIL</button>}
         <button onClick={logout}>LOG UD</button>
       </footer>
+
+      {modal?.kind === "lot" && (
+        <Modal title="LOT · RISIKO OG LOTS" size="wide" onClose={() => setModal(null)}>
+          <LotCalculator quotes={calcQuotes} account={account} riskUsd={b.riskUsd} sym={modal.sym} />
+        </Modal>
+      )}
 
       {palette && <CommandPalette items={paletteItems} onRun={runCmd} onClose={() => setPalette(false)} />}
 

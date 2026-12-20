@@ -329,3 +329,99 @@
     min-height: 40px;
   }
 }
+
+/* ── Lotberegner (LOT, /beregner) ───────────────────────── */
+.lotc-page {
+  max-width: 860px;
+  padding: 16px 12px;
+}
+.lotc {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.lotc .form > * {
+  min-width: 0;
+}
+.lotc .inp {
+  height: 34px;
+}
+.lotc .seg {
+  display: flex;
+  height: 34px;
+}
+.lotc .seg button {
+  flex: 1;
+  font-size: 12px;
+}
+.lotc .seg button.on {
+  background: var(--ob-ink);
+}
+.lotc-wide {
+  grid-column: 1 / -1;
+}
+.lotc-out {
+  border: 1px solid var(--ob-line);
+  background: var(--ob-s1);
+  padding: 14px;
+}
+.lotc-main {
+  display: grid;
+  gap: 4px;
+  color: var(--ob-text);
+}
+.lotc-main b {
+  color: var(--ob-ink);
+  font-size: 44px;
+  font-weight: 400;
+  line-height: 1.1;
+}
+.lotc-out dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 12px;
+  margin: 14px 0;
+  font-size: 12px;
+}
+.lotc-out dt {
+  color: var(--ob-slate-2);
+}
+.lotc-out dd {
+  margin: 0;
+  color: var(--ob-ink);
+  text-align: right;
+}
+.lotc-note {
+  margin: 0;
+  padding-left: 10px;
+  border-left: 3px solid var(--ob-line-2);
+  color: var(--ob-ink);
+  font-size: 12px;
+}
+.lotc-note.ok {
+  border-color: var(--ob-live);
+}
+.lotc-note.gap {
+  border-color: var(--ob-amber);
+}
+.lotc-note:is(.breach, .too-small) {
+  border-color: var(--ob-bad);
+}
+.lotc-src {
+  margin: 12px 0 0;
+  color: var(--ob-mute);
+  font-size: 11px;
+}
+@media (max-width: 860px) {
+  .lotc {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lotc .inp,
+  .lotc .seg {
+    height: 44px;
+  }
+  .lotc .inp {
+    font-size: 16px;
+  }
+}
