@@ -1,0 +1,50 @@
+{
+ "hash": "33e661946c7b86bd",
+ "variant": "L14-E15-X0",
+ "fra": "2025-07-23",
+ "til": "2026-12-20",
+ "doegn": 515,
+ "slut": 10213.25,
+ "netto": 213.25,
+ "aarligt": 0.015066981388872636,
+ "t": 5.332988940863208,
+ "fald": 0.0022752878085445793,
+ "halvdel1": 126.64,
+ "halvdel2": 86.61,
+ "uden5bedste": 172.55,
+ "funding_i_alt": 364.54,
+ "doegn_neg_funding": 16,
+ "doegn_med_pos": 476,
+ "aabninger": 22,
+ "tvang": [],
+ "uden_lys": 0,
+ "krav": {
+  "netto_over_0": true,
+  "t_mindst_1_65": true,
+  "begge_halvdele": true,
+  "uden_5_bedste": true,
+  "fald_under_10": true
+ },
+ "godkendt": true,
+ "btceth": {
+  "doegn": 515,
+  "slut": 10240.67,
+  "netto": 240.67,
+  "aarligt": 0.016998295601901026,
+  "t": 12.398773963952431,
+  "fald": 0.0007810170613520295,
+  "halvdel1": 158.79,
+  "halvdel2": 81.88,
+  "uden5bedste": 220.42,
+  "funding_i_alt": 251.68,
+  "doegn_neg_funding": 50,
+  "doegn_med_pos": 515,
+  "aabninger": 2,
+  "tvang": [],
+  "uden_lys": 0
+ },
+ "kontanter": {
+  "netto": 0,
+  "aarligt": 0
+ }
+}
