@@ -63,14 +63,14 @@ export interface Surface3DProps extends BuildOpts {
 type Mode = "rotate" | "pan" | "zoom";
 
 const FONT = '10px "IBM Plex Mono", ui-monospace, Menlo, monospace';
-// v2 (monokrom): samme baggrund og grå linjer som resten af terminalen
+// Obsidian: samme baggrund og grå linjer som resten af terminalen
 const C = {
-  bg: "#0b0b0c",
-  wall: "rgba(168,168,174,0.04)",
-  line: "rgba(168,168,174,0.16)",
-  edge: "rgba(168,168,174,0.40)",
-  text: "#a8a8ae",
-  white: "#f4f4f5",
+  bg: "#000000",
+  wall: "rgba(138,145,156,0.04)",
+  line: "rgba(138,145,156,0.16)",
+  edge: "rgba(138,145,156,0.40)",
+  text: "#8a919c",
+  white: "#e8eaed",
 };
 
 export function Surface3D(props: Surface3DProps) {

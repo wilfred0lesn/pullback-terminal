@@ -6,7 +6,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { SYMBOL_MAP } from "@/lib/config";
 import type { EcoEvent, Impact } from "@/lib/data/calendar";
-import { cls, countdown, day, dayYear, isNum, lots, num, pct, px, rMult, signed, signedUsd, stamp, tone } from "@/lib/format";
+import { cls, countdown, day, dayYear, isNum, lots, num, pct, px, rMult, signed, signedUsd, stamp, move, tone } from "@/lib/format";
 import { FUNCTIONS, type FnId } from "@/lib/functions";
 import {
   barsOf,
@@ -77,7 +77,7 @@ const pctText = (x: number, d = 2) => (isNum(x) ? `${signed(x * 100, d)}%` : "�
 const heat = (v: number, max: number) => {
   if (!isNum(v) || !(max > 0)) return "transparent";
   const a = Math.min(1, Math.abs(v) / max);
-  return v >= 0 ? `rgba(34,214,127,${0.05 + a * 0.5})` : `rgba(255,73,99,${0.05 + a * 0.5})`;
+  return v >= 0 ? `rgba(217,148,74,${0.05 + a * 0.5})` : `rgba(99,179,209,${0.05 + a * 0.5})`;
 };
 const REASON_TEXT: Record<string, string> = { mean: "SMA", time: "TID", stop: "STOP" };
 
@@ -115,7 +115,7 @@ function FxMatrix(props: { fx: Fx; maxAbs: number; onSelect: (sym: string) => vo
                       onClick={() => c.sym && props.onSelect(c.sym)}
                     >
                       <span className={cls("rate", c.sym && !c.inverted && "own")}>{rateText(c.rate)}</span>
-                      <span className={tone(c.chg)}>{pctText(c.chg)}</span>
+                      <span className={move(c.chg)}>{pctText(c.chg)}</span>
                     </button>
                   </td>
                 ),
@@ -201,9 +201,9 @@ export function FxcScreen(props: { snap: Snapshot; initialTab: "matrix" | "rank"
                 <span key={r.ccy} role="listitem" style={{ display: "contents" }}>
                   <span className="white b">{r.ccy}</span>
                   <div className="rank-bar">
-                    <i style={{ left: r.ret >= 0 ? "50%" : `${50 - w}%`, width: `${w}%`, background: r.ret >= 0 ? "var(--up)" : "var(--dn)" }} />
+                    <i style={{ left: r.ret >= 0 ? "50%" : `${50 - w}%`, width: `${w}%`, background: r.ret >= 0 ? "var(--long)" : "var(--short)" }} />
                   </div>
-                  <span className={cls("r b", tone(r.ret))}>{pctText(r.ret)}</span>
+                  <span className={cls("r b", move(r.ret))}>{pctText(r.ret)}</span>
                 </span>
               );
             })}
@@ -242,7 +242,7 @@ export function CorrScreen(props: { snap: Snapshot; sel: string; onSelect: (sym:
           {hover ? (
             <>
               <span className="white b">{syms[hover[0]]}</span> · <span className="white b">{syms[hover[1]]}</span>{" "}
-              <span className={cls("b", tone(hv))}>{signed(hv, 2)}</span>
+              <span className={cls("b", move(hv))}>{signed(hv, 2)}</span>
             </>
           ) : (
             <span className="dim">Peg på et felt for at se parret. Klik på en række for at vælge par.</span>
@@ -292,7 +292,7 @@ export function CorrScreen(props: { snap: Snapshot; sel: string; onSelect: (sym:
             {hi.map((x) => (
               <button key={x.s} type="button" className="peer" onClick={() => props.onSelect(x.s)}>
                 <span className="white">{x.s}</span>
-                <span className={tone(x.v)}>{signed(x.v, 2)}</span>
+                <span className={move(x.v)}>{signed(x.v, 2)}</span>
               </button>
             ))}
           </div>
@@ -301,7 +301,7 @@ export function CorrScreen(props: { snap: Snapshot; sel: string; onSelect: (sym:
             {lo.map((x) => (
               <button key={x.s} type="button" className="peer" onClick={() => props.onSelect(x.s)}>
                 <span className="white">{x.s}</span>
-                <span className={tone(x.v)}>{signed(x.v, 2)}</span>
+                <span className={move(x.v)}>{signed(x.v, 2)}</span>
               </button>
             ))}
           </div>
@@ -372,7 +372,7 @@ export function HpScreen(props: { snap: Snapshot; sel: string; onSelect: (sym: s
       <div className="stat-row" style={{ border: "1px solid var(--line)", marginBottom: 8 }}>
         <div className="stat">
           <div className="l">PERIODENS ÆNDRING</div>
-          <div className={cls("v", tone(chg))}>{pctText(chg)}</div>
+          <div className={cls("v", move(chg))}>{pctText(chg)}</div>
         </div>
         <div className="stat">
           <div className="l">HØJESTE</div>
@@ -419,11 +419,11 @@ export function HpScreen(props: { snap: Snapshot; sel: string; onSelect: (sym: s
                 <td>{px(r.h, s.digits)}</td>
                 <td>{px(r.l, s.digits)}</td>
                 <td className="white b">{px(r.c, s.digits)}</td>
-                <td className={tone(r.chgPct)}>{isNum(r.chgPct) ? `${signed(r.chgPct, 2)}%` : "–"}</td>
+                <td className={move(r.chgPct)}>{isNum(r.chgPct) ? `${signed(r.chgPct, 2)}%` : "–"}</td>
                 <td className="dim">{num(r.rangePips, 0)}</td>
                 <td className={isNum(r.z) && Math.abs(r.z) >= props.snap.params.zIn ? "amber b" : "dim"}>{signed(r.z, 2)}</td>
-                <td className={isNum(r.reg) && Math.abs(r.reg) > props.snap.params.regimeThr ? tone(r.reg) : "dim"}>{signed(r.reg, 2)}</td>
-                <td className={cls("l b", r.sig === 1 ? "up" : r.sig === -1 ? "dn" : "amber")}>{sigText(r.sig)}</td>
+                <td className={isNum(r.reg) && Math.abs(r.reg) > props.snap.params.regimeThr ? move(r.reg) : "dim"}>{signed(r.reg, 2)}</td>
+                <td className={cls("l b", r.sig === 1 ? "mv-up" : r.sig === -1 ? "mv-dn" : "dim")}>{sigText(r.sig)}</td>
               </tr>
             ))}
           </tbody>
@@ -584,7 +584,7 @@ export function BtstScreen(props: { snap: Snapshot; initialSym: string | null; o
                   <tr key={`${t.sym}-${t.signal}`}>
                     <td>{dayYear(t.signal)}</td>
                     <td className="l">
-                      <span className={t.side > 0 ? "up" : "dn"}>{t.side > 0 ? "▲" : "▼"}</span> <span className="white">{t.sym}</span>
+                      <span className={t.side > 0 ? "mv-up" : "mv-dn"}>{t.side > 0 ? "▲" : "▼"}</span> <span className="white">{t.sym}</span>
                     </td>
                     <td>{day(t.entry, false)}</td>
                     <td>{day(t.exit, false)}</td>
@@ -807,7 +807,7 @@ export function PortScreen(props: {
                     <tr key={t.id}>
                       <td>{t.closed_at ? stamp(Date.parse(t.closed_at)) : "–"}</td>
                       <td className="l">
-                        <span className={t.side > 0 ? "up" : "dn"}>{t.side > 0 ? "▲" : "▼"}</span> <span className="white">{t.symbol}</span>
+                        <span className={t.side > 0 ? "mv-up" : "mv-dn"}>{t.side > 0 ? "▲" : "▼"}</span> <span className="white">{t.symbol}</span>
                       </td>
                       <td>{lots(t.lots)}</td>
                       <td>{px(t.entry_px, dg)}</td>
@@ -1022,9 +1022,9 @@ export function RankPanel(props: { snap: Snapshot; onOpen: () => void }) {
             <span key={r.ccy} role="listitem" style={{ display: "contents" }}>
               <span className="white b">{r.ccy}</span>
               <div className="rank-bar">
-                <i style={{ left: r.ret >= 0 ? "50%" : `${50 - w}%`, width: `${w}%`, background: r.ret >= 0 ? "var(--up)" : "var(--dn)" }} />
+                <i style={{ left: r.ret >= 0 ? "50%" : `${50 - w}%`, width: `${w}%`, background: r.ret >= 0 ? "var(--long)" : "var(--short)" }} />
               </div>
-              <span className={cls("r", tone(r.ret))}>{pctText(r.ret)}</span>
+              <span className={cls("r", move(r.ret))}>{pctText(r.ret)}</span>
             </span>
           );
         })}

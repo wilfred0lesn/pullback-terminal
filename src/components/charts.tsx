@@ -76,7 +76,7 @@ export function Spark({ data, w = 86, h = 20, color }: { data: number[]; w?: num
   }
   const span = hi - lo || 1;
   const pts = data.map((v, i) => `${((i / (data.length - 1)) * w).toFixed(1)},${(h - 1 - ((v - lo) / span) * (h - 2)).toFixed(1)}`);
-  const col = color ?? (data[data.length - 1] >= data[0] ? C.up : C.dn);
+  const col = color ?? (data[data.length - 1] >= data[0] ? "var(--long)" : "var(--short)");
   return (
     <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden style={{ display: "block" }}>
       <polyline points={pts.join(" ")} fill="none" stroke={col} strokeWidth="1.1" />
@@ -314,13 +314,13 @@ export function FanChart({ mc, balance, tradesPerYear }: { mc: McResult; balance
     g.font = `10px ${monoFamily()}`;
     // Tokens fra den side, diagrammet står på
     const T = (name: string, fb: string) => tokenColor(cv, name, fb);
-    const tUp = T("--up", "#22d67f");
-    const tDn = T("--dn", "#ff4963");
-    const tWhite = T("--white", "#f4f7ff");
-    const tDim = T("--dim", "#7d8ba6");
-    const tFaint = T("--faint", "#4a5876");
-    const tLine = T("--line", "#16213a");
-    const tLine2 = T("--line-2", "#24345a");
+    const tUp = T("--up", "#a9c46c");
+    const tDn = T("--dn", "#e5604f");
+    const tWhite = T("--white", "#e8eaed");
+    const tDim = T("--dim", "#8a919c");
+    const tFaint = T("--faint", "#7d8590");
+    const tLine = T("--line", "#1e2228");
+    const tLine2 = T("--line-2", "#343a43");
 
     const H = mc.horizon;
     if (!mc.bands.length) {

@@ -2,6 +2,7 @@
 
 // /lab-ui: ét valgt par (konteksten) deles af alle instrumenter, på desktop og i mobil-cockpittet.
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { DashboardResponse } from "@/lib/dashboard-types";
 import { cls, countdown, day, pct, px, short, signed, usd } from "@/lib/format";
@@ -9,6 +10,7 @@ import { byDepth, lossLadder, toFeed, type LabFeed } from "@/lib/labui/feed";
 import { viewFromLive, type PairView } from "@/lib/labui/model";
 import { demoHeartbeat, mt5Status, type DemoMode } from "@/lib/labui/mt5";
 import type { Snapshot } from "@/lib/snapshot";
+import { ScreenTabs } from "../stocks/ScreenTabs";
 import { ArcGraph } from "./ArcGraph";
 import { DemoSwitch, Mt5Card, Mt5Strip, type Mt5Props } from "./Mt5";
 import { Bus, Guards, LossRuler } from "./Panels";
@@ -111,6 +113,7 @@ export default function Cockpit({ demo, ssrMobile, initialView, initialMt5 }: { 
 
   const bar = (
     <div className={cls("ob-src", feed.synthetic && "syn")} role="note">
+      {narrow ? <Link href="/">← TERMINAL</Link> : <ScreenTabs active="cockpit" />}
       <b>{feed.synthetic ? "ILLUSTRATIVE / SYNTHETIC DATA" : "LIVE DATA · KUN LÆSNING"}</b>
       <span className="txt">{feed.synthetic ? "Opdigtede kurser og konto, rigtig C1-motor" : `Hentet for ${Math.max(0, Math.round((now - feed.at) / 1000))}s siden`}</span>
       {msg && <span className="fail">{msg}</span>}

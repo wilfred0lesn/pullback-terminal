@@ -9,13 +9,13 @@ import { niceTicks } from "./surface/project";
 
 export type MiniColor = "red" | "blue" | "amber" | "green" | "dim";
 
-// v2 (monokrom): nøglerne er bevaret, men "red" er nu hovedserien i hvid; de andre er grå toner.
+// Obsidian: nøglerne er bevaret, men "red" er nu hovedserien i hvid; sammenligningen er is.
 const COL: Record<MiniColor, string> = {
-  red: "#f4f4f5",
-  blue: "#a8a8ae",
-  amber: "#d4d4d8",
-  green: "#8c8c93",
-  dim: "#8c8c93",
+  red: "#e8eaed",
+  blue: "#63b3d1",
+  amber: "#d9944a",
+  green: "#8c9a7a",
+  dim: "#8a919c",
 };
 
 export interface MiniSeries {

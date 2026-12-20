@@ -32,9 +32,9 @@ import {
 } from "./surfaceData";
 import type { LabCandidate } from "./types";
 
-// v2: C1 grå, den valgte strøm hvid (som hoved-/sammenligningsserien i diagrammerne); begge med mørk kant på fladen
-const BLUE = "#a8a8ae";
-const GREEN = "#f4f4f5";
+// Obsidian: C1 is, den valgte strøm hvid (som hoved-/sammenligningsserien i diagrammerne); begge med mørk kant på fladen
+const BLUE = "#63b3d1";
+const GREEN = "#e8eaed";
 
 export type SurfaceKind = "sharpe" | "tid";
 

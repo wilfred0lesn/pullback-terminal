@@ -3,8 +3,9 @@
 // MT5 Auto Trading: strimmel (desktop) og kort (mobil) over samme status. Kun visning; knapperne skifter
 // udelukkende den SIMULEREDE telemetri og sender intet til MT5.
 
+import Link from "next/link";
 import { cls } from "@/lib/format";
-import { DEMO_MODES, STALE_MS, type DemoMode, type Heartbeat, type Mt5Status } from "@/lib/labui/mt5";
+import { DEMO_MODES, mt5Status, STALE_MS, type DemoMode, type Heartbeat, type Mt5Status } from "@/lib/labui/mt5";
 import { Cell, DotWord, Segs } from "./bits";
 
 export interface Mt5Props {
@@ -96,6 +97,29 @@ export function Mt5Card(p: Mt5Props) {
       <div className="cells">
         <Cells hb={p.hb} st={p.st} />
       </div>
+    </section>
+  );
+}
+
+/**
+ * Smal statuslinje under topbjælken på appens øvrige skærme. Samme statuslogik som cockpittet, men uden demo-vælger:
+ * her vises aldrig simulerede tal. `hb` skal komme fra en rigtig EA-kilde; uden kilde (i dag) er status SIGNAL-ONLY.
+ */
+export function Mt5Bar({ hb = null, now = null }: { hb?: Heartbeat | null; now?: number | null }) {
+  // Uden et ur kan alderen ikke vurderes, og så må et heartbeat ikke vises som friskt
+  const beat = now === null ? null : hb;
+  const st = mt5Status(beat, now ?? 0);
+  return (
+    <section className={cls("ob-mt5 slim", stateClass(st))} aria-label="MT5 Auto Trading">
+      <div className="state" role="status">
+        <span className="cap">MT5 AUTO TRADING</span>
+        <DotWord word={word(st)} />
+        <span className="detail">{st.detail}</span>
+      </div>
+      <Cells hb={beat} st={st} />
+      <Link className="go" href="/lab-ui">
+        COCKPIT →
+      </Link>
     </section>
   );
 }

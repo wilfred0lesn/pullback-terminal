@@ -117,6 +117,8 @@ export function cls(...parts: (string | false | null | undefined)[]): string {
 }
 
 export const tone = (x: number | null | undefined) => (!isNum(x) || x === 0 ? "dim" : x > 0 ? "up" : "dn");
+/** Kursretning (rav op, is ned). P/L og tilstand bruger `tone`. */
+export const move = (x: number | null | undefined) => (!isNum(x) || x === 0 ? "dim" : x > 0 ? "mv-up" : "mv-dn");
 
 /** 10000 → "10k", 12500 → "12.5k" */
 export function sizeLabel(n: number): string {

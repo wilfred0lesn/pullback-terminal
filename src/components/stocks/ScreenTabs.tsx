@@ -6,9 +6,10 @@ const TABS = [
   ["aktier", "/aktier", "AKTIER"],
   ["kant", "/kant", "MIN KANT"],
   ["lab", "/lab", "LAB"],
+  ["cockpit", "/lab-ui", "COCKPIT"],
 ] as const;
 
-/** Fast genvej i toppen mellem FX-terminalen, aktieskærmen, MIN KANT (egen handel) og LAB */
+/** Fast genvej i toppen mellem FX-terminalen, aktieskærmen, MIN KANT (egen handel), LAB og cockpittet */
 export function ScreenTabs({ active }: { active: (typeof TABS)[number][0] }) {
   return (
     <nav className="screen-tabs" aria-label="Skærme">

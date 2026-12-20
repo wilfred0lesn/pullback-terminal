@@ -10,14 +10,14 @@ import { useSize } from "../charts";
 import { Panel } from "../panels";
 import type { AnalysisPanel as Analysis, AnalysisPanel as StockAnalysis, AnalysisView, ViewColor } from "@/lib/quant/equity/types";
 
-// v2 (monokrom): hovedserien er hvid, sammenligning/interval grå. Nøglenavnene følger Quants ViewColor.
+// Obsidian: hovedserien er hvid, sammenligning/interval is. Nøglenavnene følger Quants ViewColor.
 const C = {
-  grid: "#1c1c1f",
-  faint: "#8c8c93",
-  dim: "#a8a8ae",
-  amber: "#f4f4f5",
-  blue: "#8c8c93",
-  txt: "#e4e4e7",
+  grid: "#1e2228",
+  faint: "#7d8590",
+  dim: "#8a919c",
+  amber: "#e8eaed",
+  blue: "#63b3d1",
+  txt: "#b4bac3",
 };
 const COLOR: Record<ViewColor, string> = { amber: C.amber, blue: C.blue, up: C.blue, dn: C.dim, dim: C.dim };
 
@@ -222,7 +222,7 @@ function Bands({ v }: { v: Extract<AnalysisView, { kind: "bands" }> }) {
       <Legend
         items={[
           ["Prognose", C.amber],
-          ["95 %-interval", "rgba(140,140,147,0.45)"],
+          ["95 %-interval", "rgba(99,179,209,0.45)"],
         ]}
       />
     </>
@@ -320,7 +320,7 @@ function Scatter({ v }: { v: Extract<AnalysisView, { kind: "scatter" }> }) {
 function heat(v: number, min: number, max: number) {
   const t = Math.max(-1, Math.min(1, v >= 0 ? v / (max || 1) : -v / (min || -1)));
   const a = (0.04 + Math.abs(t) * 0.24).toFixed(2);
-  return t >= 0 ? `rgba(244,244,245,${a})` : `repeating-linear-gradient(135deg, rgba(244,244,245,${(Number(a) * 1.6).toFixed(2)}) 0 1.2px, transparent 1.2px 3.6px)`;
+  return t >= 0 ? `rgba(232,234,237,${a})` : `repeating-linear-gradient(135deg, rgba(232,234,237,${(Number(a) * 1.6).toFixed(2)}) 0 1.2px, transparent 1.2px 3.6px)`;
 }
 
 function Matrix({ v }: { v: Extract<AnalysisView, { kind: "matrix" }> }) {

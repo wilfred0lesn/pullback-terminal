@@ -30,12 +30,12 @@ export const sectorName = (s: string) => SECTOR_DA[s] ?? s;
 
 const isNum = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
 
-/** Baggrundsfarve for et afkast: grøn/rød med styrke efter størrelse, neutral ved manglende tal. */
+/** Baggrundsfarve for et afkast: rav (op) / is (ned) med styrke efter størrelse, neutral ved manglende tal. */
 export function heatBg(v: number | null | undefined, max: number): string {
-  if (!isNum(v)) return "#101827";
+  if (!isNum(v)) return "#111316";
   const t = Math.max(-1, Math.min(1, v / max));
-  const a = 0.16 + 0.74 * Math.abs(t);
-  return t >= 0 ? `rgba(22,163,96,${a.toFixed(2)})` : `rgba(226,54,80,${a.toFixed(2)})`;
+  const a = 0.1 + 0.46 * Math.abs(t);
+  return t >= 0 ? `rgba(217,148,74,${a.toFixed(2)})` : `rgba(99,179,209,${a.toFixed(2)})`;
 }
 
 export function capText(usd: number | null | undefined): string {

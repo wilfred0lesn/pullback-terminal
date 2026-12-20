@@ -1,37 +1,11 @@
-/* Obsidian Telemetry. Alt er afgrænset til [data-theme="obsidian"], så de øvrige skærme ikke påvirkes. */
+/* /lab-ui: cockpittets egne dele. Alt er afgrænset til [data-theme="obsidian"], så de øvrige skærme ikke påvirkes. */
 [data-theme="obsidian"] {
-  --ob-bg: #000000;
-  --ob-s1: #0a0b0d;
-  --ob-s2: #111316;
-  --ob-card: #141416;
-  --ob-line: #1e2228;
-  --ob-line-2: #343a43;
-  --ob-ink: #e8eaed;
-  --ob-text: #b4bac3;
-  --ob-mute: #8a919c;
-  --ob-olive: #8c9a7a;
-  --ob-slate: #5b7a9e;
-  --ob-ochre: #c48b3b;
-  --ob-amber: #d9944a;
-  --ob-ice: #63b3d1;
-  --ob-zone: #9aa0a8;
-  --ob-live: #a9c46c;
-  --ob-bad: #e5604f;
-  --ob-hatch: repeating-linear-gradient(135deg, var(--ob-amber) 0 2px, transparent 2px 5px);
-
   min-height: 100dvh;
   background: var(--ob-bg);
   color: var(--ob-text);
   font: 400 12px/1.4 var(--mono);
   font-variant-numeric: tabular-nums;
 }
-body:has([data-theme="obsidian"]) {
-  background: #000;
-}
-body:has([data-theme="obsidian"])::after {
-  display: none;
-}
-
 .ob *,
 .ob *::before {
   border-radius: 0;
@@ -122,119 +96,7 @@ body:has([data-theme="obsidian"])::after {
   color: var(--ob-ink);
 }
 
-/* ── MT5 ───────────────────────────────────────────────── */
-.st-live {
-  --st: var(--ob-live);
-}
-.st-signal {
-  --st: var(--ob-ice);
-}
-.st-stale {
-  --st: var(--ob-amber);
-}
-.st-offline,
-.st-halted {
-  --st: var(--ob-bad);
-}
-.ob-mt5 {
-  display: grid;
-  grid-template-columns: minmax(380px, 1.5fr) minmax(190px, 0.8fr) repeat(5, auto) minmax(110px, auto);
-  border: 1px solid var(--ob-line);
-  border-left: 6px solid var(--st);
-  background: var(--ob-s1);
-}
-.ob-mt5 .state {
-  display: grid;
-  gap: 9px;
-  padding: 14px 18px;
-}
-.ob-mt5 .cap {
-  color: var(--ob-mute);
-  font-size: 11px;
-}
-.ob-mt5 .detail {
-  color: var(--ob-ink);
-}
-.ob-origin {
-  margin-left: 8px;
-  color: var(--ob-olive);
-}
-.ob-origin.sim {
-  padding: 1px 5px;
-  background: var(--ob-amber);
-  color: #000;
-  font-weight: 600;
-}
-.ob-dots {
-  display: block;
-  width: 100%;
-  max-width: 420px;
-}
-.ob-dots .off {
-  fill: #15181c;
-}
-.ob-dots .lit {
-  fill: var(--st);
-}
-.st-live .ob-dots .lit {
-  animation: ob-beat 2s steps(2, jump-none) infinite;
-}
-@keyframes ob-beat {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0.8;
-  }
-}
-.ob-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 14px 16px;
-  border-left: 1px solid var(--ob-line);
-  min-width: 0;
-}
-.ob-cell .k {
-  color: #7f9cbd;
-  font-size: 11px;
-  white-space: nowrap;
-}
-.ob-cell .v {
-  color: var(--ob-ink);
-  font-size: 17px;
-  line-height: 1.2;
-  white-space: nowrap;
-}
-.ob-cell .s {
-  color: var(--ob-mute);
-  font-size: 11px;
-}
-.ob-cell.bad .v {
-  color: var(--ob-bad);
-}
-.ob-cell.warn .v {
-  color: var(--ob-amber);
-}
-.ob-segs {
-  display: flex;
-  gap: 2px;
-  height: 9px;
-}
-.ob-segs i {
-  flex: 1 1 4px;
-  min-width: 3px;
-  background: #1b1f24;
-}
-.ob-segs i.on {
-  background: var(--ob-ink);
-}
-.ob-segs.warn i.on {
-  background: var(--ob-amber);
-}
-.ob-segs.bad i.on {
-  background: var(--ob-bad);
-}
+/* MT5-strimlen, punktmatrix og målefelter: ../obsidian-core.css. Tokens: ../globals.css */
 .ob-switch {
   display: flex;
   flex-wrap: wrap;

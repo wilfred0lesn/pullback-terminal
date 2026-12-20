@@ -31,16 +31,16 @@ export default function PriceChart({ s, params, own }: Props) {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    // Farver fra sidens CSS-tokens (HM-UI1 v2 på FX-terminalen). Grøn/rød kun for retning (lys, markører, køb/sælg-niveauer).
+    // Farver fra sidens CSS-tokens (Obsidian). Rav/is kun for retning (lys, markører, køb/sælg-niveauer).
     const T = (name: string, fb: string) => tokenColor(el, name, fb);
-    const cPanel = T("--panel", "#070b14");
-    const cDim = T("--dim", "#7d8ba6");
-    const cFaint = T("--faint", "#4a5876");
-    const cLine = T("--line", "#16213a");
-    const cLine2 = T("--line-2", "#24345a");
-    const cWhite = T("--white", "#f4f7ff");
-    const cUp = T("--up", "#22d67f");
-    const cDn = T("--dn", "#ff4963");
+    const cPanel = T("--panel", "#000000");
+    const cDim = T("--dim", "#8a919c");
+    const cFaint = T("--faint", "#7d8590");
+    const cLine = T("--line", "#1e2228");
+    const cLine2 = T("--line-2", "#343a43");
+    const cWhite = T("--white", "#e8eaed");
+    const cUp = T("--long", "#d9944a");
+    const cDn = T("--short", "#63b3d1");
     const chart = createChart(el, {
       autoSize: true,
       layout: {

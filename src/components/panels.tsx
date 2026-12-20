@@ -5,7 +5,7 @@ import { useMemo, type ReactNode } from "react";
 import { PHASES, STRESS_STOP_R, TV_REFERENCE, type AccountSettings } from "@/lib/config";
 import { eventsFor } from "@/lib/data/calendar";
 import { livePx, type Derived, type OpenPosition, type Ticket, type WatchItem } from "@/lib/derive";
-import { cls, day, dayYear, isNum, lots, num, pct, px, rMult, short, signed, signedUsd, stamp, tone, usd } from "@/lib/format";
+import { cls, day, dayYear, isNum, lots, num, pct, px, rMult, short, signed, signedUsd, stamp, move, tone, usd } from "@/lib/format";
 import type { McResult } from "@/lib/quant/montecarlo";
 import { sizeLots } from "@/lib/quant/sizing";
 import { dkDay, dkTime } from "@/lib/screens";
@@ -239,11 +239,11 @@ export function ActionsPanel(props: {
 function WatchRow({ w, onSelect }: { w: WatchItem; onSelect: (s: string) => void }) {
   // 0 ATR væk = fuld bjælke, ≥ 2 ATR væk = tom
   const fillPct = Math.max(0, Math.min(100, (1 - w.distAtr / 2) * 100));
-  const col = w.side > 0 ? "var(--up)" : "var(--dn)";
+  const col = w.side > 0 ? "var(--long)" : "var(--short)";
   return (
     <>
       <button className="btn sm" style={{ borderColor: "transparent", padding: 0, textAlign: "left" }} onClick={() => onSelect(w.s.sym)}>
-        <span className={w.side > 0 ? "up" : "dn"}>{w.side > 0 ? "▲" : "▼"}</span> <span className="white">{w.s.sym}</span>
+        <span className={w.side > 0 ? "mv-up" : "mv-dn"}>{w.side > 0 ? "▲" : "▼"}</span> <span className="white">{w.s.sym}</span>
       </button>
       <div className="prox" title={`${w.side > 0 ? "køb hvis close <" : "sælg hvis close >"} ${px(w.trigger, w.s.digits)}`}>
         <i style={{ width: `${fillPct}%`, background: col, opacity: w.hot ? 1 : 0.6 }} />
@@ -286,7 +286,7 @@ function TicketCard(props: {
   return (
     <div className={cls("ticket", long ? "long" : "short")}>
       <div className="ticket-h">
-        <span className={cls("tq-dir", long ? "up" : "dn")}>{long ? "▲ KØB" : "▼ SÆLG"}</span>
+        <span className={cls("tq-dir", long ? "mv-up" : "mv-dn")}>{long ? "▲ KØB" : "▼ SÆLG"}</span>
         <span className="sym">{s.sym}</span>
         {first && <span className="chip up">TAG DENNE FØRST</span>}
         <span style={{ flex: 1 }} />
@@ -478,7 +478,7 @@ export function PositionsPanel(props: {
             {d.open.map((p) => (
               <tr key={p.t.id} onClick={() => props.onSelect(p.t.symbol)} title={p.why}>
                 <td>
-                  <span className={p.t.side > 0 ? "up" : "dn"}>{p.t.side > 0 ? "▲" : "▼"}</span> <span className="white">{p.t.symbol}</span>
+                  <span className={p.t.side > 0 ? "mv-up" : "mv-dn"}>{p.t.side > 0 ? "▲" : "▼"}</span> <span className="white">{p.t.symbol}</span>
                 </td>
                 <td>{lots(p.t.lots)}</td>
                 <td>{px(p.t.entry_px, p.s?.digits ?? 5)}</td>
@@ -718,10 +718,10 @@ export function ScannerPanel(props: {
                   {px(ref, s.digits)}
                   {s.live && <span className="cyan"> •</span>}
                 </td>
-                <td className={tone(s.chgPct)}>{signed(s.chgPct, 2)}%</td>
+                <td className={move(s.chgPct)}>{signed(s.chgPct, 2)}%</td>
                 <td className="l">
-                  <Meter v={reg} range={1} thr={thr} color={up ? "var(--up)" : dn ? "var(--dn)" : "var(--faint)"} />{" "}
-                  <span className={up ? "up b" : dn ? "dn b" : "dim"}>{up ? "OP" : dn ? "NED" : "neutral"}</span>{" "}
+                  <Meter v={reg} range={1} thr={thr} color={up ? "var(--long)" : dn ? "var(--short)" : "var(--faint)"} />{" "}
+                  <span className={up ? "mv-up b" : dn ? "mv-dn b" : "dim"}>{up ? "OP" : dn ? "NED" : "neutral"}</span>{" "}
                   <span className="faint">{signed(reg, 2)}</span>
                 </td>
                 <td className="l">
@@ -792,20 +792,20 @@ export function ChartPanel(props: { snap: Snapshot; sel: string; onSelect: (sym:
           {snap.syms.map((x) => (
             <button key={x.sym} role="tab" aria-selected={x.sym === s.sym} className={cls("tab", x.sym === s.sym && "on")} onClick={() => props.onSelect(x.sym)}>
               {x.sym}
-              {(x.sig === 1 || x.pos > 0) && <i className={x.sym === s.sym ? undefined : "up"}>▲</i>}
-              {(x.sig === -1 || x.pos < 0) && <i className={x.sym === s.sym ? undefined : "dn"}>▼</i>}
+              {(x.sig === 1 || x.pos > 0) && <i className={x.sym === s.sym ? undefined : "mv-up"}>▲</i>}
+              {(x.sig === -1 || x.pos < 0) && <i className={x.sym === s.sym ? undefined : "mv-dn"}>▼</i>}
             </button>
           ))}
         </div>
         <div className="chart-info">
           <span>
-            <b>{px(livePx(s), s.digits)}</b> <span className={tone(s.chgPct)}>{signed(s.chgPct, 2)}%</span>
+            <b>{px(livePx(s), s.digits)}</b> <span className={move(s.chgPct)}>{signed(s.chgPct, 2)}%</span>
           </span>
           <span className="dim">
             ATR{snap.params.atrLen} <b>{num(pipsOf(s.atr, s), 0)} pips</b>
           </span>
           <span className="dim">
-            Trend <b className={isNum(reg) && reg > thr ? "up" : isNum(reg) && reg < -thr ? "dn" : undefined}>{signed(reg, 2)}</b>
+            Trend <b className={isNum(reg) && reg > thr ? "mv-up" : isNum(reg) && reg < -thr ? "mv-dn" : undefined}>{signed(reg, 2)}</b>
           </span>
           <span className="dim">
             z <b>{signed(s.z, 2)}</b>
@@ -822,19 +822,19 @@ export function ChartPanel(props: { snap: Snapshot; sel: string; onSelect: (sym:
         </div>
         <div className="legend">
           <span>
-            <i style={{ background: "#5d6b88" }} />
+            <i style={{ background: "var(--faint)" }} />
             SMA{snap.params.meanLen} (middel)
           </span>
           <span>
-            <i style={{ background: "var(--amber)" }} />
+            <i style={{ background: "var(--dim)" }} />
             SMA{snap.params.exitLen} (exit)
           </span>
           <span>
-            <i style={{ background: "var(--up)" }} />
+            <i style={{ background: "var(--long)" }} />
             z i optrend
           </span>
           <span>
-            <i style={{ background: "var(--dn)" }} />
+            <i style={{ background: "var(--short)" }} />
             z i nedtrend
           </span>
           <span>Stiplede linjer: trigger / exit ved næste close</span>
@@ -1074,7 +1074,7 @@ export function JournalPanel(props: { d: Derived; balances: BalancePoint[]; digi
               <tr key={t.id}>
                 <td>{t.closed_at ? stamp(Date.parse(t.closed_at)) : "–"}</td>
                 <td className="l">
-                  <span className={t.side > 0 ? "up" : "dn"}>{t.side > 0 ? "▲" : "▼"}</span> {t.symbol}
+                  <span className={t.side > 0 ? "mv-up" : "mv-dn"}>{t.side > 0 ? "▲" : "▼"}</span> {t.symbol}
                 </td>
                 <td>{lots(t.lots)}</td>
                 <td>{px(t.entry_px, props.digitsOf(t.symbol))}</td>
@@ -1106,8 +1106,8 @@ export function LogPanel({ snap }: { snap: Snapshot }) {
           return (
             <div key={i}>
               <span className="ts">{e.d.slice(2)}</span>
-              {e.type === "BUY" && <span className="up">▲ KØB&nbsp;</span>}
-              {e.type === "SELL" && <span className="dn">▼ SÆLG</span>}
+              {e.type === "BUY" && <span className="mv-up">▲ KØB&nbsp;</span>}
+              {e.type === "SELL" && <span className="mv-dn">▼ SÆLG</span>}
               {e.type === "EXIT" && <span className="amber">✕ EXIT</span>}
               {e.type === "STOP" && <span className="dn">■ STOP</span>}
               <span className="white">{e.sym}</span>
@@ -1124,7 +1124,7 @@ export function LogPanel({ snap }: { snap: Snapshot }) {
 function corrColor(v: number): string {
   if (!isNum(v)) return "transparent";
   const a = Math.min(1, Math.abs(v));
-  return v >= 0 ? `rgba(34,214,127,${0.08 + a * 0.62})` : `rgba(255,73,99,${0.08 + a * 0.62})`;
+  return v >= 0 ? `rgba(217,148,74,${0.06 + a * 0.5})` : `rgba(99,179,209,${0.06 + a * 0.5})`;
 }
 
 export function CorrPanel({ snap, onSelect }: { snap: Snapshot; onSelect: (s: string) => void }) {
@@ -1150,9 +1150,9 @@ export function CorrPanel({ snap, onSelect }: { snap: Snapshot; onSelect: (s: st
                 <span className="white">{x.a}</span> <span className="dim">·</span> <span className="white">{x.b}</span>
               </button>
               <div className="bar-h">
-                <i style={{ left: 0, width: `${Math.abs(x.v) * 100}%`, background: x.v >= 0 ? "var(--up)" : "var(--dn)" }} />
+                <i style={{ left: 0, width: `${Math.abs(x.v) * 100}%`, background: x.v >= 0 ? "var(--long)" : "var(--short)" }} />
               </div>
-              <span className={cls("r", x.v >= 0 ? "up" : "dn")}>{signed(x.v, 2)}</span>
+              <span className={cls("r", x.v >= 0 ? "mv-up" : "mv-dn")}>{signed(x.v, 2)}</span>
             </span>
           ))}
         </div>
@@ -1201,11 +1201,11 @@ export function StrengthPanel({ snap }: { snap: Snapshot }) {
                   style={{
                     left: f >= 0 ? "50%" : `${50 + f * 50}%`,
                     width: `${Math.abs(f) * 50}%`,
-                    background: f >= 0 ? "var(--up)" : "var(--dn)",
+                    background: f >= 0 ? "var(--long)" : "var(--short)",
                   }}
                 />
               </div>
-              <span className={cls("r", tone(x.v))}>{signed(x.v, 2)}</span>
+              <span className={cls("r", move(x.v))}>{signed(x.v, 2)}</span>
             </span>
           );
         })}

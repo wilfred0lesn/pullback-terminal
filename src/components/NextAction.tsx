@@ -155,7 +155,7 @@ export function NextAction(props: {
               <span className="dim">ingen nye ordrer</span>
             ) : (
               props.pending.slice(0, 3).map((g) => (
-                <span key={g.sym} className={cls("nx-pill", g.t.side > 0 ? "up" : "dn")}>
+                <span key={g.sym} className={cls("nx-pill", g.t.side > 0 ? "mv-up" : "mv-dn")}>
                   {g.t.side > 0 ? "▲" : "▼"} {g.sym}
                 </span>
               ))
@@ -272,7 +272,7 @@ export function NextAction(props: {
         <div className="nx-quick" aria-label="Ordre i korte træk">
           {props.pending.slice(0, 2).map((g) => (
             <span key={g.sym} className="nx-q">
-              <b className={g.t.side > 0 ? "up" : "dn"}>{g.t.side > 0 ? "▲ KØB" : "▼ SÆLG"}</b> {g.sym} · entry marked ≈ {px(g.t.entryRef, g.t.s.digits)} · stop{" "}
+              <b className={g.t.side > 0 ? "mv-up" : "mv-dn"}>{g.t.side > 0 ? "▲ KØB" : "▼ SÆLG"}</b> {g.sym} · entry marked ≈ {px(g.t.entryRef, g.t.s.digits)} · stop{" "}
               <span className="white">{px(g.t.stop, g.t.s.digits)}</span> · <b className="white">{lots(g.t.sizing.lots)} lot</b> · risiko{" "}
               <span className="white">{usd(g.t.sizing.riskUsd)}</span>
             </span>

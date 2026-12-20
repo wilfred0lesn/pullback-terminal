@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
+import "./obsidian-core.css";
 
 const plexMono = IBM_Plex_Mono({
   variable: "--font-plex-mono",
@@ -16,7 +17,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#03050a",
+  themeColor: "#000000",
   width: "device-width",
   initialScale: 1,
 };

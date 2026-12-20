@@ -11,6 +11,7 @@ import { BUSY_TEXT, BusyError, isAbort, politeFetch } from "@/lib/politeFetch";
 import { CommandLine } from "../CommandLine";
 import { Modal } from "../modals";
 import { Panel } from "../panels";
+import { Mt5Bar } from "../labui/Mt5";
 import { ScreenTabs } from "../stocks/ScreenTabs";
 import { useTypeToCommand } from "../useTypeToCommand";
 import {
@@ -331,6 +332,8 @@ export default function PersonalTerminal({ mock }: { mock: boolean }) {
           </div>
         </div>
       </header>
+
+      <Mt5Bar />
 
       <nav className="fnbar" aria-label="Sektioner">
         {(

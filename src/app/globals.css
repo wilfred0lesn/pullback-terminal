@@ -1,27 +1,50 @@
-/* FTMO-QS Terminal — mørk terminal-æstetik. Bevidst kun mørkt tema. */
+/* FTMO-QS Terminal · Obsidian Telemetry. Bevidst kun mørkt tema.
+   --ob-* er grundpaletten (delt med /lab-ui). De korte navne er roller, som resten af filen bruger.
+   Retning (køb/sælg, kursbevægelse) er rav/is: --long/--short. Tilstand og P/L er --up/--dn. */
 :root {
-  --bg: #03050a;
-  --panel: #070b14;
-  --panel-2: #0a101c;
-  --head: #0c1322;
-  --line: #16213a;
-  --line-2: #24345a;
-  --txt: #c9d4e8;
-  --dim: #7d8ba6;
-  --faint: #4a5876;
-  --amber: #ff9f1c;
-  --amber-2: #ffb84d;
-  --amber-bg: #2a1a03;
-  --up: #22d67f;
-  --up-bg: #062415;
-  --dn: #ff4963;
-  --dn-bg: #2b0810;
-  --cyan: #38c6ff;
-  --yellow: #ffd447;
-  --violet: #b592ff;
-  --white: #f4f7ff;
-  --fn-red: #8f121d;
-  --fn-red-2: #b31826;
+  --ob-bg: #000000;
+  --ob-s1: #0a0b0d;
+  --ob-s2: #111316;
+  --ob-card: #141416;
+  --ob-line: #1e2228;
+  --ob-line-2: #343a43;
+  --ob-ink: #e8eaed;
+  --ob-text: #b4bac3;
+  --ob-mute: #8a919c;
+  --ob-olive: #8c9a7a;
+  --ob-slate: #5b7a9e;
+  --ob-slate-2: #7f9cbd; /* slate til små tekster (kontrast) */
+  --ob-ochre: #c48b3b;
+  --ob-amber: #d9944a;
+  --ob-ice: #63b3d1;
+  --ob-zone: #9aa0a8;
+  --ob-live: #a9c46c;
+  --ob-bad: #e5604f;
+  --ob-off: #1b1f24; /* slukket segment */
+  --ob-hatch: repeating-linear-gradient(135deg, var(--ob-amber) 0 2px, transparent 2px 5px);
+
+  --bg: #000000;
+  --panel: #000000;
+  --panel-2: #111316;
+  --head: #0a0b0d;
+  --line: #1e2228;
+  --line-2: #343a43;
+  --txt: #b4bac3;
+  --dim: #8a919c;
+  --faint: #7d8590;
+  --white: #e8eaed;
+  --amber: #d9944a;
+  --amber-2: #e3a868;
+  --amber-bg: #17100a;
+  --long: #d9944a;
+  --short: #63b3d1;
+  --up: #a9c46c;
+  --up-bg: #12160b;
+  --dn: #e5604f;
+  --dn-bg: #1a0c0a;
+  --cyan: #e8eaed;
+  --yellow: #c48b3b;
+  --violet: #9aa0a8;
   --mono: var(--font-plex-mono), "SF Mono", ui-monospace, Menlo, Consolas, monospace;
   color-scheme: dark;
 }
@@ -46,17 +69,6 @@ body {
 body {
   min-height: 100vh;
   overflow-x: hidden;
-}
-
-/* Diskret CRT-scanline over hele skærmen */
-body::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 90;
-  background: repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 3px);
-  mix-blend-mode: overlay;
 }
 
 button,
@@ -92,6 +104,12 @@ a {
   background: var(--line-2);
 }
 
+.mv-up {
+  color: var(--long);
+}
+.mv-dn {
+  color: var(--short);
+}
 .up {
   color: var(--up);
 }
@@ -126,13 +144,13 @@ a {
   font-weight: 600;
 }
 .glow-up {
-  text-shadow: 0 0 10px rgba(34, 214, 127, 0.45);
+  text-shadow: none;
 }
 .glow-dn {
-  text-shadow: 0 0 10px rgba(255, 73, 99, 0.45);
+  text-shadow: none;
 }
 .glow-amber {
-  text-shadow: 0 0 10px rgba(255, 159, 28, 0.4);
+  text-shadow: none;
 }
 
 /* ── Skal ─────────────────────────────────────────────────────────────── */
@@ -295,7 +313,7 @@ a {
   font: inherit;
   font-size: 10px;
   font-weight: 700;
-  background: #0b7a2e;
+  background: var(--line-2);
   color: #fff;
   padding: 1px 6px;
 }
@@ -312,12 +330,12 @@ a {
   background: var(--panel);
 }
 .banner.act {
-  background: linear-gradient(90deg, var(--dn-bg), #12060a 70%);
-  border-bottom-color: #5a1220;
+  background: linear-gradient(90deg, var(--dn-bg), var(--bg) 70%);
+  border-bottom-color: #5c2a24;
 }
 .banner.warn {
-  background: linear-gradient(90deg, var(--amber-bg), #100a02 70%);
-  border-bottom-color: #5c3a06;
+  background: linear-gradient(90deg, var(--amber-bg), var(--bg) 70%);
+  border-bottom-color: #5a4020;
 }
 .banner .tag {
   padding: 1px 7px;
@@ -491,14 +509,14 @@ a {
   white-space: nowrap;
 }
 .chip.solid-up {
-  background: var(--up);
-  color: #00170b;
-  border-color: var(--up);
+  background: var(--long);
+  color: #000;
+  border-color: var(--long);
 }
 .chip.solid-dn {
-  background: var(--dn);
-  color: #1c0006;
-  border-color: var(--dn);
+  background: var(--short);
+  color: #000;
+  border-color: var(--short);
 }
 .chip.solid-amber {
   background: var(--amber);
@@ -536,7 +554,7 @@ a {
   color: #000;
 }
 .btn.danger {
-  border-color: #6b1522;
+  border-color: #5c2a24;
   color: var(--dn);
 }
 .btn.sm {
@@ -571,17 +589,17 @@ a {
 .tbl td {
   padding: 4px 8px;
   text-align: right;
-  border-bottom: 1px solid rgba(22, 33, 58, 0.7);
+  border-bottom: 1px solid rgba(30, 34, 40, 0.7);
   white-space: nowrap;
 }
 .tbl tbody tr {
   cursor: pointer;
 }
 .tbl tbody tr:hover td {
-  background: rgba(56, 198, 255, 0.06);
+  background: rgba(99, 179, 209, 0.06);
 }
 .tbl tbody tr.sel td {
-  background: rgba(255, 159, 28, 0.09);
+  background: rgba(217, 148, 74, 0.09);
 }
 .tbl tbody tr.sel td:first-child {
   box-shadow: inset 2px 0 0 var(--amber);
@@ -604,7 +622,7 @@ a {
   display: inline-block;
   width: 74px;
   height: 9px;
-  background: #0d1526;
+  background: var(--panel-2);
   border: 1px solid var(--line);
   vertical-align: middle;
 }
@@ -630,15 +648,15 @@ a {
   margin-bottom: 8px;
 }
 .ticket.long {
-  border-color: #0f6b3f;
-  box-shadow: inset 3px 0 0 var(--up);
+  border-color: var(--line-2);
+  box-shadow: inset 3px 0 0 var(--long);
 }
 .ticket.short {
-  border-color: #7d1a2a;
-  box-shadow: inset 3px 0 0 var(--dn);
+  border-color: var(--line-2);
+  box-shadow: inset 3px 0 0 var(--short);
 }
 .ticket.exit {
-  border-color: #7a4a08;
+  border-color: #5a4020;
   box-shadow: inset 3px 0 0 var(--amber);
 }
 .ticket-h {
@@ -739,7 +757,7 @@ a {
 }
 .prox {
   height: 6px;
-  background: #0d1526;
+  background: var(--panel-2);
   border: 1px solid var(--line);
   position: relative;
 }
@@ -760,14 +778,14 @@ a {
   right: 0;
   top: 16px;
   height: 12px;
-  background: linear-gradient(90deg, var(--dn-bg), #0d1526 22%, #0d1526 78%, var(--up-bg));
+  background: linear-gradient(90deg, var(--dn-bg), var(--panel-2) 22%, var(--panel-2) 78%, var(--up-bg));
   border: 1px solid var(--line-2);
 }
 .ladder-fill {
   position: absolute;
   top: 16px;
   height: 12px;
-  background: rgba(255, 159, 28, 0.28);
+  background: rgba(217, 148, 74, 0.28);
   border-right: 2px solid var(--amber);
 }
 .ladder-mark {
@@ -981,7 +999,7 @@ canvas.cv {
 .bar-h {
   position: relative;
   height: 10px;
-  background: #0d1526;
+  background: var(--panel-2);
   border: 1px solid var(--line);
 }
 .bar-h i {
@@ -1123,18 +1141,18 @@ canvas.cv {
   display: inline-block;
   width: 6px;
   height: 6px;
-  border-radius: 50%;
+  border-radius: 0;
   margin-right: 5px;
   background: var(--up);
-  box-shadow: 0 0 6px var(--up);
+  box-shadow: none;
 }
 .status .dot.warn {
   background: var(--amber);
-  box-shadow: 0 0 6px var(--amber);
+  box-shadow: none;
 }
 .status .dot.bad {
   background: var(--dn);
-  box-shadow: 0 0 6px var(--dn);
+  box-shadow: none;
 }
 .status .sp {
   flex: 1;
@@ -1313,11 +1331,11 @@ canvas.cv {
 }
 .acct-row:hover,
 .acct-row:focus-visible {
-  background: rgba(56, 198, 255, 0.06);
+  background: rgba(99, 179, 209, 0.06);
   outline: none;
 }
 .acct-row.on {
-  background: rgba(255, 159, 28, 0.09);
+  background: rgba(217, 148, 74, 0.09);
   box-shadow: inset 2px 0 0 var(--amber);
 }
 .acct-new {
@@ -1564,7 +1582,7 @@ table.fx td button span:last-child {
 .rank-bar {
   position: relative;
   height: 14px;
-  background: #0d1526;
+  background: var(--panel-2);
   border: 1px solid var(--line);
 }
 .rank.sm .rank-bar {
@@ -1623,7 +1641,7 @@ table.fx td button span:last-child {
   height: 22px;
 }
 .corr-grid .cc.x {
-  box-shadow: inset 0 0 0 1px rgba(255, 159, 28, 0.35);
+  box-shadow: inset 0 0 0 1px rgba(217, 148, 74, 0.35);
 }
 .corr-peers {
   display: grid;
@@ -1645,7 +1663,7 @@ table.fx td button span:last-child {
   cursor: pointer;
 }
 .corr-peers .peer:hover {
-  background: rgba(56, 198, 255, 0.06);
+  background: rgba(99, 179, 209, 0.06);
 }
 
 /* PORT */
@@ -1743,7 +1761,7 @@ table.fx td button span:last-child {
 }
 .fnlist button:hover,
 .fnlist button:focus-visible {
-  background: rgba(255, 159, 28, 0.08);
+  background: rgba(217, 148, 74, 0.08);
   outline: 0;
 }
 .fnlist b {
@@ -1757,7 +1775,7 @@ table.fx td button span:last-child {
   padding: 0 4px;
   background: var(--up-bg);
   color: var(--up);
-  border: 1px solid #0d5a34;
+  border: 1px solid #4c5a30;
 }
 
 /* Kommandolinje: forslag mens man skriver */
@@ -1796,7 +1814,7 @@ table.fx td button span:last-child {
 }
 .cmd-sug li.on,
 .cmd-sug li:hover {
-  background: rgba(255, 159, 28, 0.12);
+  background: rgba(217, 148, 74, 0.12);
 }
 .cmd-sug li.on span {
   color: var(--txt);
@@ -1899,14 +1917,14 @@ table.fx td button span:last-child {
   gap: 8px;
   align-items: baseline;
   padding: 4px 10px;
-  border-bottom: 1px solid rgba(22, 33, 58, 0.7);
+  border-bottom: 1px solid rgba(30, 34, 40, 0.7);
   font-size: 11.5px;
 }
 .news li.mine {
   box-shadow: inset 2px 0 0 var(--amber);
 }
 .news li:hover {
-  background: rgba(56, 198, 255, 0.06);
+  background: rgba(99, 179, 209, 0.06);
 }
 .news .ts {
   color: var(--faint);
@@ -1973,7 +1991,7 @@ table.fx td button span:last-child {
   padding: 16px;
   text-align: center;
   font-size: 11px;
-  background: repeating-linear-gradient(135deg, #05080f 0 6px, #070b14 6px 12px);
+  background: repeating-linear-gradient(135deg, var(--head) 0 6px, var(--panel) 6px 12px);
 }
 .tv-custom {
   display: flex;
@@ -2676,7 +2694,7 @@ table.fx td button span:last-child {
   padding: 4px 6px;
 }
 .eq-tbl tbody tr:focus-visible td {
-  background: rgba(255, 159, 28, 0.12);
+  background: rgba(217, 148, 74, 0.12);
   outline: none;
 }
 .eq-name {
@@ -2753,7 +2771,7 @@ table.fx td button span:last-child {
   width: 100%;
   padding: 3px 4px;
   border: 0;
-  border-bottom: 1px solid rgba(22, 33, 58, 0.7);
+  border-bottom: 1px solid rgba(30, 34, 40, 0.7);
   background: none;
   color: var(--txt);
   font-size: 11.5px;
@@ -2761,7 +2779,7 @@ table.fx td button span:last-child {
 }
 .eq-mov button:hover,
 .eq-mov button:focus-visible {
-  background: rgba(56, 198, 255, 0.06);
+  background: rgba(99, 179, 209, 0.06);
   outline: none;
 }
 .eq-title {
@@ -3164,7 +3182,7 @@ table.fx td button span:last-child {
 }
 .pk-drop.over {
   border-color: var(--amber);
-  background: rgba(255, 159, 28, 0.06);
+  background: rgba(217, 148, 74, 0.06);
 }
 .pk-imp-res {
   margin: 0 8px 8px;
@@ -3240,7 +3258,7 @@ table.fx td button span:last-child {
   color: var(--amber);
 }
 .pk-pass td.pk-cell.on {
-  background: rgba(255, 159, 28, 0.12);
+  background: rgba(217, 148, 74, 0.12);
   box-shadow: inset 0 0 0 1px var(--amber);
 }
 .pk-pass td.pk-cell b {
@@ -3569,7 +3587,7 @@ select.lab-yel:focus-visible {
 }
 .lab-tab {
   border: 0;
-  background: #2a3242;
+  background: var(--panel-2);
   color: var(--txt);
   padding: 5px 14px;
   font-size: 11.5px;
@@ -3581,7 +3599,7 @@ select.lab-yel:focus-visible {
   margin-right: 3px;
 }
 .lab-tab.on {
-  background: #4a5568;
+  background: var(--line-2);
   color: var(--white);
   box-shadow: inset 0 -2px 0 var(--amber);
 }
@@ -3589,7 +3607,7 @@ select.lab-yel:focus-visible {
   color: var(--amber);
 }
 .lab-tab:hover:not(.on) {
-  background: #343e52;
+  background: var(--line-2);
 }
 .lab-main {
   padding: 10px;
@@ -3675,7 +3693,7 @@ select.lab-yel:focus-visible {
   gap: 1px;
   max-width: 220px;
   padding: 4px 7px;
-  background: rgba(3, 5, 10, 0.92);
+  background: rgba(0, 0, 0, 0.92);
   border: 1px solid var(--amber);
   font-size: 10.5px;
 }
@@ -3741,10 +3759,10 @@ select.lab-yel:focus-visible {
   text-align: center;
 }
 .lab-g1 {
-  stroke: rgba(125, 139, 166, 0.1);
+  stroke: rgba(138, 145, 156, 0.1);
 }
 .lab-g2 {
-  stroke: rgba(125, 139, 166, 0.22);
+  stroke: rgba(138, 145, 156, 0.22);
 }
 .lab-ax {
   font-size: 9px;
@@ -3777,7 +3795,7 @@ select.lab-yel:focus-visible {
   flex-wrap: wrap;
   gap: 2px 10px;
   padding: 2px 6px;
-  background: rgba(3, 5, 10, 0.85);
+  background: rgba(0, 0, 0, 0.85);
   border: 1px solid var(--line-2);
   font-size: 10px;
   pointer-events: none;
@@ -3821,7 +3839,7 @@ select.lab-yel:focus-visible {
 }
 .lab-tbl tbody tr.on td,
 .lab-tbl tbody tr.on th {
-  background: rgba(255, 159, 28, 0.08);
+  background: rgba(217, 148, 74, 0.08);
 }
 .lab-why {
   font-size: 11px;
@@ -4017,25 +4035,13 @@ select.lab-yel:focus-visible {
   --warn: var(--amber);
   --bad: var(--dn);
   --info: var(--cyan);
-  --surface: #060a13;
-  --surface-2: #0a1120;
-  --edge-hi: rgba(255, 255, 255, 0.035);
-  --ring: 0 0 0 1px var(--amber), 0 0 0 4px rgba(255, 159, 28, 0.16);
+  --surface: var(--ob-bg);
+  --surface-2: var(--ob-s1);
+  --edge-hi: transparent;
+  --ring: 0 0 0 1px var(--white);
+  --sans: var(--mono);
+  --hatch: repeating-linear-gradient(135deg, rgba(232, 234, 237, 0.75) 0 1.2px, transparent 1.2px 3.6px);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-/* Dybde i baggrunden: svagt lys fra hjørnerne, stadig helt mørkt */
-.term {
-  background:
-    radial-gradient(1100px 420px at 12% -8%, rgba(56, 198, 255, 0.055), transparent 70%),
-    radial-gradient(900px 380px at 100% -4%, rgba(255, 159, 28, 0.045), transparent 70%),
-    var(--bg);
-}
-.topbar {
-  background: linear-gradient(180deg, #060912, #000);
-}
-.brand-badge {
-  box-shadow: 0 0 18px rgba(255, 159, 28, 0.35);
 }
 
 /* Paneler: samme ramme, tydeligere hoved */
@@ -4045,7 +4051,7 @@ select.lab-yel:focus-visible {
   box-shadow: inset 0 1px 0 var(--edge-hi);
 }
 .panel-h {
-  background: linear-gradient(180deg, #101a30, #0b1324);
+  background: linear-gradient(180deg, var(--head), var(--head));
   min-height: 24px;
   padding: 3px var(--s3);
 }
@@ -4057,7 +4063,7 @@ select.lab-yel:focus-visible {
   margin-right: 7px;
   vertical-align: -1px;
   background: var(--amber);
-  box-shadow: 0 0 8px rgba(255, 159, 28, 0.6);
+  box-shadow: none;
 }
 .grid {
   gap: var(--s3);
@@ -4089,7 +4095,7 @@ select.lab-yel:focus-visible {
   gap: var(--s2);
   padding: var(--s4) var(--s5) var(--s4);
   border: 1px solid var(--line-2);
-  background: linear-gradient(135deg, #0b1324, #05080f 70%);
+  background: linear-gradient(135deg, var(--head), var(--head) 70%);
   position: relative;
   overflow: hidden;
   letter-spacing: 0;
@@ -4103,19 +4109,19 @@ select.lab-yel:focus-visible {
   background: var(--line-2);
 }
 .nx .banner.act.nx-main {
-  border-color: #6b4208;
-  background: linear-gradient(135deg, #241603, #07070a 72%);
+  border-color: #5a4020;
+  background: linear-gradient(135deg, var(--amber-bg), var(--bg) 72%);
 }
 .nx .banner.act.nx-main::before {
   background: var(--amber);
-  box-shadow: 0 0 16px rgba(255, 159, 28, 0.8);
+  box-shadow: none;
 }
 .nx .banner.warn.nx-main {
-  border-color: #4a3007;
-  background: linear-gradient(135deg, #1a1104, #06070b 72%);
+  border-color: #5a4020;
+  background: linear-gradient(135deg, var(--amber-bg), var(--bg) 72%);
 }
 .nx .banner.warn.nx-main::before {
-  background: #b06d0f;
+  background: var(--amber);
 }
 .nx-kicker {
   display: flex;
@@ -4146,16 +4152,16 @@ select.lab-yel:focus-visible {
   text-wrap: balance;
 }
 .nx-title.t-up {
-  color: var(--up);
-  text-shadow: 0 0 22px rgba(34, 214, 127, 0.35);
+  color: var(--long);
+  text-shadow: none;
 }
 .nx-title.t-dn {
-  color: var(--dn);
-  text-shadow: 0 0 22px rgba(255, 73, 99, 0.35);
+  color: var(--short);
+  text-shadow: none;
 }
 .nx-title.t-amber {
   color: var(--amber);
-  text-shadow: 0 0 22px rgba(255, 159, 28, 0.3);
+  text-shadow: none;
 }
 .nx-title.t-idle {
   color: var(--white);
@@ -4219,18 +4225,18 @@ select.lab-yel:focus-visible {
 }
 button.nx-tile:hover {
   border-color: var(--line-2);
-  background: linear-gradient(180deg, #0e172b, var(--surface));
+  background: linear-gradient(180deg, var(--panel-2), var(--surface));
   transform: translateY(-1px);
 }
 .nx-tile.on-signal,
 .nx-tile.on-warn {
-  border-color: #6b4208;
+  border-color: #5a4020;
   box-shadow:
     inset 0 2px 0 var(--amber),
-    0 0 24px rgba(255, 159, 28, 0.08);
+    0 0 24px rgba(217, 148, 74, 0.08);
 }
 .nx-tile.on-bad {
-  border-color: #6b1522;
+  border-color: #5c2a24;
   box-shadow: inset 0 2px 0 var(--dn);
 }
 .nx-l {
@@ -4288,7 +4294,7 @@ button.nx-tile:hover {
 .nx-daybar i {
   position: absolute;
   inset: 0 auto 0 0;
-  background: linear-gradient(90deg, rgba(56, 198, 255, 0.35), var(--cyan));
+  background: linear-gradient(90deg, rgba(99, 179, 209, 0.35), var(--cyan));
 }
 .nx-foot {
   display: flex;
@@ -4302,18 +4308,18 @@ button.nx-tile:hover {
   color: var(--cyan);
 }
 .nx-mt5.st-warn {
-  border-color: #6b4208;
+  border-color: #5a4020;
   box-shadow: inset 0 2px 0 var(--amber);
 }
 .nx-mt5.st-warn .nx-v {
   color: var(--amber);
 }
 .nx-mt5.st-warn .nx-daybar i {
-  background: linear-gradient(90deg, rgba(255, 159, 28, 0.4), var(--amber));
+  background: linear-gradient(90deg, rgba(217, 148, 74, 0.4), var(--amber));
 }
 .nx-mt5.st-bad {
-  border-color: #8a1a2b;
-  background: linear-gradient(180deg, #2b0810, #12050a);
+  border-color: #5c2a24;
+  background: linear-gradient(180deg, var(--dn-bg), var(--bg));
   box-shadow: inset 0 2px 0 var(--dn);
   animation:
     nx-in 0.35s var(--ease) both,
@@ -4331,13 +4337,13 @@ button.nx-tile:hover {
   width: 100%;
   height: 6px;
   margin: 4px 0 2px;
-  background: #0d1526;
+  background: var(--panel-2);
   border: 1px solid var(--line);
 }
 .nx-gauge i {
   position: absolute;
   inset: 0 auto 0 0;
-  background: linear-gradient(90deg, rgba(56, 198, 255, 0.25), var(--cyan));
+  background: linear-gradient(90deg, rgba(99, 179, 209, 0.25), var(--cyan));
 }
 .nx-gauge em {
   position: absolute;
@@ -4363,7 +4369,7 @@ button.nx-tile:hover {
 }
 .nx-warn {
   color: var(--amber);
-  border-color: #4a3007;
+  border-color: #5a4020;
 }
 .nx-q .b,
 .nx-q b {
@@ -4380,13 +4386,13 @@ button.nx-tile:hover {
   50% {
     box-shadow:
       inset 0 2px 0 var(--dn),
-      0 0 22px rgba(255, 73, 99, 0.35);
+      0 0 22px rgba(229, 96, 79, 0.35);
   }
 }
 
 /* ── Ordreseddel: retning, entry, stop, lots og risiko på 3 sekunder ──── */
 .ticket {
-  background: linear-gradient(180deg, #0b1222, #070b14);
+  background: linear-gradient(180deg, var(--head), var(--panel));
 }
 .ticket-h {
   padding: 8px 10px 8px 12px;
@@ -4401,15 +4407,15 @@ button.nx-tile:hover {
   font-weight: 700;
   letter-spacing: 0.06em;
 }
-.tq-dir.up {
-  background: var(--up);
-  color: #00170b;
-  box-shadow: 0 0 16px rgba(34, 214, 127, 0.35);
+.tq-dir.mv-up {
+  background: var(--long);
+  color: #000;
+  box-shadow: none;
 }
-.tq-dir.dn {
-  background: var(--dn);
-  color: #1c0006;
-  box-shadow: 0 0 16px rgba(255, 73, 99, 0.35);
+.tq-dir.mv-dn {
+  background: var(--short);
+  color: #000;
+  box-shadow: none;
 }
 .tq {
   display: grid;
@@ -4425,10 +4431,10 @@ button.nx-tile:hover {
   gap: 1px;
   min-width: 0;
   padding: 6px 9px 7px;
-  background: #02040a;
+  background: var(--bg);
 }
 .tq-hi {
-  background: linear-gradient(180deg, #050912, #000);
+  background: linear-gradient(180deg, var(--bg), #000);
 }
 .tq-l {
   font-size: 9px;
@@ -4477,7 +4483,7 @@ button.nx-tile:hover {
   height: 34px;
   margin: 0 auto 8px;
   border: 1px solid var(--line-2);
-  border-radius: 50%;
+  border-radius: 0;
   line-height: 32px;
   font-size: 16px;
   letter-spacing: 0;
@@ -4556,7 +4562,7 @@ button.nx-tile:hover {
   justify-content: center;
   align-items: flex-start;
   padding: 12vh 12px 12px;
-  background: rgba(1, 3, 8, 0.72);
+  background: rgba(0, 0, 0, 0.72);
   backdrop-filter: blur(3px);
   animation: pal-fade 0.12s ease-out both;
 }
@@ -4565,12 +4571,12 @@ button.nx-tile:hover {
   max-height: 70vh;
   display: flex;
   flex-direction: column;
-  background: linear-gradient(180deg, #0c1426, #060a13);
+  background: linear-gradient(180deg, var(--head), var(--head));
   border: 1px solid var(--amber);
   box-shadow:
     0 0 0 1px #000,
     0 24px 70px rgba(0, 0, 0, 0.8),
-    0 0 40px rgba(255, 159, 28, 0.12);
+    0 0 40px rgba(217, 148, 74, 0.12);
   animation: pal-pop 0.16s var(--ease) both;
 }
 .pal-in {
@@ -4621,7 +4627,7 @@ button.nx-tile:hover {
   border-left: 2px solid transparent;
 }
 .pal-list li.on {
-  background: rgba(255, 159, 28, 0.1);
+  background: rgba(217, 148, 74, 0.1);
   border-left-color: var(--amber);
 }
 .pal-g {
@@ -4706,7 +4712,7 @@ button.nx-tile:hover {
   align-items: center;
   gap: 6px 10px;
   padding: 6px 10px;
-  border: 1px solid #6b4208;
+  border: 1px solid #5a4020;
   background: var(--amber-bg);
   color: var(--amber);
   font-size: 11px;
@@ -4761,11 +4767,11 @@ button.nx-tile:hover {
   gap: 4px 14px;
   padding: 5px var(--s4);
   border: 1px solid var(--line);
-  background: linear-gradient(90deg, #070b14, #000);
+  background: linear-gradient(90deg, var(--panel), #000);
   font-size: 11px;
 }
 .nx-pass.bad {
-  border-color: #6b1522;
+  border-color: #5c2a24;
 }
 .nx-pass .nx-pv {
   font-size: 15px;
@@ -4818,47 +4824,8 @@ button.nx-tile:hover {
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
-   HM-UI1 v2 · Monokrom FX-terminal (kun "/" via .term.fx2)
-   Næsten sort, 1px grå gitterlinjer, ingen skygger/neon. Farve kun som signal:
-   grøn/rød = P/L og retning, rav = advarsel (rollover, exit, equity-forbehold). Sandsynligheder og KPI'er er neutrale.
-   Kontrast mod #0b0b0c: --txt 15.0:1, --dim 8.3:1, --faint 5.9:1 (alle ≥ 4.5:1).
+   HM-UI1 v2 · FX-terminalens form (.term.fx2). Farverne kommer fra :root (Obsidian).
    ══════════════════════════════════════════════════════════════════════════ */
-.term.fx2 {
-  --bg: #0b0b0c;
-  --panel: #0b0b0c;
-  --panel-2: #111113;
-  --head: #0b0b0c;
-  --surface: #0b0b0c;
-  --surface-2: #0f0f11;
-  --line: #262629;
-  --line-2: #3a3a3f;
-  --txt: #e4e4e7;
-  --dim: #a8a8ae;
-  --faint: #8c8c93;
-  --white: #f4f4f5;
-  --cyan: #ededef;
-  --yellow: #d4d4d8;
-  --violet: #d4d4d8;
-  --up: #4ade80;
-  --up-bg: #0c1f14;
-  --dn: #f87171;
-  --dn-bg: #241011;
-  --amber: #f5a524;
-  --amber-2: #f7b84e;
-  --amber-bg: #1d1607;
-  --edge-hi: transparent;
-  --ring: 0 0 0 1px var(--white);
-  --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
-  --hatch: repeating-linear-gradient(135deg, rgba(236, 236, 240, 0.75) 0 1.2px, transparent 1.2px 3.6px);
-  background: var(--bg);
-}
-body:has(.term.fx2) {
-  background: #0b0b0c;
-}
-body:has(.term.fx2)::after {
-  display: none;
-}
-
 /* Skal: topbjælke, funktionsbjælke, bånd */
 .fx2 .topbar {
   background: var(--bg);
@@ -4983,12 +4950,12 @@ body:has(.term.fx2)::after {
 .fx2 .btn.pri {
   background: var(--white);
   border-color: var(--white);
-  color: #0b0b0c;
+  color: #000;
   font-weight: 600;
 }
 .fx2 .btn.pri:hover:not(:disabled) {
-  background: #d4d4d8;
-  color: #0b0b0c;
+  background: var(--txt);
+  color: #000;
 }
 
 /* Modaler og palet: samme flade udtryk */
@@ -5003,12 +4970,12 @@ body:has(.term.fx2)::after {
   box-shadow: 0 0 0 1px #000;
 }
 .fx2 .pal-bg {
-  background: rgba(5, 5, 6, 0.82);
+  background: rgba(0, 0, 0, 0.82);
   backdrop-filter: none;
 }
 .fx2 .pal-k {
   background: var(--white);
-  color: #0b0b0c;
+  color: #000;
 }
 .fx2 .pal-list li.on {
   background: var(--panel-2);
@@ -5086,7 +5053,7 @@ body:has(.term.fx2)::after {
 .fx2 .nx .banner.act .tag,
 .fx2 .nx .banner.warn .tag {
   background: var(--amber);
-  color: #0b0b0c;
+  color: #000;
   border-color: var(--amber);
 }
 .fx2 .nx-title {
@@ -5186,7 +5153,7 @@ body:has(.term.fx2)::after {
 }
 .fx2 .nx-mt5.st-bad {
   box-shadow: inset 0 2px 0 var(--dn);
-  background: repeating-linear-gradient(135deg, rgba(248, 113, 113, 0.07) 0 1px, transparent 1px 6px), var(--bg);
+  background: repeating-linear-gradient(135deg, rgba(229, 96, 79, 0.07) 0 1px, transparent 1px 6px), var(--bg);
   animation: none;
 }
 .fx2 .nx-daybar {
@@ -5204,7 +5171,7 @@ body:has(.term.fx2)::after {
   top: -3px;
   width: 7px;
   height: 7px;
-  border-radius: 50%;
+  border-radius: 0;
   background: var(--white);
 }
 .fx2 .nx-mt5.st-warn .nx-daybar i,
@@ -5252,7 +5219,7 @@ body:has(.term.fx2)::after {
   display: block;
 }
 .v2-ring-track {
-  stroke: #1c1c1f;
+  stroke: var(--ob-off);
 }
 .v2-ring-solid {
   stroke: var(--white);
@@ -5286,7 +5253,7 @@ body:has(.term.fx2)::after {
   display: block;
   width: 100%;
   height: 8px;
-  background: #1c1c1f;
+  background: var(--ob-off);
 }
 .v2-bar i {
   position: absolute;
@@ -5330,7 +5297,7 @@ body:has(.term.fx2)::after {
   outline: 1px solid var(--line-2);
 }
 .v2-legend i.d0 {
-  background: #232327;
+  background: var(--ob-off);
 }
 .v2-legend i.d1 {
   background: var(--white);
@@ -5390,7 +5357,7 @@ body:has(.term.fx2)::after {
   position: relative;
   display: block;
   height: 10px;
-  background: #18181b;
+  background: var(--ob-off);
 }
 .v2-band-ticks i {
   position: absolute;
@@ -5454,10 +5421,10 @@ body:has(.term.fx2)::after {
 .v2-dots i {
   width: 14px;
   height: 5px;
-  background: #1f1f23;
+  background: var(--ob-off);
 }
 .v2-dots i.on {
-  background: #bdbdc3;
+  background: var(--ob-zone);
 }
 .v2-dots.hot i.on {
   background: var(--white);
@@ -5497,8 +5464,8 @@ body:has(.term.fx2)::after {
 .fx2 .tq-v.amber {
   color: var(--white);
 }
-.fx2 .tq-dir.up,
-.fx2 .tq-dir.dn {
+.fx2 .tq-dir.mv-up,
+.fx2 .tq-dir.mv-dn {
   box-shadow: none;
 }
 .fx2 .pass-prelim {
@@ -5686,7 +5653,7 @@ body:has(.term.fx2)::after {
 .fx2 .pick button.on {
   background: var(--white);
   border-color: var(--white);
-  color: #0b0b0c;
+  color: #000;
 }
 .fx2 .modal-h {
   background: var(--bg);
@@ -5704,7 +5671,7 @@ body:has(.term.fx2)::after {
 }
 .fx2 .acct-new {
   background: var(--white);
-  color: #0b0b0c;
+  color: #000;
 }
 .fx2 .phase-steps .on {
   border-color: var(--white);
@@ -5712,7 +5679,7 @@ body:has(.term.fx2)::after {
 }
 .fx2 .phase-steps .on b {
   background: var(--white);
-  color: #0b0b0c;
+  color: #000;
 }
 .fx2 .inp:focus,
 .fx2 .pick button:focus-visible {
@@ -5753,10 +5720,9 @@ body:has(.term.fx2)::after {
    v2 phase 2 · HM-UI1 (Frontend) · /aktier, /kant, /lab i samme monokrome sprog
    Siderne får klasserne "fx2 p2" på roden og arver dermed tokens og skal fra blokken ovenfor (rør ikke den).
    Her kun side-specifikke klasser. Farve kun som signal: grøn/rød = P/L og retning, rav = advarsel.
-   Ingen nye tekstfarver: --txt 15.0:1, --dim 8.3:1, --faint 5.9:1 mod #0b0b0c; sort tekst på hvid 18.1:1.
    ══════════════════════════════════════════════════════════════════════════ */
 .p2 {
-  --p2-sel: #1a1a1d;
+  --p2-sel: var(--panel-2);
 }
 .fx2.p2 .panel-h .t {
   text-transform: uppercase;
@@ -5879,7 +5845,7 @@ body:has(.term.fx2)::after {
 .fx2.labp .lab-st-godkendt {
   background: var(--white);
   border-color: var(--white);
-  color: #0b0b0c;
+  color: #000;
 }
 .fx2.labp .lab-wait.amber,
 .fx2.labp .lab-tbl b.amber,
@@ -5907,11 +5873,11 @@ body:has(.term.fx2)::after {
 .fx2.labp .lab-menu-list button:hover:not(:disabled),
 .fx2.labp .lab-menu-list button:focus-visible {
   background: var(--white);
-  color: #0b0b0c;
+  color: #000;
 }
 .fx2.labp .lab-menu-list button:hover:not(:disabled) .lab-menu-c,
 .fx2.labp .lab-menu-list button:focus-visible .lab-menu-c {
-  color: #0b0b0c;
+  color: #000;
 }
 .fx2.labp .lab-fields {
   background: var(--bg);
@@ -5963,19 +5929,19 @@ body:has(.term.fx2)::after {
 .fx2.labp .lab-tb.on {
   background: var(--white);
   border-color: var(--white);
-  color: #0b0b0c;
+  color: #000;
 }
 .fx2.labp .lab-tb:focus-visible,
 .fx2.labp .lab-cv:focus-visible {
   outline: 1px solid var(--white);
 }
 .fx2.labp .lab-tip {
-  background: rgba(11, 11, 12, 0.94);
+  background: rgba(0, 0, 0, 0.94);
   border-color: var(--line-2);
 }
 .fx2.labp .lab-s3-note {
   background: var(--white);
-  color: #0b0b0c;
+  color: #000;
 }
 .fx2.labp .lab-mini-h {
   background: var(--bg);
@@ -5986,10 +5952,10 @@ body:has(.term.fx2)::after {
   letter-spacing: 0.14em;
 }
 .fx2.labp .lab-g1 {
-  stroke: rgba(168, 168, 174, 0.07);
+  stroke: rgba(138, 145, 156, 0.07);
 }
 .fx2.labp .lab-g2 {
-  stroke: rgba(168, 168, 174, 0.16);
+  stroke: rgba(138, 145, 156, 0.16);
 }
 .fx2.labp .lab-xmark {
   stroke: var(--dim);

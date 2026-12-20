@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { EqPeriod, EqRow, EqSnapshot } from "@/lib/equity/types";
 import { EQ_BENCHMARK, EQ_UNIVERSE } from "@/lib/equity/universe";
 import { EQ_PERIODS, pctText } from "@/lib/equity/view";
-import { clock, cls, day, tone } from "@/lib/format";
+import { clock, cls, day, move } from "@/lib/format";
 import type { AnalysisPanel as Analysis } from "@/lib/quant/equity/types";
 import { Spark } from "../charts";
 import { CommandLine } from "../CommandLine";
@@ -20,6 +20,7 @@ import { useTypeToCommand } from "../useTypeToCommand";
 import { BUSY_TEXT, BusyError, isAbort, politeFetch, type PoliteOpts } from "@/lib/politeFetch";
 import { AnalysisCard } from "./AnalysisViews";
 import { STOCK_CMDS, parseStockCmd, suggestStock, type StockView } from "./commands";
+import { Mt5Bar } from "../labui/Mt5";
 import { ScreenTabs } from "./ScreenTabs";
 
 const MAX_FAV = 20;
@@ -244,7 +245,7 @@ export default function StocksTerminal({ initialSym, initialView }: { initialSym
               </div>
               <div className="kpi">
                 <span className="kpi-l">1 DAG</span>
-                <span className={cls("kpi-v", tone(row.chg.d1))}>{pctText(row.chg.d1)}</span>
+                <span className={cls("kpi-v", move(row.chg.d1))}>{pctText(row.chg.d1)}</span>
               </div>
             </>
           )}
@@ -270,6 +271,8 @@ export default function StocksTerminal({ initialSym, initialView }: { initialSym
           </div>
         </div>
       </header>
+
+      <Mt5Bar />
 
       <nav className="fnbar" aria-label="Visninger">
         <button className="fn" onClick={() => goto("st-watch")}>
@@ -505,7 +508,7 @@ function FavRow({ it, row, sel, busy, onPick, onRemove }: { it: FavItem; row: Eq
         </button>
       </td>
       <td>{row ? row.px.toFixed(2) : <span className="dim">–</span>}</td>
-      <td className={tone(row?.chg.d1)}>{row ? pctText(row.chg.d1) : "–"}</td>
+      <td className={move(row?.chg.d1)}>{row ? pctText(row.chg.d1) : "–"}</td>
       <td className="st-opt">{row && row.spark.length > 1 ? <Spark data={row.spark} w={60} h={16} /> : null}</td>
       <td>
         {!it.benchmark && (

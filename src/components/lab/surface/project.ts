@@ -132,11 +132,11 @@ export function divergingRgb(t: number): RGB {
 
 // v2 (monokrom terminal): rød/grøn kun som fortegn med neutral grå midte; "mono" er en ren gråskala til
 // størrelser uden fortegn (fx år til afgørelse). divergingRgb ovenfor er bevaret uændret.
-const V2_RED: RGB = [248, 113, 113];
-const V2_MID: RGB = [92, 92, 99];
-const V2_GREEN: RGB = [74, 222, 128];
-const V2_LO: RGB = [44, 44, 48];
-const V2_HI: RGB = [244, 244, 245];
+const V2_RED: RGB = [229, 96, 79];
+const V2_MID: RGB = [82, 88, 98];
+const V2_GREEN: RGB = [169, 196, 108];
+const V2_LO: RGB = [40, 44, 51];
+const V2_HI: RGB = [232, 234, 237];
 export type SurfaceRamp = "sign" | "mono";
 export function surfaceRgb(t: number, ramp: SurfaceRamp = "sign"): RGB {
   const u = clamp(Number.isFinite(t) ? t : 0, -1, 1);
@@ -254,8 +254,8 @@ export function buildItems(g: Grid, c: Cam, w: number, h: number, o: BuildOpts):
           kind: "quad",
           pts,
           depth: (pts[0].depth + pts[1].depth + pts[2].depth + pts[3].depth) / 4 - 1e-4,
-          fill: "rgba(201,212,232,0.10)",
-          stroke: "rgba(201,212,232,0.18)",
+          fill: "rgba(180,186,195,0.10)",
+          stroke: "rgba(180,186,195,0.18)",
         });
       }
   }

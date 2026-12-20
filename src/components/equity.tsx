@@ -8,7 +8,7 @@ import { CandlestickSeries, ColorType, CrosshairMode, HistogramSeries, LineSerie
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { EqBar, EqBarsResponse, EqPeriod, EqRow, EqSectorAgg, EqSnapshot, EqSnapshotResponse } from "@/lib/equity/types";
 import { capText, EQ_PERIODS, heatBg, HEAT_MAX, pctText, pos52, relVol, sectorName, sortRows, squarify, volText, vsSma200, type SortKey } from "@/lib/equity/view";
-import { cls, tone } from "@/lib/format";
+import { cls, move } from "@/lib/format";
 import { monoFamily, Spark, tokenColor, withAlpha } from "./charts";
 
 export type EqTab = "map" | "screen" | "sectors" | "movers";
@@ -67,7 +67,7 @@ export function Seg<T extends string>(props: { value: T; options: readonly (read
   );
 }
 
-const Chg = ({ v, d = 2 }: { v: number | null; d?: number }) => <span className={tone(v)}>{pctText(v, d)}</span>;
+const Chg = ({ v, d = 2 }: { v: number | null; d?: number }) => <span className={move(v)}>{pctText(v, d)}</span>;
 
 // ── Varmekort ──────────────────────────────────────────────────────────────
 export function HeatMap(props: { snap: EqSnapshot; period: EqPeriod; onPick: (sym: string) => void }) {
@@ -454,8 +454,8 @@ export function Movers(props: { snap: EqSnapshot; period: EqPeriod; onPick: (sym
       <MoverList title={`STØRSTE STIGNINGER · ${label}`} rows={up} value={(r) => <Chg v={r.chg[p]} />} onPick={props.onPick} />
       <MoverList title={`STØRSTE FALD · ${label}`} rows={dn} value={(r) => <Chg v={r.chg[p]} />} onPick={props.onPick} />
       <MoverList title="USÆDVANLIG VOLUMEN (MOD 20 DAGE)" rows={vol.map((x) => x.r)} value={(r) => <span className="amber">{(relVol(r) ?? 0).toFixed(1)}×</span>} onPick={props.onPick} />
-      <MoverList title="VED 52-UGERS HØJ" rows={hi} value={(r) => <span className="up">{r.px.toFixed(2)}</span>} onPick={props.onPick} />
-      <MoverList title="VED 52-UGERS LAV" rows={lo} value={(r) => <span className="dn">{r.px.toFixed(2)}</span>} onPick={props.onPick} />
+      <MoverList title="VED 52-UGERS HØJ" rows={hi} value={(r) => <span className="mv-up">{r.px.toFixed(2)}</span>} onPick={props.onPick} />
+      <MoverList title="VED 52-UGERS LAV" rows={lo} value={(r) => <span className="mv-dn">{r.px.toFixed(2)}</span>} onPick={props.onPick} />
     </div>
   );
 }
@@ -475,13 +475,13 @@ function StockChart({ bars, range }: { bars: EqBar[]; range: number }) {
     if (!el || !bars.length) return;
     // Farver fra sidens CSS-tokens (HM-UI1). Grøn/rød kun for retning (lys og volumen).
     const T = (name: string, fb: string) => tokenColor(el, name, fb);
-    const cPanel = T("--panel", "#070b14");
-    const cDim = T("--dim", "#7d8ba6");
-    const cLine = T("--line", "#16213a");
-    const cLine2 = T("--line-2", "#24345a");
-    const cFaint = T("--faint", "#4a5876");
-    const cUp = T("--up", "#22d67f");
-    const cDn = T("--dn", "#ff4963");
+    const cPanel = T("--panel", "#000000");
+    const cDim = T("--dim", "#8a919c");
+    const cLine = T("--line", "#1e2228");
+    const cLine2 = T("--line-2", "#343a43");
+    const cFaint = T("--faint", "#7d8590");
+    const cUp = T("--long", "#d9944a");
+    const cDn = T("--short", "#63b3d1");
     const chart = createChart(el, {
       autoSize: true,
       layout: { background: { type: ColorType.Solid, color: cPanel }, textColor: cDim, fontFamily: monoFamily(), fontSize: 10, panes: { separatorColor: cLine, separatorHoverColor: cLine2, enableResize: false } },
@@ -558,7 +558,7 @@ export function Stock(props: { snap: EqSnapshot; row: EqRow; onBack: () => void;
         <span className="big">
           {r.px.toFixed(2)} <small className="dim">{r.ccy}</small>
         </span>
-        <span className={cls("b", tone(r.chg.d1))}>{pctText(r.chg.d1)}</span>
+        <span className={cls("b", move(r.chg.d1))}>{pctText(r.chg.d1)}</span>
       </div>
       <div className="eq-stock-g">
         <div>
@@ -606,7 +606,7 @@ export function Stock(props: { snap: EqSnapshot; row: EqRow; onBack: () => void;
             {stat("MARKEDSVÆRDI (SKØN)", capText(r.mcapUsd))}
             {r.pe !== null && stat("P/E", r.pe.toFixed(1))}
             {r.divYieldPct !== null && stat("UDBYTTE", `${r.divYieldPct.toFixed(2)}%`)}
-            {stat("TREND", <span className={trend === "OPTREND" ? "up" : trend === "NEDTREND" ? "dn" : "dim"}>{trend ?? "–"}</span>)}
+            {stat("TREND", <span className={trend === "OPTREND" ? "mv-up" : trend === "NEDTREND" ? "mv-dn" : "dim"}>{trend ?? "–"}</span>)}
             {stat("MOD SMA200", <Chg v={v200} d={1} />)}
             {stat("RSI (14)", r.rsi14 === null ? "–" : <span className={r.rsi14 >= 70 ? "dn" : r.rsi14 <= 30 ? "up" : undefined}>{r.rsi14.toFixed(0)}{r.rsi14 >= 70 ? " · overkøbt" : r.rsi14 <= 30 ? " · oversolgt" : ""}</span>)}
             {stat("VOLUMEN", `${volText(r.vol)}${rv === null ? "" : ` · ${rv.toFixed(2)}× normal`}`)}

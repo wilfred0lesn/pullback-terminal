@@ -14,7 +14,7 @@ import {
 } from "@/app/actions";
 import { COST_PIPS, LIVE_SYMBOLS, REALISM, SYMBOL_MAP, TV_REFERENCE, type AccountSettings } from "@/lib/config";
 import { derive, livePx, mcSamples, ticketText, type AccountView, type OpenPosition, type Ticket } from "@/lib/derive";
-import { ago, clock, cls, countdown, day, isNum, lots, pct, px, signed, signedUsd, stamp, tone, usd } from "@/lib/format";
+import { ago, clock, cls, countdown, day, isNum, lots, pct, px, signed, signedUsd, stamp, move, tone, usd } from "@/lib/format";
 import { FUNCTIONS, parseCommand } from "@/lib/functions";
 import { defaultLayout, parseLayout, setTile, type Layout, type Tile } from "@/lib/launchpad";
 import type { TerminalData } from "@/lib/load";
@@ -62,6 +62,7 @@ import {
 } from "./panels";
 import { NewsPanel, TvPanel } from "./news";
 import { FwdScreen, PassScreen, VolScreen } from "./quantScreens";
+import { Mt5Bar } from "./labui/Mt5";
 import { ScreenTabs } from "./stocks/ScreenTabs";
 import { useTabVisible } from "./useTabVisible";
 import { useTypeToCommand } from "./useTypeToCommand";
@@ -841,6 +842,8 @@ export default function Terminal({
         </div>
       </header>
 
+      <Mt5Bar />
+
       <nav className="fnbar" aria-label="Paneler">
         {SECTIONS.map(([k, name, id]) => (
           <button key={k} className="fn" onClick={() => goto(id)}>
@@ -910,9 +913,9 @@ export default function Terminal({
               <span key={`${k}-${s.sym}`} className="tape-item">
                 <span className="white b">{s.sym}</span>
                 <span>{px(livePx(s), s.digits)}</span>
-                <span className={tone(s.chgPct)}>{signed(s.chgPct, 2)}%</span>
+                <span className={move(s.chgPct)}>{signed(s.chgPct, 2)}%</span>
                 <span className="dim">z {signed(s.z, 2)}</span>
-                {s.pos !== 0 && <span className={s.pos > 0 ? "up" : "dn"}>{s.pos > 0 ? "▲ LONG" : "▼ SHORT"}</span>}
+                {s.pos !== 0 && <span className={s.pos > 0 ? "mv-up" : "mv-dn"}>{s.pos > 0 ? "▲ LONG" : "▼ SHORT"}</span>}
               </span>
             )),
           )}

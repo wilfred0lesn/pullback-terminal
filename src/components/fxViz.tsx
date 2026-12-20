@@ -225,7 +225,7 @@ export function ParticleSphere(props: { density: number; className?: string }) {
       ctx.clearRect(0, 0, w, h);
       const ps = Math.max(1, Math.round(dpr));
       for (let b = 0; b < BUCKETS; b++) {
-        ctx.fillStyle = `rgba(236,236,240,${(0.16 + (b / (BUCKETS - 1)) * 0.84).toFixed(3)})`;
+        ctx.fillStyle = `rgba(232,234,237,${(0.16 + (b / (BUCKETS - 1)) * 0.84).toFixed(3)})`;
         ctx.beginPath();
         const arr = bx[b];
         for (let k = 0, m = bn[b] * 2; k < m; k += 2) ctx.rect(arr[k], arr[k + 1], ps, ps);
