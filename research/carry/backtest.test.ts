@@ -58,7 +58,7 @@ test("intet kig fremad: afskåret fremtid ændrer ikke tidligere døgn", () => {
     const a = koer(fuld, vv, fuld.start, 200);
     for (const X of [80, 123, 170]) {
       const b = koer(byg(raa, X), vv, fuld.start, 200);
-      const n = X - fuld.start; // kurve[i] er kl. 00 dag start + i
+      const n: number = X - fuld.start; // kurve[i] er kl. 00 dag start + i
       assert.deepEqual(b.kurve.slice(0, n + 1), a.kurve.slice(0, n + 1), `${vv.id} skåret ved ${X}`);
     }
     assert.ok(a.aabninger > 3 && a.lukninger > 3, `${vv.id} handler`);
