@@ -554,3 +554,83 @@
     min-height: 40px;
   }
 }
+
+/* ── Telefon ────────────────────────────────────────────────
+   Safari på iPhone zoomer hele siden ud, hvis ét element er bredere end skærmen. Derfor må intet panel
+   kunne skubbe bredden: knapper brydes, tabeller ruller i deres egen boks, og siden selv klipper. */
+html,
+body,
+.term {
+  overflow-x: clip;
+}
+.term {
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: calc(26px + env(safe-area-inset-bottom));
+}
+.status {
+  padding-bottom: calc(3px + env(safe-area-inset-bottom));
+}
+@media (max-width: 860px) {
+  .panel,
+  .panel-b {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .panel-b {
+    overflow-x: auto;
+  }
+  .term .panel-h {
+    flex-wrap: wrap;
+    row-gap: 6px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+  .panel-h .m {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .panel-h .m ~ .sp {
+    flex: 0 0 0;
+  }
+  .seg {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .seg button {
+    flex: 1 0 auto;
+    min-height: 32px;
+    padding: 0 10px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .btn.sm {
+    min-height: 32px;
+    padding: 0 10px;
+  }
+  .stocks .st-side,
+  .stocks .col-9,
+  .kant .col-9 {
+    grid-column: 1 / -1;
+  }
+  #sec-mc .stat-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .lb-home {
+    display: none;
+  }
+  .ob-mt5.slim .detail {
+    white-space: normal;
+  }
+  .status {
+    font-size: 11px;
+  }
+  .status button {
+    min-height: 36px;
+    font-size: 11px;
+  }
+  .term {
+    padding-bottom: calc(50px + env(safe-area-inset-bottom));
+  }
+}

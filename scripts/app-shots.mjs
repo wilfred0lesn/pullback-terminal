@@ -63,7 +63,12 @@ async function shot(name, path, { w = 1440, h = 1000, mobile = false, act, full 
     await js(act);
     await sleep(900);
   }
-  const over = await js("document.documentElement.scrollWidth - innerWidth");
+  // innerWidth vokser med indholdet i mobilvisning, så der måles mod den ønskede bredde. body klipper, så også elementer
+  // uden for skærmen, der ikke ligger i en rulbar boks, tæller som overløb.
+  const over = await js(`Math.max(document.documentElement.scrollWidth, ...[...document.querySelectorAll("body *")].filter((e) => {
+    for (let p = e.parentElement; p && p !== document.body && !p.classList.contains("term"); p = p.parentElement) if (getComputedStyle(p).overflowX !== "visible") return false;
+    return e.getBoundingClientRect().width > 0;
+  }).map((e) => Math.floor(e.getBoundingClientRect().right))) - ${w}`);
   if (over > 0) issues.push(`${name}: ${over}px vandret overløb`);
   const r = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: full });
   writeFileSync(join(OUT, `${name}.png`), Buffer.from(r.data, "base64"));

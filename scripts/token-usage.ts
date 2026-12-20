@@ -3,6 +3,7 @@
 //   npx tsx scripts/token-usage.ts          tæller, opdaterer den lokale historik og .data/token-usage.json
 //   npx tsx scripts/token-usage.ts --yes    skriver også rækken "token_usage" i databasen (PROD)
 //
+// Køres hver time af launchd (com.ftmo-qs.token-usage), se scripts/install-mac-jobs.sh.
 // Kun dagstotaler forlader maskinen: ingen prompts, sessionsnavne eller stier. Claude Code sletter selv gamle logs,
 // så hvert talt svar gemmes i LEDGER, og historikken overlever. Hvert svar tælles én gang (message.id), selv om det
 // står flere gange i loggen eller er kopieret til en forgrenet session.
@@ -86,8 +87,11 @@ async function main() {
   }
   const usage: TokenUsage = { v: 1, asOf: Date.now(), days: [...days.values()].sort((a, b) => (a[0] < b[0] ? -1 : 1)) };
   if (!parseUsage(usage) || !usage.days.length) throw new Error("optællingen er ugyldig eller tom; intet skrevet");
-  mkdirSync(join(ROOT, ".data"), { recursive: true });
-  writeFileSync(join(ROOT, ".data", "token-usage.json"), JSON.stringify(usage));
+  // Kun i repoet: den installerede kopi (scripts/install-mac-jobs.sh) har ingen lokal udviklingsmappe
+  if (existsSync(join(ROOT, "package.json"))) {
+    mkdirSync(join(ROOT, ".data"), { recursive: true });
+    writeFileSync(join(ROOT, ".data", "token-usage.json"), JSON.stringify(usage));
+  }
   console.log(`${[...share.keys()].filter(mine).length} af ${share.size} sessioner, ${Object.keys(ledger).length} svar, ${usage.days.length} dage fra ${usage.days[0][0]}`);
   console.log(`i alt ${compact(usageView(usage, true).total)}, uden genlæst cache ${compact(usageView(usage, false).total)}`);
 

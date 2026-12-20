@@ -6,6 +6,7 @@
 import Link from "next/link";
 import { cls } from "@/lib/format";
 import { DEMO_MODES, mt5Status, STALE_MS, type DemoMode, type Heartbeat, type Mt5Status } from "@/lib/labui/mt5";
+import { watchStatus, type Mt5Watch } from "@/lib/mt5watch";
 import { Cell, DotWord, Segs } from "./bits";
 
 export interface Mt5Props {
@@ -103,12 +104,13 @@ export function Mt5Card(p: Mt5Props) {
 
 /**
  * Smal statuslinje under topbjælken på appens øvrige skærme. Samme statuslogik som cockpittet, men uden demo-vælger:
- * her vises aldrig simulerede tal. `hb` skal komme fra en rigtig EA-kilde; uden kilde (i dag) er status SIGNAL-ONLY.
+ * her vises aldrig simulerede tal. `watch` er meldingen fra MT5-vagten (se Mt5Live); uden kilde er status SIGNAL-ONLY.
  */
-export function Mt5Bar({ hb = null, now = null }: { hb?: Heartbeat | null; now?: number | null }) {
+export function Mt5Bar({ hb = null, now = null, watch = null }: { hb?: Heartbeat | null; now?: number | null; watch?: Mt5Watch | null }) {
   // Uden et ur kan alderen ikke vurderes, og så må et heartbeat ikke vises som friskt
   const beat = now === null ? null : hb;
-  const st = mt5Status(beat, now ?? 0);
+  const seen = now === null ? null : watch;
+  const st = seen ? watchStatus(seen, now ?? 0) : mt5Status(beat, now ?? 0);
   return (
     <section className={cls("ob-mt5 slim", stateClass(st))} aria-label="MT5 Auto Trading">
       <div className="state" role="status">
@@ -116,7 +118,18 @@ export function Mt5Bar({ hb = null, now = null }: { hb?: Heartbeat | null; now?:
         <DotWord word={word(st)} />
         <span className="detail">{st.detail}</span>
       </div>
-      <Cells hb={beat} st={st} />
+      {seen ? (
+        <>
+          <Cell k="Meldt ind" className="hb">
+            {age(st.ageMs)}
+          </Cell>
+          <Cell k="MT5">{seen.running ? "KØRER" : "LUKKET"}</Cell>
+          <Cell k="EA">{onOff(seen.ea ?? undefined)}</Cell>
+          <Cell k="AutoTrading">{onOff(seen.algo ?? undefined)}</Cell>
+        </>
+      ) : (
+        <Cells hb={beat} st={st} />
+      )}
       <Link className="go" href="/lab-ui">
         COCKPIT →
       </Link>

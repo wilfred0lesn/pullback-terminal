@@ -9,7 +9,7 @@ import { clock, cls, dayYear } from "@/lib/format";
 import { isAbort, politeFetch } from "@/lib/politeFetch";
 import { toCsv } from "@/lib/screens";
 import { CommandLine } from "../CommandLine";
-import { Mt5Bar } from "../labui/Mt5";
+import { Mt5Live } from "../labui/Mt5Live";
 import { ScreenTabs } from "../stocks/ScreenTabs";
 import { download } from "../stocks/AnalysisViews";
 import { useTypeToCommand } from "../useTypeToCommand";
@@ -251,7 +251,7 @@ export default function LabTerminal(props: { mock: boolean; initialTab: LabTab; 
         </div>
       </header>
 
-      <Mt5Bar />
+      <Mt5Live />
 
       <nav className="fnbar lab-fnbar" aria-label="LAB-menuer">
         <Menu

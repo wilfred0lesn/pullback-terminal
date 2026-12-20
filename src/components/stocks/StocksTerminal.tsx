@@ -20,7 +20,7 @@ import { useTypeToCommand } from "../useTypeToCommand";
 import { BUSY_TEXT, BusyError, isAbort, politeFetch, type PoliteOpts } from "@/lib/politeFetch";
 import { AnalysisCard } from "./AnalysisViews";
 import { STOCK_CMDS, parseStockCmd, suggestStock, type StockView } from "./commands";
-import { Mt5Bar } from "../labui/Mt5";
+import { Mt5Live } from "../labui/Mt5Live";
 import { ScreenTabs } from "./ScreenTabs";
 
 const MAX_FAV = 20;
@@ -272,7 +272,7 @@ export default function StocksTerminal({ initialSym, initialView }: { initialSym
         </div>
       </header>
 
-      <Mt5Bar />
+      <Mt5Live />
 
       <nav className="fnbar" aria-label="Visninger">
         <button className="fn" onClick={() => goto("st-watch")}>

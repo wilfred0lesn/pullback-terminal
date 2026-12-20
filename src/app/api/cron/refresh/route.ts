@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { runEquityRefresh } from "@/lib/equity/refresh";
+import { notifyMt5 } from "@/lib/push";
 import { runRefresh } from "@/lib/refresh";
 import { pruneAuthAttempts } from "@/lib/store";
 import { skipBeforeNyClose } from "@/lib/cronGuard";
@@ -19,6 +20,11 @@ export async function GET(req: NextRequest) {
   }
   // slot=aktier-* kører aktiejobbet; alle andre slots kører FX-opdateringen som før
   const slot = req.nextUrl.searchParams.get("slot") ?? "";
+  // mt5-*: er MT5 klar til at handle i dag? Henter ingen kurser
+  if (slot.startsWith("mt5")) {
+    const r = await notifyMt5();
+    return NextResponse.json(r, { status: r.ok ? 200 : 500 });
+  }
   // 21:07 UTC ligger før 17:00 New York om vinteren: spring FX-kørslen over (22:07 UTC tager den)
   if (skipBeforeNyClose(slot, Date.now())) {
     return NextResponse.json({ ok: true, skipped: "før 17:00 New York" });

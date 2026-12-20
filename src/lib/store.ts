@@ -6,6 +6,7 @@ import { DEFAULT_ACCOUNT, type AccountSettings } from "./config";
 import type { EcoData } from "./data/calendar";
 import type { NewsData } from "./data/news";
 import type { Bar } from "./quant/engine";
+import { parseWatch, type Mt5Watch } from "./mt5watch";
 import type { Snapshot } from "./snapshot";
 
 let client: SupabaseClient | null = null;
@@ -71,6 +72,12 @@ export async function lastBarDates(): Promise<Record<string, string>> {
 export async function getSnapshot(): Promise<Snapshot | null> {
   const row = must(await db().from("snapshots").select("payload").eq("id", "latest").maybeSingle(), "snapshot");
   return (row?.payload as Snapshot | undefined) ?? null;
+}
+
+/** Seneste melding fra MT5-vagten (scripts/mt5-watch.mjs) */
+export async function getMt5Watch(): Promise<Mt5Watch | null> {
+  const row = must(await db().from("snapshots").select("payload").eq("id", "mt5_watch").maybeSingle(), "mt5 watch");
+  return parseWatch(row?.payload);
 }
 
 /** Økonomisk kalender i sin egen række, så den overlever at snapshot genopbygges fra dagsbars. */

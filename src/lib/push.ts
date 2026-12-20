@@ -4,8 +4,9 @@ import "server-only";
 
 import webpush from "web-push";
 import { composeAlert, type AlertMessage } from "./alerts";
+import { composeMt5Alert } from "./mt5watch";
 import type { Snapshot } from "./snapshot";
-import { deletePushSub, getAlertDay, listAllAccounts, listAllPushSubs, listTrades, markPushOk, setAlertDay, type PushSub } from "./store";
+import { deletePushSub, getAlertDay, getMt5Watch, listAllAccounts, listAllPushSubs, listTrades, markPushOk, setAlertDay, type PushSub } from "./store";
 
 export function pushPublicKey(): string | null {
   return process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY ? process.env.VAPID_PUBLIC_KEY : null;
@@ -84,4 +85,12 @@ export async function notifyClose(snap: Snapshot): Promise<SendResult | null> {
     total.errors.push(...r.errors);
   }
   return total;
+}
+
+/** Handelsdag og MT5 handler ikke selv: giv ejeren besked på alle enheder, også de "stille" (der er noget at gøre). */
+export async function notifyMt5(now = Date.now()): Promise<{ ok: boolean; alert: string | null; sent: number; failed: number }> {
+  const msg = composeMt5Alert(await getMt5Watch(), now);
+  if (!msg) return { ok: true, alert: null, sent: 0, failed: 0 };
+  const r = await sendPush((await listAllPushSubs()).filter((s) => s.user_id === null), msg);
+  return { ok: r.failed === 0, alert: msg.body, sent: r.sent, failed: r.failed };
 }

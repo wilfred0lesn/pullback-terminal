@@ -2,6 +2,8 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "regions": ["arn1"],
   "crons": [
+    { "path": "/api/cron/refresh?slot=mt5-morgen", "schedule": "0 7 * * 1-5" },
+    { "path": "/api/cron/refresh?slot=mt5-aften", "schedule": "0 19 * * 1-5" },
     { "path": "/api/cron/refresh?slot=close-sommertid", "schedule": "7 21 * * 1-5" },
     { "path": "/api/cron/refresh?slot=close-vintertid", "schedule": "7 22 * * 1-5" },
     { "path": "/api/cron/refresh?slot=efter-rollover", "schedule": "15 23 * * 1-5" },

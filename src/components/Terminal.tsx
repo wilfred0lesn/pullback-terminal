@@ -65,7 +65,7 @@ import {
 } from "./panels";
 import { NewsPanel, TvPanel } from "./news";
 import { FwdScreen, PassScreen, VolScreen } from "./quantScreens";
-import { Mt5Bar } from "./labui/Mt5";
+import { Mt5Live } from "./labui/Mt5Live";
 import { ScreenTabs } from "./stocks/ScreenTabs";
 import { useTabVisible } from "./useTabVisible";
 import { useTypeToCommand } from "./useTypeToCommand";
@@ -859,7 +859,7 @@ export default function Terminal({
         </div>
       </header>
 
-      <Mt5Bar />
+      <Mt5Live />
 
       <nav className="fnbar" aria-label="Paneler">
         {SECTIONS.map(([k, name, id]) => (
@@ -880,16 +880,18 @@ export default function Terminal({
         <CommandLine syms={symList} onRun={runCmd} inputRef={cmdRef} accepts={cmdAccepts} />
       </nav>
 
-      <LaunchBar
-        ws={ws}
-        onWs={setWs}
-        layout={layout}
-        onChange={setLayout}
-        editing={editing}
-        onEditing={setEditing}
-        onReset={() => setLayout(defaultLayout(ws))}
-        onPopout={popout}
-      />
+      <div className={ws === 0 ? "lb-home" : undefined}>
+        <LaunchBar
+          ws={ws}
+          onWs={setWs}
+          layout={layout}
+          onChange={setLayout}
+          editing={editing}
+          onEditing={setEditing}
+          onReset={() => setLayout(defaultLayout(ws))}
+          onPopout={popout}
+        />
+      </div>
 
       {ws > 0 ? (
         <div className={cls("banner", bannerKind)} role="status">
