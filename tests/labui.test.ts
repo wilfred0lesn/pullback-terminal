@@ -1,10 +1,42 @@
 // /lab-ui: view-model, MT5-statuslogik og at de syntetiske data hænger sammen.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { DEFAULT_PARAMS, LIVE_SYMBOLS } from "../src/lib/config";
+import { byDepth, lossLadder, stageCounts, toFeed } from "../src/lib/labui/feed";
 import { demoData } from "../src/lib/labui/fixtures";
 import { corrLinks, currencyExposure, gapStress, structure } from "../src/lib/labui/model";
 import { demoHeartbeat, mt5Status, OFFLINE_MS, STALE_MS } from "../src/lib/labui/mt5";
+
+test("tabsstige: brugt + stop + gap, og ukendt grænse giver null", () => {
+  const g = { ...demoData().view.guard, dayLossLimitUsd: 500, dayLossRoomUsd: 450, openRiskUsd: 100, acctSize: 10000 };
+  const l = lossLadder(g)!;
+  assert.equal(l.usedUsd, 50);
+  assert.equal(l.stopUsd, 100);
+  assert.ok(Math.abs(l.gapUsd - 120) < 1e-9);
+  assert.ok(Math.abs(l.share - 0.54) < 1e-9);
+  assert.equal(l.limitPct, 5);
+  assert.equal(lossLadder({ ...g, dayLossRoomUsd: null }), null);
+});
+
+test("feed: bars skæres, signalmærker følger med, og aktive par står først", () => {
+  const d = demoData();
+  const f = toFeed(d.snapshot, d.view, 1, true);
+  f.view.pairs.forEach((p, i) => {
+    const full = d.view.pairs[i].s.chart;
+    assert.ok(p.s.chart.d.length <= 110);
+    assert.equal(p.s.chart.d.at(-1), full.d.at(-1));
+    const off = full.d.length - p.s.chart.d.length;
+    for (const [k, sig] of p.s.chart.mk) assert.ok(full.mk.some(([j, g]) => j === k + off && g === sig));
+  });
+  assert.equal(byDepth(f.view.pairs)[0].stage, "active");
+  assert.equal(Object.values(stageCounts(f.view.pairs)).reduce((a, b) => a + b, 0), LIVE_SYMBOLS.length);
+});
+
+test("pwa: egen app med scope /lab-ui, og manifestet ligger på en offentlig sti", () => {
+  const m = JSON.parse(readFileSync("public/icons/lab-ui.webmanifest", "utf8")) as { id: string; scope: string; start_url: string };
+  assert.deepEqual([m.id, m.scope, m.start_url], ["/lab-ui", "/lab-ui", "/lab-ui"]);
+});
 
 test("mt5: uden kilde er terminalen SIGNAL-ONLY, aldrig LIVE", () => {
   const s = mt5Status(null, 1000);
