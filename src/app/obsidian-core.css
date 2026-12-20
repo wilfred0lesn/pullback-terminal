@@ -965,6 +965,243 @@
   }
 }
 
+/* ── Tidsmaskinen og Heldmaskinen ─────────────────────────── */
+.tl-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+}
+.tl-pick {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--ob-mute);
+  font-size: 11px;
+}
+.tl .seg button {
+  min-height: 36px;
+  padding: 0 12px;
+}
+.tl-pass.v {
+  color: var(--ob-live);
+}
+.tl-dead.v {
+  color: var(--ob-bad);
+}
+.tl-mapbox {
+  display: grid;
+  gap: 8px;
+}
+.tl-map {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 2px;
+}
+.tl-map th {
+  color: var(--ob-mute);
+  font-size: 11px;
+  font-weight: 400;
+}
+.tl-map tr > th:first-child {
+  width: 46px;
+  text-align: left;
+}
+.tl-map td {
+  padding: 0;
+}
+.tl-map button {
+  display: block;
+  width: 100%;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  background: var(--ob-s2);
+  color: var(--ob-mute);
+  font-size: 12px;
+}
+.tl-map .pass {
+  background: #33401c;
+  color: #d6eaa8;
+}
+.tl-map .dead {
+  background: #3a1713;
+  color: #f2a397;
+}
+.tl-map .open {
+  background: #1d2733;
+  color: var(--ob-slate-2);
+}
+.tl-map .cut {
+  border-color: var(--ob-line);
+  background: none;
+}
+.tl-map button:hover {
+  border-color: var(--ob-mute);
+}
+.tl-map button.on {
+  border-color: var(--ob-ink);
+  box-shadow: 0 0 0 1px var(--ob-ink);
+}
+.tl-map button:focus-visible {
+  outline: 2px solid var(--ob-ink);
+  outline-offset: 2px;
+}
+.tl-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  color: var(--ob-mute);
+  font-size: 11px;
+}
+.tl-key .pass,
+.tl-say b.pass {
+  color: var(--ob-live);
+}
+.tl-key .dead,
+.tl-say b.dead {
+  color: var(--ob-bad);
+}
+.tl-key .open {
+  color: var(--ob-slate-2);
+}
+.tl-replay,
+.tl-machine {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.tl-replay > *,
+.tl-machine > * {
+  min-width: 0;
+}
+.tl-say {
+  display: grid;
+  gap: 6px;
+  color: var(--ob-text);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.tl-say .big {
+  color: var(--ob-ink);
+  font-size: 18px;
+  line-height: 1.4;
+}
+.tl-say b {
+  font-weight: 500;
+}
+.bl-chart.tl-path,
+.bl-chart.tl-curve {
+  height: min(40vh, 380px);
+}
+.tl .bl-chart .bal {
+  fill: none;
+  stroke: var(--ob-ink);
+  stroke-width: 1.5;
+}
+.tl .bl-chart .bal.after {
+  stroke: var(--ob-amber);
+}
+.tl .bl-chart .goal {
+  stroke: var(--ob-live);
+}
+.tl .bl-chart .veil {
+  fill: var(--ob-s2);
+}
+.tl-ctl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+}
+.tl-now {
+  min-width: 150px;
+  color: var(--ob-mute);
+  font-size: 12px;
+  text-align: right;
+}
+.tl-now b {
+  color: var(--ob-ink);
+  font-weight: 400;
+}
+.tl-form {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.tl-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+  color: var(--ob-mute);
+  font-size: 11px;
+}
+.tl-field span {
+  grid-column: 1 / -1;
+}
+.tl-field input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--ob-line-2);
+  border-radius: 0;
+  background: var(--ob-bg);
+  color: var(--ob-ink);
+  font-size: 16px;
+}
+.tl-field input:focus-visible {
+  outline: 1px solid var(--ob-ink);
+}
+.tl-field i {
+  font-style: normal;
+}
+.tl-graves {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--ob-line);
+}
+.tl-graves li {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 4px 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--ob-line);
+  color: var(--ob-mute);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.tl-graves b,
+.tl-graves span {
+  color: var(--ob-ink);
+  font-weight: 400;
+}
+@media (max-width: 860px) {
+  .tl-map {
+    border-spacing: 1px;
+  }
+  .tl-map tr > th:first-child {
+    width: 36px;
+  }
+  .tl-map button {
+    height: 34px;
+  }
+  .tl-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tl-ctl {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .tl-now {
+    grid-column: 1 / -1;
+    text-align: left;
+  }
+  .tl-graves li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* ── Telefon ────────────────────────────────────────────────
    Safari på iPhone zoomer hele siden ud, hvis ét element er bredere end skærmen. Derfor må intet panel
    kunne skubbe bredden: knapper brydes, tabeller ruller i deres egen boks, og siden selv klipper. */

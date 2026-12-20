@@ -30,6 +30,8 @@ export type FnId =
   | "LOT"
   | "TOK"
   | "BLIND"
+  | "TID"
+  | "HELD"
   | "BAL"
   | "NY"
   | "SET"
@@ -68,6 +70,8 @@ export const FUNCTIONS: Fn[] = [
   { code: "VOL", alias: ["VOLA", "GARCH"], name: "Volatilitet pr. par", desc: "Betinget vol nu, 21-dages prognose og percentil pr. par (kun info)", group: "ANALYSE" },
   { code: "LAB", alias: ["KANDIDATER", "SKYGGE", "SHADOW"], name: "Lab", desc: "Egen side: kandidater i skyggedrift, 3D-overflader, beslutningstid og runde 4 (kun info)", group: "ANALYSE" },
   { code: "BLIND", alias: ["BLINDT", "VETO"], name: "Blindtest", desc: "Skjulte signaler: tag eller spring over, og se om dit nej er noget værd", group: "ANALYSE" },
+  { code: "TID", alias: ["TIDSMASKINE", "TIMEMACHINE"], name: "Tidsmaskinen", desc: "Hvad var der sket, hvis kontoen var åbnet en anden måned siden 2013?", group: "ANALYSE" },
+  { code: "HELD", alias: ["LUCK", "HELDMASKINE"], name: "Heldmaskinen", desc: "Prøv tusindvis af tilfældige strategier, og tjek om et resultat bare er held", group: "ANALYSE" },
   { code: "CORR", alias: ["KORR"], name: "Korrelationsmatrix", desc: "60 dages korrelation mellem alle par", group: "ANALYSE", takesSym: true },
   { code: "BTST", alias: ["BACKTEST", "TRADES"], name: "Backtest-handler", desc: "Alle modellens handler med filter og CSV", group: "ANALYSE", takesSym: true },
   { code: "PORT", alias: ["RESULTAT", "BTCA"], name: "Resultat mod model", desc: "Dine handler pr. par og måned, og mod modellens", group: "KONTO" },

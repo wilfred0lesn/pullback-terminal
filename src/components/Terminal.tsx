@@ -575,6 +575,10 @@ export default function Terminal({
           return router.push("/tokens");
         case "BLIND":
           return router.push("/blind");
+        case "TID":
+          return router.push("/tid");
+        case "HELD":
+          return router.push("/held");
         case "LOT":
           return openModal({ kind: "lot", sym });
         case "PINE":

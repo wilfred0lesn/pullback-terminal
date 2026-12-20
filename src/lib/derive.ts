@@ -249,12 +249,13 @@ const SLOT_RATE_YEARS = 5;
  * Indeks i `snap.model.trades` for de handler, en konto med ÉN åben plads kunne have taget.
  * Samme regler som `simulatePortfolio`: et exit på åbningen frigør pladsen samme dag, et stop først dagen efter,
  * og den billigste handel (omkostning i R) vælges, når flere signaler kommer samme dag.
+ * `from`: kontoen åbnes den dag, så ældre handler optager ikke pladsen.
  */
-export function oneSlotTrades(snap: Snapshot): number[] {
+export function oneSlotTrades(snap: Pick<Snapshot, "model" | "syms">, from = ""): number[] {
   const { syms, trades } = snap.model;
   const stopOf = new Map(snap.syms.map((s) => [s.sym, s.stopDistNext / s.pip]));
   const cost = syms.map((s) => (COST_PIPS[s] ?? 1) / (stopOf.get(s) || 100));
-  const order = trades.map((_, i) => i).sort((a, b) => {
+  const order = trades.map((_, i) => i).filter((i) => trades[i][3] >= from).sort((a, b) => {
     const x = trades[a];
     const y = trades[b];
     return x[3] < y[3] ? -1 : x[3] > y[3] ? 1 : cost[x[0]] - cost[y[0]] || x[0] - y[0];
