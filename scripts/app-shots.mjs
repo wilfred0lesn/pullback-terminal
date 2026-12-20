@@ -93,6 +93,8 @@ const jobs = [
   ["modal-lot", "/", { act: cmd("CADJPY LOT") }],
   ["m-lot", "/beregner", phone],
   ["m-modal-lot", "/", { ...phone, act: cmd("LOT") }],
+  ["tokens", "/tokens", { full: true }],
+  ["m-tokens", "/tokens", phone],
   ["aktier", "/aktier", {}],
   ["kant", "/kant", {}],
   ["lab", "/lab?mock=1", {}],

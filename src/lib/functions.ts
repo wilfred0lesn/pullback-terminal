@@ -28,6 +28,7 @@ export type FnId =
   | "ALRT"
   | "PINE"
   | "LOT"
+  | "TOK"
   | "BAL"
   | "NY"
   | "SET"
@@ -70,6 +71,7 @@ export const FUNCTIONS: Fn[] = [
   { code: "PORT", alias: ["RESULTAT", "BTCA"], name: "Resultat mod model", desc: "Dine handler pr. par og måned, og mod modellens", group: "KONTO" },
   { code: "FASE", alias: ["PHASE"], name: "Skift fase", desc: "Challenge → Verification → Funded, med fasens risikoregler", group: "KONTO" },
   { code: "LOT", alias: ["LOTS", "BEREGNER", "CALC"], name: "Lotberegner", desc: "Lots og risiko ud fra stop, balance og FTMO's tabslofter", group: "KONTO", takesSym: true },
+  { code: "TOK", alias: ["TOKENS", "TOKEN", "FORBRUG"], name: "Tokenforbrug", desc: "Tokens brugt på projektet i alt, pr. uge og pr. dag, mod perioden før", group: "KONTO" },
   { code: "BAL", alias: ["BALANCE"], name: "Sæt balance", desc: "BAL 9150.20 sætter balancen på den valgte konto", group: "KONTO" },
   { code: "NY", alias: ["NYKONTO", "NEW"], name: "Ny konto", desc: "Opret en konto (10k, 100k …)", group: "KONTO" },
   { code: "SET", alias: ["INDSTIL", "KONTO"], name: "Indstillinger", desc: "Kontoens regler og risiko", group: "KONTO" },

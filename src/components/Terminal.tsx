@@ -571,6 +571,8 @@ export default function Terminal({
           const n = Math.round(Number(c.args[0]));
           return setWs(n >= 0 && n <= 4 && c.args.length ? n : ws > 0 ? ws : 1);
         }
+        case "TOK":
+          return router.push("/tokens");
         case "LOT":
           return openModal({ kind: "lot", sym });
         case "PINE":

@@ -30,7 +30,7 @@ export interface Mt5Status {
 }
 
 export function mt5Status(hb: Heartbeat | null, now: number): Mt5Status {
-  if (!hb) return { state: "signal", label: "SIGNAL-ONLY", ageMs: null, detail: "Ingen EA-heartbeat koblet på · ordrer lægges manuelt", halted: false };
+  if (!hb) return { state: "signal", label: "SIGNAL-ONLY", ageMs: null, detail: "Ingen EA-heartbeat koblet på · tjek i MT5, om EA'en selv handler", halted: false };
   const ageMs = Math.max(0, now - hb.at);
   const halted = hb.guard === "halted";
   const out = (state: Mt5State, label: Mt5Status["label"], detail: string): Mt5Status => ({ state, label, ageMs, detail, halted });

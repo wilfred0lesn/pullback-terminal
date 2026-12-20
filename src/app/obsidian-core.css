@@ -425,3 +425,132 @@
     font-size: 16px;
   }
 }
+
+/* ── Tokenforbrug (/tokens) ─────────────────────────────── */
+.tok {
+  display: grid;
+  gap: 12px;
+  max-width: 1280px;
+  padding: 12px;
+}
+.tok > * {
+  min-width: 0;
+}
+.tok-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tok-top .seg button {
+  min-height: 30px;
+  padding: 0 12px;
+  font-size: 11px;
+}
+.tok-top .seg button.on {
+  background: var(--ob-ink);
+}
+.tok-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  border: 1px solid var(--ob-line);
+  background: var(--ob-line);
+}
+.panel > .tok-kpis {
+  border: 0;
+}
+.tok-kpis .ob-cell {
+  border: 0;
+  background: var(--ob-s1);
+}
+.tok-kpis .ob-cell .v {
+  font-size: 26px;
+}
+.tok-read {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  color: var(--ob-text);
+  font-size: 12px;
+}
+.tok-read b {
+  color: var(--ob-ink);
+  font-weight: 500;
+}
+.tok-plot {
+  display: flex;
+  height: 170px;
+  margin-top: 8px;
+  border-top: 1px dashed var(--ob-line);
+  border-bottom: 1px solid var(--ob-line-2);
+}
+.tok-col {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  justify-content: center;
+}
+.tok-col i {
+  width: calc(100% - 2px);
+  max-width: 24px;
+  background: var(--ob-slate);
+}
+.tok-col.on {
+  background: var(--ob-s2);
+}
+.tok-col.on i {
+  background: var(--ob-ink);
+}
+.tok-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  color: var(--ob-mute);
+  font-size: 10px;
+}
+.tok-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.tok-days {
+  max-height: 420px;
+  overflow-y: auto;
+}
+.tok-tbl .r {
+  text-align: right;
+}
+.tok-bar {
+  width: 22%;
+}
+.tok-bar i {
+  display: block;
+  height: 8px;
+  background: var(--ob-slate);
+}
+.tok-note {
+  max-width: 90ch;
+  margin: 0;
+  color: var(--ob-mute);
+  font-size: 11px;
+  line-height: 1.6;
+}
+@media (max-width: 860px) {
+  .tok-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tok-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tok-tbl .tok-bar,
+  .tok-tbl th:nth-child(3) {
+    display: none;
+  }
+  .tok-top .seg button {
+    min-height: 40px;
+  }
+}
