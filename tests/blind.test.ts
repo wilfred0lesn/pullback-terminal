@@ -1,7 +1,7 @@
 // BLIND: intet kig i fremtiden, spejlvendte par i bunken, og en dom der ikke lover mere end tallene.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { agreeP, buildDeck, groupR, LOOKBACK, parseAnswers, score, settle, setupsFromSnapshot, toAnswers, type Answer } from "../src/lib/blind";
+import { agreeP, buildDeck, groupR, leanP, LOOKBACK, parseAnswers, parseRound, roundSize, score, settle, setupsFromSnapshot, toAnswers, type Answer } from "../src/lib/blind";
 import { LIVE_SYMBOLS, realisticParams } from "../src/lib/config";
 import { parseCommand } from "../src/lib/functions";
 import { DEMO_NOW, demoSeries } from "../src/lib/labui/fixtures";
@@ -83,7 +83,7 @@ test("bunken er ikke valgt efter udfald: gennemsnits-R i mange runder ligger på
 
 test("svar: samles pr. signal, og dagens får R, når modellen har lukket handlen", () => {
   const deck = buildDeck(setups, new Set(), 3);
-  const ans = toAnswers(deck, deck.map((c) => !c.mirror), setups);
+  const ans = toAnswers({ t: 7, deck, taken: deck.map((c) => !c.mirror) }, setups);
   assert.equal(ans.length, 6);
   assert.ok(ans.every((a) => a.real && !a.mirror));
   const live = ans.find((a) => a.live)!;
@@ -91,22 +91,37 @@ test("svar: samles pr. signal, og dagens får R, når modellen har lukket handle
   assert.equal(settle(ans, snap).find((a) => a.live)!.r, null);
   const [sym, day] = live.id.split("|");
   const closed = { model: { syms: [sym], trades: [[0, live.side, day, day, day, 1, 1, -1.02, 2, 1] as (typeof snap.model.trades)[number]] } };
-  assert.equal(settle(ans, closed).find((a) => a.live)!.r, -1.02);
+  const done = settle(ans, closed).find((a) => a.live)!;
+  assert.deepEqual([done.r, done.end, done.t], [-1.02, day, 7]);
   assert.deepEqual(parseAnswers(JSON.stringify(ans)), ans);
   assert.deepEqual(parseAnswers("{"), []);
   assert.deepEqual(parseAnswers('[{"id":"<b>","side":1}]'), []);
+  assert.deepEqual(parseAnswers(JSON.stringify([{ ...ans[0], id: [ans[0].id] }, { ...ans[1], id: "EURUSD|2026-99-99" }, { ...ans[2], t: null }, null, 4])), []);
 });
 
 const mk = (n: number, f: (i: number) => Partial<Answer>): Answer[] =>
   Array.from({ length: n }, (_, i) => ({
     id: `EURUSD|${new Date(Date.UTC(2026, 0, 5 + i * 7)).toISOString().slice(0, 10)}`,
-    side: 1, real: true, mirror: true, r: 0, live: false, ...f(i),
+    side: 1, real: true, mirror: true, r: 0, end: new Date(Date.UTC(2026, 0, 8 + i * 7)).toISOString().slice(0, 10), live: false, t: 1, ...f(i),
   }));
 
-test("Fishers test: kendte værdier", () => {
-  assert.ok(Math.abs(agreeP(3, 4, 4, 8) - 17 / 70) < 1e-12);
-  assert.equal(agreeP(0, 0, 0, 5), 1);
-  assert.equal(agreeP(5, 5, 5, 5), 1);
+test("Fishers test: kendte værdier, og runder lægges sammen", () => {
+  assert.ok(Math.abs(agreeP([[3, 4, 4, 8]]) - 17 / 70) < 1e-12);
+  assert.equal(agreeP([]), 1);
+  assert.equal(agreeP([[0, 0, 0, 5]]), 1);
+  assert.equal(agreeP([[5, 5, 5, 5]]), 1);
+  // To runder med fuld enighed, 3 ja af 6: (1/20)²
+  assert.ok(Math.abs(agreeP([[3, 3, 3, 6], [3, 3, 3, 6]]) - 1 / 400) < 1e-12);
+  assert.ok(Math.abs(leanP(1, 5) - 14 / 64) < 1e-12);
+  assert.equal(leanP(0, 0), 1);
+});
+
+test("en slap runde og en streng runde er ikke sammenhæng", () => {
+  // Ja til næsten alt i runde 1 og nej til næsten alt i runde 2: ens svar på kurverne, men kun på grund af humøret den dag
+  const s = score(mk(24, (i) => (i < 12 ? { t: 1, real: i !== 0, mirror: i !== 1 } : { t: 2, real: i === 12, mirror: i === 13 })));
+  assert.equal(s.clash, 4);
+  assert.equal(s.verdict, "guess");
+  assert.ok(s.p > 0.9, `${s.p}`);
 });
 
 test("dommen: få svar, samme svar og gæt giver aldrig medhold", () => {
@@ -126,12 +141,47 @@ test("dommen: konsekvente nej'er skal have 30 signaler og et interval under nul"
 
 test("hældning: kun lyst til at købe ses, selv om kurverne er ens", () => {
   const s = score(mk(20, (i) => (i % 2 ? { side: 1, real: true, mirror: false } : { side: -1, real: false, mirror: true })));
-  assert.deepEqual([s.buyYes, s.sellYes, s.clash], [20, 0, 20]);
+  assert.deepEqual([s.buyYes, s.sellYes, s.clash, s.clashByChance, s.lean], [20, 0, 20, 20, true]);
+  assert.equal(score(mk(6, (i) => ({ mirror: i > 1 }))).lean, false, "6 mod 4 kan være tilfældigt");
 });
 
-test("interval: samme uge tæller som én klump", () => {
-  const week = Array.from({ length: 40 }, (_, i) => ({ id: "EURUSD|2026-03-0" + (2 + (i % 5)), r: i % 2 }));
-  assert.equal(groupR(week).ci, null);
+test("interval: handler, der er åbne samtidig, tæller som én klump", () => {
+  const at = (i: number) => new Date(Date.UTC(2026, 0, 5 + i)).toISOString().slice(0, 10);
+  const xs = (gap: number, hold: number) => Array.from({ length: 40 }, (_, i) => ({ id: `EURUSD|${at(i * gap)}`, r: i % 2, end: at(i * gap + hold) }));
+  assert.equal(groupR(xs(1, 3)).ci, null, "en ubrudt kæde er én klump");
+  const apart = groupR(xs(5, 3));
+  assert.equal(apart.mean, 0.5);
+  // 40 klumper: 2,024 · sd/√40, sd = 0,5064
+  assert.ok(Math.abs(apart.ci![1] - 0.5 - 0.162) < 0.002, `${apart.ci}`);
+  // Samme 40 tal, men to og to åbne samtidig med samme udfald: bredere
+  const pairs = groupR(Array.from({ length: 40 }, (_, i) => ({ id: `EURUSD|${at((i >> 1) * 10)}`, r: (i >> 1) % 2, end: at((i >> 1) * 10 + 3) })));
+  assert.ok(pairs.ci![1] - pairs.ci![0] > 1.3 * (apart.ci![1] - apart.ci![0]));
+});
+
+test("runden overlever genindlæsning, og ødelagt lager giver bare en ny start", () => {
+  const deck = buildDeck(setups, new Set(), 3);
+  const half = { t: 5, deck, taken: deck.slice(0, 7).map((_, i) => i % 2 === 0) };
+  assert.deepEqual(parseRound(JSON.stringify(half), setups), half);
+  // Dagens signal er blevet en åben handel: begge dets kort går ud, resten af svarene bliver på deres kort
+  const live = deck.find((c) => setups.some((s) => s.id === c.id && !s.out))!.id;
+  const rest = parseRound(JSON.stringify(half), setups.filter((s) => s.out))!;
+  assert.equal(rest.deck.length, 10);
+  rest.taken.forEach((x, i) => assert.equal(x, half.taken[deck.indexOf(deck.filter((c) => c.id !== live)[i])]));
+  const full = { t: 5, deck, taken: deck.map(() => true) };
+  assert.deepEqual(parseRound(JSON.stringify(full), setups), full);
+  assert.equal(parseRound(JSON.stringify(full), setups.filter((s) => s.out)), null);
+  for (const bad of ["", "{", "null", "[]", "{}", '{"t":1,"deck":[],"taken":[]}', JSON.stringify({ ...half, deck: deck.slice(1) }), JSON.stringify({ ...half, taken: ["x"] }), JSON.stringify({ ...half, deck: [null] })])
+    assert.equal(parseRound(bad, setups), null, bad.slice(0, 40));
+  assert.equal(parseRound(JSON.stringify(half), []), null);
+});
+
+test("få signaler: rundens størrelse passer altid med bunken", () => {
+  const lives = setups.filter((s) => !s.out);
+  const two = [lives[0], { ...lives[0], id: "AUDUSD|2026-12-18" }, { ...lives[0], id: "EURCHF|2026-12-18" }];
+  // Tre usete signaler, alle fra i dag: kun ét må være med, så der er ingen runde
+  assert.equal(roundSize(two, new Set()), 0);
+  for (let k = 0; k <= 8; k++)
+    for (const xs of [past.slice(0, k), [...two, ...past.slice(0, k)]]) assert.equal(buildDeck(xs, new Set(), k + 1).length, 2 * roundSize(xs, new Set()), `${k}`);
 });
 
 test("BLIND kan åbnes fra kommandolinjen", () => {

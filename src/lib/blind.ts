@@ -6,6 +6,8 @@ import { REASONS, type Snapshot, type SymSnap } from "./snapshot";
 import type { ExitReason } from "./quant/engine";
 
 export const BLIND_KEY = "ftmo-blind-v1";
+/** Runden i gang (eller den senest færdige), så den overlever en genindlæsning */
+export const ROUND_KEY = "ftmo-blind-round-v1";
 /** Dagsbars på et kort, inkl. signaldagen */
 export const LOOKBACK = 60;
 /** Signaler i én runde (giver dobbelt så mange kort) */
@@ -13,6 +15,12 @@ export const ROUND = 6;
 /** Signaler før dommen overhovedet udtaler sig, og nej'er før de kan vurderes i R */
 export const MIN_SETUPS = 12;
 export const MIN_VETOS = 30;
+/** Dommen regnes om efter hver runde. Simuleret med gæt: højst 6 % får et falsk "konsekvent" på et tidspunkt i 9 runder. */
+const ALPHA = 0.05;
+/** Signaler i en gruppe, før dens gennemsnit må vises */
+export const MIN_GROUP = 10;
+/** Færre signaler end det giver ikke en runde */
+const MIN_ROUND = 3;
 
 /** [åbning, høj, lav, luk] i ATR fra lukkekursen på signaldagen (0 = lukkekursen) */
 export type RelBar = [number, number, number, number];
@@ -33,6 +41,8 @@ export interface Outcome {
   r: number;
   reason: ExitReason;
   days: number;
+  /** Exitdato */
+  end: string;
 }
 
 export interface Setup {
@@ -90,7 +100,7 @@ export function setupsFromSnapshot(snap: Snapshot): Setup[] {
         for (let k = i + 1; k <= x; k++) after.push([rel(ch.o[k]), rel(ch.h[k]), rel(ch.l[k]), rel(ch.c[k])]);
         // Uden stop lukkes handlen på åbningen, så resten af den dag hører ikke med
         if (reason !== "stop") after[after.length - 1] = [rel(ch.o[x]), rel(ch.o[x]), rel(ch.o[x]), rel(ch.o[x])];
-        res = { after, exit: rel(t[6]), r: t[7], reason, days: t[9] };
+        res = { after, exit: rel(t[6]), r: t[7], reason, days: t[9], end: t[4] };
       }
       out.push({ id, sym: s.sym, day: ch.d[i], q, out: res });
     }
@@ -134,7 +144,7 @@ export function buildDeck(setups: Setup[], seen: ReadonlySet<string>, seed: numb
   const far = (s: Setup) => picked.every((p) => Math.abs(Date.parse(p.day) - Date.parse(s.day)) >= 5 * 86_400_000);
   for (const strict of [true, false])
     for (const s of fresh) if (picked.length < size && s.out && !picked.includes(s) && (!strict || far(s))) picked.push(s);
-  if (picked.length < 3) return [];
+  if (picked.length < MIN_ROUND) return [];
 
   const first = shuffle(picked.map((p) => p.id), rand);
   const flip = new Set(shuffle(first, rand).slice(0, Math.floor(first.length / 2)));
@@ -149,6 +159,46 @@ export function buildDeck(setups: Setup[], seen: ReadonlySet<string>, seed: numb
   return [...first.map((id) => ({ id, mirror: flip.has(id) })), ...second.map((id) => ({ id, mirror: !flip.has(id) }))];
 }
 
+/** Hvor mange signaler den næste runde får. 0 = ikke nok usete (højst ét af dagens er med ad gangen). */
+export function roundSize(setups: Setup[], seen: ReadonlySet<string>, size = ROUND): number {
+  const fresh = setups.filter((s) => !seen.has(s.id));
+  const n = Math.min(size, fresh.filter((s) => s.out).length + (fresh.some((s) => !s.out) ? 1 : 0));
+  return n < MIN_ROUND ? 0 : n;
+}
+
+export interface Round {
+  /** Starttid i ms; skiller runderne ad i testen */
+  t: number;
+  deck: Card[];
+  taken: boolean[];
+}
+
+/**
+ * En gemt runde, kontrolleret mod de signaler, der findes nu. Er et signal forsvundet fra data (dagens er fx blevet en åben
+ * handel), går begge dets kort ud af en halv runde. En færdig runde vises kun, hvis alle dens signaler stadig er der.
+ */
+export function parseRound(raw: string, setups: Setup[]): Round | null {
+  try {
+    const v = JSON.parse(raw) as Partial<Round> | null;
+    if (!v || !Number.isFinite(v.t) || !Array.isArray(v.deck) || !Array.isArray(v.taken)) return null;
+    const { t, deck, taken } = v as Round;
+    if (taken.length > deck.length || taken.some((x) => typeof x !== "boolean")) return null;
+    const sides = new Map<string, Set<boolean>>();
+    for (const c of deck) {
+      if (!c || typeof c.id !== "string" || typeof c.mirror !== "boolean") return null;
+      sides.set(c.id, (sides.get(c.id) ?? new Set()).add(c.mirror));
+    }
+    if (deck.length !== 2 * sides.size || [...sides.values()].some((x) => x.size !== 2)) return null;
+    const known = new Set(setups.map((s) => s.id));
+    const keep = deck.map((c) => known.has(c.id));
+    if (keep.every(Boolean)) return deck.length >= 2 * MIN_ROUND ? { t, deck, taken } : null;
+    const next = { t, deck: deck.filter((_, i) => keep[i]), taken: taken.filter((_, i) => keep[i]) };
+    return taken.length === deck.length || next.deck.length < 2 * MIN_ROUND || next.taken.length === next.deck.length ? null : next;
+  } catch {
+    return null;
+  }
+}
+
 /** Ét signal besvaret i begge udgaver. true = TAG, false = SPRING OVER */
 export interface Answer {
   id: string;
@@ -156,18 +206,22 @@ export interface Answer {
   real: boolean;
   mirror: boolean;
   r: number | null;
+  /** Exitdato, når handlen er lukket */
+  end: string | null;
   /** Besvaret, før udfaldet fandtes */
   live: boolean;
+  /** Rundens starttid */
+  t: number;
 }
 
-export function toAnswers(deck: Card[], taken: boolean[], setups: Setup[]): Answer[] {
+export function toAnswers({ t, deck, taken }: Round, setups: Setup[]): Answer[] {
   const byId = new Map(setups.map((s) => [s.id, s]));
   const out: Answer[] = [];
   deck.forEach((c, i) => {
     const s = byId.get(c.id);
     const j = deck.findIndex((x) => x.id === c.id && x.mirror);
     if (c.mirror || !s || j < 0) return;
-    out.push({ id: c.id, side: s.q.side, real: taken[i], mirror: taken[j], r: s.out?.r ?? null, live: !s.out });
+    out.push({ id: c.id, side: s.q.side, real: taken[i], mirror: taken[j], r: s.out?.r ?? null, end: s.out?.end ?? null, live: !s.out, t });
   });
   return out;
 }
@@ -175,9 +229,11 @@ export function toAnswers(deck: Card[], taken: boolean[], setups: Setup[]): Answ
 /** Svar på dagens signal får deres R, når modellen har lukket handlen. */
 export function settle(answers: Answer[], snap: Pick<Snapshot, "model">): Answer[] {
   if (answers.every((a) => a.r !== null)) return answers;
-  const r = new Map(snap.model.trades.map((t) => [`${snap.model.syms[t[0]]}|${t[2]}`, t[7]]));
-  return answers.map((a) => (a.r === null && r.has(a.id) ? { ...a, r: r.get(a.id)! } : a));
+  const r = new Map(snap.model.trades.map((t) => [`${snap.model.syms[t[0]]}|${t[2]}`, t]));
+  return answers.map((a) => (a.r === null && r.has(a.id) ? { ...a, r: r.get(a.id)![7], end: r.get(a.id)![4] } : a));
 }
+
+const isDay = (d: unknown) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(d));
 
 export function parseAnswers(raw: string): Answer[] {
   try {
@@ -185,8 +241,9 @@ export function parseAnswers(raw: string): Answer[] {
     if (!Array.isArray(v)) return [];
     const ok = v.filter(
       (a): a is Answer =>
-        !!a && typeof a === "object" && /^[A-Z]{6}\|\d{4}-\d{2}-\d{2}$/.test(a.id) && (a.side === 1 || a.side === -1) &&
-        typeof a.real === "boolean" && typeof a.mirror === "boolean" && typeof a.live === "boolean" && (a.r === null || Number.isFinite(a.r)),
+        !!a && typeof a === "object" && typeof a.id === "string" && /^[A-Z]{6}\|/.test(a.id) && isDay(a.id.slice(7)) && (a.side === 1 || a.side === -1) &&
+        typeof a.real === "boolean" && typeof a.mirror === "boolean" && typeof a.live === "boolean" && Number.isFinite(a.t) &&
+        (a.r === null ? a.end === null : Number.isFinite(a.r) && isDay(a.end)),
     );
     return [...new Map(ok.map((a) => [a.id, a])).values()];
   } catch {
@@ -197,44 +254,73 @@ export function parseAnswers(raw: string): Answer[] {
 export interface Group {
   n: number;
   mean: number;
-  /** 95 %-interval; null ved under 10 signaler eller under 5 forskellige uger */
+  /** Ca. 95 %-interval; null ved under 10 signaler eller under 5 perioder uden overlap */
   ci: [number, number] | null;
 }
 
-/** Gennemsnit med bootstrap over hele uger, fordi signaler i samme uge hænger sammen på tværs af par. */
-export function groupR(xs: { id: string; r: number }[]): Group {
+/** 97,5 %-kvantil i t-fordelingen (tabel til 20 frihedsgrader, derefter en tilnærmelse inden for 0,5 %) */
+const T975 = [12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.16, 2.145, 2.131, 2.12, 2.11, 2.101, 2.093, 2.086];
+const t975 = (df: number) => T975[df - 1] ?? 1.96 + 2.5 / df;
+
+/**
+ * Gennemsnit pr. signal. Handler, der er åbne samtidig, vinder og taber sammen på tværs af par. De samles derfor i én
+ * klump (fra første signal til sidste exit), og intervallet regnes på klumperne, ikke på de enkelte signaler.
+ */
+export function groupR(xs: { id: string; r: number; end: string }[]): Group {
   const n = xs.length;
   const mean = n ? xs.reduce((s, x) => s + x.r, 0) / n : NaN;
-  const weeks = new Map<number, { s: number; n: number }>();
-  for (const x of xs) {
-    const w = Math.floor((Date.parse(x.id.slice(7)) / 86_400_000 + 3) / 7);
-    const e = weeks.get(w) ?? { s: 0, n: 0 };
-    weeks.set(w, { s: e.s + x.r, n: e.n + 1 });
+  const sums: number[] = [];
+  let until = "";
+  for (const x of [...xs].sort((a, b) => (a.id.slice(7) < b.id.slice(7) ? -1 : 1))) {
+    if (x.id.slice(7) > until) sums.push(0);
+    sums[sums.length - 1] += x.r - mean;
+    if (x.end > until) until = x.end;
   }
-  if (n < 10 || weeks.size < 5) return { n, mean, ci: null };
-  const ws = [...weeks.values()];
-  const rand = rng(7);
-  const means = Array.from({ length: 2000 }, () => {
-    let s = 0;
-    let m = 0;
-    for (let k = 0; k < ws.length; k++) {
-      const w = ws[Math.floor(rand() * ws.length)];
-      s += w.s;
-      m += w.n;
-    }
-    return s / m;
-  }).sort((a, b) => a - b);
-  return { n, mean, ci: [means[49], means[1949]] };
+  const g = sums.length;
+  if (n < MIN_GROUP || g < 5) return { n, mean, ci: null };
+  const half = (t975(g - 1) * Math.sqrt((g / (g - 1)) * sums.reduce((s, x) => s + x * x, 0))) / n;
+  return { n, mean, ci: [mean - half, mean + half] };
 }
 
-/** Fishers eksakte test, ensidet: chancen for mindst så mange dobbelte ja'er, hvis de to svar intet har med hinanden at gøre. */
-export function agreeP(both: number, yesA: number, yesB: number, n: number): number {
+/** Én rundes tabel: TAG på begge, TAG på købskortet, TAG på salgskortet, antal signaler */
+export type Stratum = [both: number, buy: number, sell: number, n: number];
+
+/**
+ * Fishers eksakte test, ensidet og samlet over runder: chancen for mindst så mange dobbelte ja'er, hvis de to svar på et
+ * signal intet har med hinanden at gøre. Andelen af ja'er holdes fast pr. retning og pr. runde. Ellers ville en forkærlighed
+ * for køb skjule sammenhæng, og en runde med mange ja'er efterfulgt af en med få ligne sammenhæng, der ikke er der.
+ */
+export function agreeP(strata: Stratum[]): number {
   const lf = [0];
-  for (let i = 1; i <= n; i++) lf.push(lf[i - 1] + Math.log(i));
-  const lc = (a: number, b: number) => lf[a] - lf[b] - lf[a - b];
+  const f = (n: number) => {
+    for (let i = lf.length; i <= n; i++) lf.push(lf[i - 1] + Math.log(i));
+    return lf[n];
+  };
+  const lc = (a: number, b: number) => f(a) - f(b) - f(a - b);
+  let dist = [1];
+  let seen = 0;
+  for (const [both, buy, sell, n] of strata) {
+    seen += both;
+    const next = new Array<number>(dist.length + Math.min(buy, sell)).fill(0);
+    for (let k = Math.max(0, buy + sell - n); k <= Math.min(buy, sell); k++) {
+      const p = Math.exp(lc(buy, k) + lc(n - buy, sell - k) - lc(n, sell));
+      dist.forEach((q, j) => (next[j + k] += p * q));
+    }
+    dist = next;
+  }
+  return Math.min(1, dist.slice(seen).reduce((a, b) => a + b, 0));
+}
+
+/** Tosidet fortegnstest på de signaler, hvor kun den ene retning fik TAG */
+export function leanP(a: number, b: number): number {
+  const n = a + b;
+  let term = 0.5 ** n;
   let p = 0;
-  for (let k = Math.max(both, yesA + yesB - n, 0); k <= Math.min(yesA, yesB); k++) p += Math.exp(lc(yesA, k) + lc(n - yesA, yesB - k) - lc(n, yesB));
-  return Math.min(1, p);
+  for (let k = 0; k <= Math.min(a, b); k++) {
+    p += term;
+    term = (term * (n - k)) / (k + 1);
+  }
+  return Math.min(1, 2 * p);
 }
 
 export type Verdict = "early" | "same" | "guess" | "steady" | "saved" | "cost";
@@ -248,6 +334,8 @@ export interface Score {
   /** Andel TAG på købs- og salgskort. Kurverne er de samme, så forskellen er brugerens egen. */
   buyYes: number;
   sellYes: number;
+  /** Er forskellen på køb og salg for stor til at være tilfældig? */
+  lean: boolean;
   yes: Group;
   no: Group;
   /** Svar givet før udfaldet fandtes, og hvor mange af dem der nu er lukket */
@@ -259,27 +347,35 @@ export interface Score {
 export function score(answers: Answer[]): Score {
   const n = answers.length;
   const count = (f: (a: Answer) => boolean) => answers.filter(f).length;
-  const clash = count((a) => a.real !== a.mirror);
-  const yesA = count((a) => a.real);
-  const yesB = count((a) => a.mirror);
-  const p = agreeP(count((a) => a.real && a.mirror), yesA, yesB, n);
-  const closed = answers.filter((a): a is Answer & { r: number } => a.r !== null);
+  const buy = (a: Answer) => (a.side > 0 ? a.real : a.mirror);
+  const sell = (a: Answer) => (a.side > 0 ? a.mirror : a.real);
+  const buyYes = count(buy);
+  const sellYes = count(sell);
+  const rounds = new Map<number, Stratum>();
+  for (const a of answers) {
+    const s = rounds.get(a.t) ?? [0, 0, 0, 0];
+    rounds.set(a.t, [s[0] + Number(buy(a) && sell(a)), s[1] + Number(buy(a)), s[2] + Number(sell(a)), s[3] + 1]);
+  }
+  const strata = [...rounds.values()];
+  const p = agreeP(strata);
+  const closed = answers.filter((a): a is Answer & { r: number; end: string } => a.r !== null && a.end !== null);
   // I R tæller kun det rigtige kort: det er den beslutning, man ville have taget den dag
   const yes = groupR(closed.filter((a) => a.real));
   const no = groupR(closed.filter((a) => !a.real));
   let verdict: Verdict = "steady";
   if (n < MIN_SETUPS) verdict = "early";
-  else if (yesA + yesB === 0 || yesA + yesB === 2 * n) verdict = "same";
-  else if (p > 0.05) verdict = "guess";
+  else if (buyYes + sellYes === 0 || buyYes + sellYes === 2 * n) verdict = "same";
+  else if (p > ALPHA) verdict = "guess";
   else if (no.n >= MIN_VETOS && no.ci && no.ci[1] < 0) verdict = "saved";
   else if (no.n >= MIN_VETOS && no.ci && no.ci[0] > 0) verdict = "cost";
   return {
     n,
-    clash,
-    clashByChance: n ? (yesA * (n - yesB) + yesB * (n - yesA)) / n : 0,
+    clash: count((a) => a.real !== a.mirror),
+    clashByChance: strata.reduce((s, [, b, c, m]) => s + (b * (m - c) + c * (m - b)) / m, 0),
     p,
-    buyYes: count((a) => (a.side > 0 ? a.real : a.mirror)),
-    sellYes: count((a) => (a.side > 0 ? a.mirror : a.real)),
+    buyYes,
+    sellYes,
+    lean: leanP(count((a) => buy(a) && !sell(a)), count((a) => sell(a) && !buy(a))) < 0.02,
     yes,
     no,
     live: count((a) => a.live),

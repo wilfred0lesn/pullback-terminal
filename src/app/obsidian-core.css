@@ -730,11 +730,13 @@
   font-size: 14px;
   touch-action: manipulation;
 }
-.bl-ans button:active,
-.bl-ans button:focus-visible {
+.bl-ans button:active {
   background: var(--ob-ink);
   color: #000;
-  outline: none;
+}
+.bl-ans button:focus-visible {
+  outline: 1px solid var(--ob-ink);
+  outline-offset: 2px;
 }
 .bl-ans kbd {
   margin: 0 6px;
