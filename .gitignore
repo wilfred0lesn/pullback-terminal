@@ -53,3 +53,10 @@ supabase/.branches/
 .vercel/
 *.key
 *.pem
+
+# native app
+/apple/.server-url
+/apple/build/
+/apple/*.xcodeproj/
+/apple/Local.xcconfig
+/node_modules

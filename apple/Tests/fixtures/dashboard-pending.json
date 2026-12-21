@@ -1,0 +1,132 @@
+{
+ "ok": true,
+ "dashboard": {
+  "version": 1,
+  "asOf": {
+   "ms": 1797854400000,
+   "dkClock": "TEST",
+   "dkStamp": "TESTDATA"
+  },
+  "freshness": {
+   "state": "ok",
+   "data": {
+    "lastRefreshOkAt": 1797853980000,
+    "lastRefreshOkDk": "16.04 (TEST)",
+    "lastRefreshOk": {
+     "ms": 1797853980000,
+     "dkClock": "16.04",
+     "dkStamp": "TESTDATA 16:04"
+    },
+    "snapshotAsof": 1797853980000,
+    "lastClosed": "2026-12-07",
+    "dataFinal": true,
+    "stalePairs": [],
+    "stale": false,
+    "refreshing": false,
+    "lastError": null,
+    "pairs": [],
+    "nextCron": null
+   }
+  },
+  "session": {
+   "state": "ok",
+   "data": {
+    "phase": "open",
+    "marketOpen": true,
+    "forming": "2026-12-08",
+    "lastClosed": "2026-12-07",
+    "nextClose": {
+     "ms": 1797878400000,
+     "dkClock": "23.00",
+     "dkStamp": "TESTDATA 23:00"
+    },
+    "rolloverWindow": {
+     "start": {
+      "ms": 1797878400000,
+      "dkClock": "23.00",
+      "dkStamp": "TESTDATA 23:00"
+     },
+     "end": {
+      "ms": 1797882000000,
+      "dkClock": "00.00",
+      "dkStamp": "TESTDATA 00:00"
+     }
+    },
+    "activeRollover": null,
+    "adviceDk": null
+   }
+  },
+  "signals": {
+   "state": "empty",
+   "reason": "no_signals",
+   "message": "Signaler vises fra terminalens snapshot"
+  },
+  "accounts": {
+   "state": "ok",
+   "data": [
+    {
+     "id": "demo-1",
+     "name": "Demo 10k",
+     "phase": "Verification",
+     "accType": "Swing",
+     "buffer": {
+      "state": "error",
+      "code": "not_computable",
+      "message": "Bufferen vises fra sizing-panelet"
+     },
+     "limits": {
+      "state": "error",
+      "code": "not_computable",
+      "message": "Afventer serverens måling"
+     },
+     "pass": {
+      "state": "empty",
+      "reason": "not_applicable",
+      "message": "Afventer serverens simulering"
+     },
+     "positions": {
+      "state": "empty",
+      "reason": "no_open_positions",
+      "message": "Ingen åbne positioner"
+     },
+     "signals": {
+      "state": "empty",
+      "reason": "no_signals",
+      "message": "Ingen nye signaler"
+     }
+    },
+    {
+     "id": "demo-2",
+     "name": "Demo 100k",
+     "phase": "Challenge",
+     "accType": "Swing",
+     "buffer": {
+      "state": "error",
+      "code": "not_computable",
+      "message": "Bufferen vises fra sizing-panelet"
+     },
+     "limits": {
+      "state": "error",
+      "code": "not_computable",
+      "message": "Afventer serverens måling"
+     },
+     "pass": {
+      "state": "empty",
+      "reason": "not_applicable",
+      "message": "Afventer serverens simulering"
+     },
+     "positions": {
+      "state": "empty",
+      "reason": "no_open_positions",
+      "message": "Ingen åbne positioner"
+     },
+     "signals": {
+      "state": "empty",
+      "reason": "no_signals",
+      "message": "Ingen nye signaler"
+     }
+    }
+   ]
+  }
+ }
+}

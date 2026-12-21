@@ -1,0 +1,172 @@
+{
+ "ok": true,
+ "dashboard": {
+  "version": 1,
+  "asOf": {
+   "ms": 1797854400000,
+   "dkClock": "TEST",
+   "dkStamp": "TESTDATA"
+  },
+  "freshness": {
+   "state": "ok",
+   "data": {
+    "lastRefreshOkAt": 1797853980000,
+    "lastRefreshOkDk": "16.04 (TEST)",
+    "lastRefreshOk": {
+     "ms": 1797853980000,
+     "dkClock": "16.04",
+     "dkStamp": "TESTDATA 16:04"
+    },
+    "snapshotAsof": 1797853980000,
+    "lastClosed": "2026-12-07",
+    "dataFinal": true,
+    "stalePairs": [],
+    "stale": false,
+    "refreshing": false,
+    "lastError": null,
+    "pairs": [],
+    "nextCron": null
+   }
+  },
+  "session": {
+   "state": "ok",
+   "data": {
+    "phase": "open",
+    "marketOpen": true,
+    "forming": "2026-12-08",
+    "lastClosed": "2026-12-07",
+    "nextClose": {
+     "ms": 1797878400000,
+     "dkClock": "23.00",
+     "dkStamp": "TESTDATA 23:00"
+    },
+    "rolloverWindow": {
+     "start": {
+      "ms": 1797878400000,
+      "dkClock": "23.00",
+      "dkStamp": "TESTDATA 23:00"
+     },
+     "end": {
+      "ms": 1797882000000,
+      "dkClock": "00.00",
+      "dkStamp": "TESTDATA 00:00"
+     }
+    },
+    "activeRollover": null,
+    "adviceDk": null
+   }
+  },
+  "signals": {
+   "state": "empty",
+   "reason": "no_signals",
+   "message": "Signaler vises fra terminalens snapshot"
+  },
+  "accounts": {
+   "state": "ok",
+   "data": [
+    {
+     "id": "demo-1",
+     "name": "Demo 10k",
+     "phase": "Verification",
+     "accType": "Swing",
+     "buffer": {
+      "state": "error",
+      "code": "not_computable",
+      "message": "Bufferen vises fra sizing-panelet"
+     },
+     "limits": {
+      "state": "ok",
+      "data": {
+       "dayStartBalanceUsd": 9110.65,
+       "dayStartSource": "derived_trades",
+       "dayStartAt": 1797793200000,
+       "dayStartDk": "23.00",
+       "currentValueUsd": 9110.65,
+       "dailyLossLimitUsd": 500,
+       "dailyLossFloorUsd": 8610.65,
+       "dailyLossRoomUsd": 500,
+       "maxLossFloorUsd": 9000,
+       "maxLossRoomUsd": 110.65,
+       "openRiskUsd": 23.91,
+       "dailyLossRoomAtStopsUsd": 476.09,
+       "maxLossRoomAtStopsUsd": 86.74,
+       "includesFloating": false,
+       "includesOpenRisk": false,
+       "captions": [
+        "Daglig tabsgrænse måles fra saldoen ved midnat serverstid (23:00 dansk tid det meste af året)."
+       ]
+      }
+     },
+     "pass": {
+      "state": "ok",
+      "data": {
+       "metric": "pass",
+       "p": 0.04,
+       "lo": 0.01,
+       "hi": 0.14,
+       "bandKind": "edge_sensitivity",
+       "edgeR": {
+        "mean": 0.0386,
+        "lo": -0.0426,
+        "hi": 0.1197,
+        "n": 294
+       },
+       "mcHalfWidth": null,
+       "paths": 2000,
+       "samples": 801,
+       "seed": 20261113,
+       "horizonTrades": 49,
+       "captions": [
+        "Horisont: de næste 49 handler.",
+        "Interval = usikkerheden om edge pr. handel (+0.04R, n=294). Positiv, ikke bevist.",
+        "Simulering ud fra historiske handler – usikker",
+        "Pass-chancen afhænger mere af den ukendte sande edge end af sizing. Se intervallet."
+       ]
+      }
+     },
+     "positions": {
+      "state": "empty",
+      "reason": "no_open_positions",
+      "message": "Ingen åbne positioner"
+     },
+     "signals": {
+      "state": "empty",
+      "reason": "no_signals",
+      "message": "Ingen nye signaler"
+     }
+    },
+    {
+     "id": "demo-2",
+     "name": "Demo 100k",
+     "phase": "Challenge",
+     "accType": "Swing",
+     "buffer": {
+      "state": "error",
+      "code": "not_computable",
+      "message": "Bufferen vises fra sizing-panelet"
+     },
+     "limits": {
+      "state": "error",
+      "code": "not_computable",
+      "message": "Afventer serverens måling"
+     },
+     "pass": {
+      "state": "empty",
+      "reason": "not_applicable",
+      "message": "Afventer serverens simulering"
+     },
+     "positions": {
+      "state": "empty",
+      "reason": "no_open_positions",
+      "message": "Ingen åbne positioner"
+     },
+     "signals": {
+      "state": "empty",
+      "reason": "no_signals",
+      "message": "Ingen nye signaler"
+     }
+    }
+   ]
+  }
+ }
+}

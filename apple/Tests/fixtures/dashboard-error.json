@@ -1,0 +1,93 @@
+{
+ "ok": true,
+ "dashboard": {
+  "version": 1,
+  "asOf": {
+   "ms": 1797854400000,
+   "dkClock": "TEST",
+   "dkStamp": "TESTDATA"
+  },
+  "freshness": {
+   "state": "error",
+   "code": "db_unavailable",
+   "message": "Kunne ikke læse opdateringsstatus (testdata)"
+  },
+  "session": {
+   "state": "error",
+   "code": "internal",
+   "message": "Sessionstider kunne ikke beregnes (testdata)"
+  },
+  "signals": {
+   "state": "empty",
+   "reason": "no_signals",
+   "message": "Signaler vises fra terminalens snapshot"
+  },
+  "accounts": {
+   "state": "ok",
+   "data": [
+    {
+     "id": "demo-1",
+     "name": "Demo 10k",
+     "phase": "Verification",
+     "accType": "Swing",
+     "buffer": {
+      "state": "error",
+      "code": "not_computable",
+      "message": "Bufferen vises fra sizing-panelet"
+     },
+     "limits": {
+      "state": "error",
+      "code": "db_unavailable",
+      "message": "Databasen kunne ikke læses (testdata)"
+     },
+     "pass": {
+      "state": "error",
+      "code": "internal",
+      "message": "Simuleringen fejlede på serveren (testdata)"
+     },
+     "positions": {
+      "state": "empty",
+      "reason": "no_open_positions",
+      "message": "Ingen åbne positioner"
+     },
+     "signals": {
+      "state": "empty",
+      "reason": "no_signals",
+      "message": "Ingen nye signaler"
+     }
+    },
+    {
+     "id": "demo-2",
+     "name": "Demo 100k",
+     "phase": "Challenge",
+     "accType": "Swing",
+     "buffer": {
+      "state": "error",
+      "code": "not_computable",
+      "message": "Bufferen vises fra sizing-panelet"
+     },
+     "limits": {
+      "state": "error",
+      "code": "db_unavailable",
+      "message": "Databasen kunne ikke læses (testdata)"
+     },
+     "pass": {
+      "state": "error",
+      "code": "internal",
+      "message": "Simuleringen fejlede på serveren (testdata)"
+     },
+     "positions": {
+      "state": "empty",
+      "reason": "no_open_positions",
+      "message": "Ingen åbne positioner"
+     },
+     "signals": {
+      "state": "empty",
+      "reason": "no_signals",
+      "message": "Ingen nye signaler"
+     }
+    }
+   ]
+  }
+ }
+}
