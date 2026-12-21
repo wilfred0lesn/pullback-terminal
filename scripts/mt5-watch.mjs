@@ -21,24 +21,23 @@ const attempt = (f) => {
 // Kører MT5? Wines hjælpeprocesser bliver hængende efter lukning, så kun selve terminalen tæller
 const running = /^[A-Z]:\\.*\\terminal64\.exe/im.test(execFileSync("/bin/ps", ["axww", "-o", "command="], { encoding: "utf8", maxBuffer: 1 << 26 }));
 
-// Knappen Algo Trading: terminalens log skriver hvert skift med det samme ("automated trading is enabled/disabled").
-// common.ini gemmes først senere og kan vise den gamle stilling, så den bruges kun, når loggen intet siger siden start.
-const algoFromLog = attempt(() => {
-  const logs = readdirSync(join(MT5, "logs")).filter((f) => /^\d{8}\.log$/.test(f)).sort().reverse();
-  for (const f of logs) {
-    for (const line of utf16(join(MT5, "logs", f)).split(/\r?\n/).reverse()) {
-      const m = /\tExperts\tautomated trading is (enabled|disabled)/.exec(line);
-      if (m) return m[1] === "enabled";
-      if (/\tTerminal\t.*\bstarted for\b/.test(line)) return null;
-    }
-  }
-  return null;
-});
+// Knappen Algo Trading: MT5 gemmer hvert skift i common.ini med det samme (og det starter dette job via launchd).
+// Terminalens log skrives først op til et minut senere, så den bruges kun, hvis common.ini ikke kan læses.
 const algo =
-  algoFromLog ??
   attempt(() => {
     const m = /\[Experts\][^[]*?^Enabled=(\d)/m.exec(utf16(join(MT5, "Config/common.ini")).replace(/\r/g, ""));
     return m ? m[1] === "1" : null;
+  }) ??
+  attempt(() => {
+    const logs = readdirSync(join(MT5, "logs")).filter((f) => /^\d{8}\.log$/.test(f)).sort().reverse();
+    for (const f of logs) {
+      for (const line of utf16(join(MT5, "logs", f)).split(/\r?\n/).reverse()) {
+        const m = /\tExperts\tautomated trading is (enabled|disabled)/.exec(line);
+        if (m) return m[1] === "enabled";
+        if (/\tTerminal\t.*\bstarted for\b/.test(line)) return null;
+      }
+    }
+    return null;
   });
 
 // EA'en: seneste loaded/removed i terminalens log, dog kun siden MT5 sidst blev startet
