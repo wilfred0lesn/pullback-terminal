@@ -1,0 +1,270 @@
+// Afkodning, talformat, lotberegner og besked-regler
+import Foundation
+
+struct DashBody: Decodable { let dashboard: Dashboard }
+
+func fixture(_ name: String) throws -> Dashboard {
+    try JSONDecoder().decode(DashBody.self, from: Data(contentsOf: fixtures.appendingPathComponent(name))).dashboard
+}
+
+@MainActor func modelTests() async {
+    await T.run("alle dashboard-filer kan læses") {
+        let names = try FileManager.default.contentsOfDirectory(atPath: fixtures.path).filter { $0.hasPrefix("dashboard-") && $0.hasSuffix(".json") }
+        T.check(names.count >= 5, "for få filer: \(names.count)")
+        for n in names {
+            let d = try fixture(n)
+            T.equal(d.version, 1, n)
+            T.check(d.accounts.value?.isEmpty == false, "\(n) uden konti")
+        }
+    }
+    await T.run("sektionernes tilstande bevares") {
+        let d = try fixture("dashboard-1.json")
+        T.equal(d.session.value?.phase, "open")
+        T.equal(d.signals.message, "Signaler vises fra terminalens snapshot")
+        let a = d.accounts.value![0]
+        T.check(a.buffer.isError && a.buffer.value == nil, "buffer skal være fejl")
+        T.equal(a.limits.value?.dailyLossRoomAtStopsUsd, 476.09)
+        T.equal(a.pass.value?.captions.count, 4)
+        T.equal(try fixture("dashboard-pre_close.json").session.value?.phase, "pre_close")
+        T.check(try fixture("dashboard-rollover.json").session.value?.activeRollover != nil, "aktiv rollover")
+        T.check(try fixture("dashboard-error.json").freshness.isError, "friskhed skal være fejl")
+    }
+    await T.run("ukendt tilstand afvises") {
+        let bad = Data(#"{"state":"måske","data":1}"#.utf8)
+        T.check((try? JSONDecoder().decode(Section<Int>.self, from: bad)) == nil, "må ikke gættes")
+    }
+    await T.run("demo er mærket og følger uret") {
+        let now = Date()
+        let d = DemoData.dashboard(now: now)
+        T.check(d.accounts.value!.allSatisfy { $0.name.hasPrefix("Demo") }, "navne")
+        T.check(abs(d.asOf.date.timeIntervalSince(now)) < 1, "asOf")
+        T.check(d.session.value!.nextClose.date > now, "næste close")
+        T.check(mt5Problem(DemoData.mt5(now: now), now: now) == nil, "mt5")
+        let m = AppModel.demo()
+        T.equal(m.phase, .loggedIn)
+        T.check(m.dashboard != nil && m.mt5 != nil && m.news != nil && m.lastUpdated != nil, "data fra start")
+        T.check(m.sessionCookie() == nil && m.serverURL == nil, "ingen session i demo")
+        T.equal(m.selectedAccount?.id, "demo-1")
+        m.selectedAccountId = "demo-2"
+        T.equal(m.selectedAccount?.id, "demo-2")
+        m.selectedAccountId = "findes ikke"
+        T.equal(m.selectedAccount?.id, "demo-1")
+    }
+}
+
+@MainActor func formatTests() async {
+    await T.run("engelsk talformat") {
+        T.equal(Fmt.usd(9640), "$9,640.00")
+        T.equal(Fmt.usd(1234567.891, digits: 0), "$1,234,568")
+        T.equal(Fmt.usd(999.5, digits: 0), "$1,000")
+        T.equal(Fmt.usd(-500), "-$500.00")
+        T.equal(Fmt.usd(nil), "–")
+        T.equal(Fmt.usd(.nan), "–")
+        T.equal(Fmt.usd(.infinity), "–")
+        T.equal(Fmt.signedUsd(12.5), "+$12.50")
+        T.equal(Fmt.signedUsd(-12.5), "-$12.50")
+        T.equal(Fmt.signedUsd(-0.001), "+$0.00")
+        T.equal(Fmt.pct(2.2, digits: 1), "2.2%")
+        T.equal(Fmt.share(0.24), "24%")
+        T.equal(Fmt.price(1.0835, digits: 5), "1.08350")
+        T.equal(Fmt.price(nil, digits: 5), "–")
+        T.equal(Fmt.price(15432.1, digits: 3), "15432.100")
+        T.equal(Fmt.lots(0.16), "0.16")
+        T.equal(Fmt.r(0.35), "+0.35R")
+        T.equal(Fmt.r(-1), "-1.00R")
+        T.equal(Fmt.side(1) + Fmt.side(-1), "BuySell")
+        // Som toFixed i browseren
+        T.equal(Fmt.fixed(0.125, 2), "0.13")
+        T.equal(Fmt.fixed(1.005, 2), "1.00")
+        T.equal(Fmt.fixed(2.5, 0), "3")
+    }
+    await T.run("tid og nedtælling") {
+        T.equal(Fmt.countdown(-5), "now")
+        T.equal(Fmt.countdown(30), "under 1 min")
+        T.equal(Fmt.countdown(12 * 60 + 59), "12 min")
+        T.equal(Fmt.countdown(3900), "1 h 05 min")
+        T.equal(Fmt.countdown(2 * 86400 + 3 * 3600), "2 d 3 h")
+        T.equal(Fmt.countdown(nil), "–")
+        let d = Date(timeIntervalSince1970: 1_797_854_400) // 2026-12-21 12:00 UTC
+        T.equal(Fmt.clock(d), "13:00")
+        T.equal(Fmt.stamp(d), "21 Dec 13:00")
+        T.equal(Fmt.isoDay(d), "2026-12-21")
+        T.equal(Fmt.day("2026-12-07"), "Mon 7 Dec")
+        T.equal(Fmt.day("rod"), "rod")
+        T.equal(Fmt.age(d, now: d.addingTimeInterval(20)), "just now")
+        T.equal(Fmt.age(d, now: d.addingTimeInterval(120)), "2 min ago")
+    }
+    await T.run("tastede kurser") {
+        for (s, v) in [("1,0835", 1.0835), ("1.0835", 1.0835), ("154,320", 154.32), ("154.320", 154.32), (" 50 ", 50), ("1.", 1), (",5", 0.5), ("-3", -3), ("9.110,65", 9110.65), ("9,110.65", 9110.65)] as [(String, Double)] {
+            T.equal(Fmt.parse(s), v, s)
+        }
+        for s in ["", ".", "-", "abc", "1.2.3", "1,234,567", "1,00.5", "1.00,5", "1e5", "inf", "nan", "0x10", "--1", "1-2", "٣"] { T.check(Fmt.parse(s) == nil, "\(s) skal afvises, fik \(Fmt.parse(s) ?? 0)") }
+    }
+    await T.run("tastede beløb") {
+        for (s, v) in [("10,000", 10000), ("10.000", 10000), ("$10,000", 10000), ("10 000", 10000), ("100.000", 100000), ("1,234,567", 1234567), ("1.234.567", 1234567), ("1,234.50", 1234.5), ("1.234,50", 1234.5),
+                       ("1.234,567", 1234.567), ("$1.234.567,5", 1234567.5), ("10.50", 10.5), ("10,5", 10.5), ("10.0000", 10), ("0.500", 0.5), ("0,500", 0.5), ("1000", 1000), ("1000.000", 1000), ("9110.65", 9110.65)] as [(String, Double)] {
+            T.equal(Fmt.parseMoney(s), v, s)
+        }
+        for s in ["", "10,00,000", "1,234.567.890", "1.234,567,890", "ti"] { T.check(Fmt.parseMoney(s) == nil, "\(s) skal afvises, fik \(Fmt.parseMoney(s) ?? 0)") }
+    }
+    await T.run("alle serverens tekster er oversat") {
+        struct Row: Decodable { let text, from: String }
+        let rows = try JSONDecoder().decode([Row].self, from: Data(contentsOf: fixtures.appendingPathComponent("server-texts.json")))
+        T.check(rows.count >= 60, "for få tekster: \(rows.count)")
+        func numbers(_ s: String) -> [String] {
+            // Klokkeslæt skrives 23:00 på engelsk; ellers skal hvert tal være uændret
+            s.replacingOccurrences(of: #"\b(\d{2})\.(\d{2})\b(?=[ –.]|$)"#, with: "$1:$2", options: .regularExpression)
+                .components(separatedBy: CharacterSet(charactersIn: "0123456789.:−+≈").inverted).map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ".:")) }.filter { $0.contains(where: \.isNumber) }
+        }
+        for r in rows {
+            let e = ServerText.english(r.text)
+            T.check(e != r.text, "ikke oversat (\(r.from)): \(r.text)")
+            T.check(!looksDanish(e), "dansk i oversættelsen: \(e)")
+            T.equal(numbers(e), numbers(r.text), "tal i: \(r.text)")
+            T.equal(ServerText.english(e), e, "engelsk røres ikke")
+        }
+        // Forbeholdene skal stadig være forbehold
+        for (da, en) in [("ikke bevist", "not proven"), ("Ikke en garanti", "Not a guarantee"), ("usikker", "uncertain"), ("ikke sikkert", "not certain"), ("kan afvige", "may differ"), ("uden flydende", "without floating"), ("equity i MT5", "equity in MT5"), ("ikke i rollover", "not during the rollover")] {
+            let hits = rows.filter { $0.text.contains(da) }
+            T.check(!hits.isEmpty && hits.allSatisfy { ServerText.english($0.text).contains(en) }, "\(da) → \(en)")
+        }
+    }
+    await T.run("ukendt servertekst vises som den er") {
+        for s in ["En helt ny besked fra serveren.", "", "snapshot: connection refused", "Horisont: de næste mange handler.", "Tidsstop (10 bars) og noget nyt", "Exit når close > 1.08 — men kun måske"] { T.equal(ServerText.english(s), s) }
+        T.equal(ServerText.english("Dagen lukker kl. 23.00 dansk tid. Handl før da, ellers efter kl. 00.00 — ikke i rollover-timen."),
+                "The day closes at 23:00 Copenhagen time. Trade before then, or after 00:00, not during the rollover hour.")
+        T.equal(ServerText.english("23.00"), "23:00")
+        T.equal(ServerText.english("Ingen åbne positioner"), "No open positions")
+        T.equal(Section<Int>.empty(reason: "no_signals", message: "").text, "No new signals")
+        T.equal(Section<Int>.error(code: "nyt", message: "").text, "Not available (nyt)")
+        T.equal(Section<Int>.error(code: "internal", message: "Noget nyt").text, "Noget nyt")
+        T.check(Section<Int>.ok(1).text == nil, "ok har ingen besked")
+    }
+    await T.run("kernen har ingen dansk brugertekst") {
+        let core = fixtures.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Shared/Core")
+        for f in try FileManager.default.contentsOfDirectory(atPath: core.path) where f.hasSuffix(".swift") && !["ServerText.swift", "Notifier.swift", "Models.swift"].contains(f) {
+            for line in try String(contentsOf: core.appendingPathComponent(f), encoding: .utf8).split(separator: "\n") {
+                let code = line.replacingOccurrences(of: #"(^|\s)//.*$"#, with: "", options: .regularExpression)
+                for part in code.split(separator: "\"", omittingEmptySubsequences: false).enumerated().filter({ $0.offset % 2 == 1 }).map({ String($0.element) }) {
+                    T.check(!looksDanish(part), "\(f): \(part)")
+                }
+            }
+        }
+        T.equal(Screen.allCases.map(\.title), ["Overview", "Signals", "Accounts", "Lot calculator", "News"])
+    }
+}
+
+/// Grov prøve: danske bogstaver eller små ord, der ikke findes på engelsk. KONTO er navnet på webterminalens faneblad.
+func looksDanish(_ s: String) -> Bool {
+    s.range(of: #"[æøåÆØÅ]|\b(og|ikke|er|ved|og|fra|til|af|det|den|der|ingen|efter|kan|har|du|din|handler ikke|prøv|mangler|lukket|handel|serveren|kl|konti|nyheder|signaler)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+}
+
+struct Golden: Decodable {
+    struct Sym: Decodable { let sym, base, quote: String; let pip: Double; let digits: Int }
+    struct In: Decodable { let sym: String; let side: Int; let entry, stopPips, riskUsd, usdPerUnit, balance, acctSize, dayLossPct, maxLossPct, lostToday, lotUnits, lotStep: Double }
+    struct Out: Decodable { let lots, riskUsd, riskPct, stopPx, pipUsd, dayRoom, totalRoom, gapLoss: Double; let status: String }
+    struct Lot: Decodable { let input: In; let result: Out? }
+    struct Upu: Decodable { let sym: String; let px: Double; let value: Double? }
+    struct Floor: Decodable { let x, step, value: Double }
+    struct Problem: Decodable { let short, fix: String }
+    struct Watch: Decodable { let watch: Mt5Watch?; let problem: Problem? }
+    struct Day: Decodable { let ms: Double; let trading: Bool }
+    let symbols: [Sym]; let lots: [Lot]; let usdPerUnit: [Upu]; let floors: [Floor]; let now: Double; let mt5: [Watch]; let days: [Day]
+}
+
+@MainActor func lotTests() async {
+    guard let g = try? JSONDecoder().decode(Golden.self, from: Data(contentsOf: fixtures.appendingPathComponent("lot-cases.json"))) else {
+        return T.check(false, "lot-cases.json mangler eller er ødelagt. Kør: npx tsx apple/Tests/gen-lot-cases.ts")
+    }
+    await T.run("par som i config.ts") {
+        T.equal(Pairs.all.map { "\($0.sym) \($0.base) \($0.quote) \($0.pip) \($0.digits)" }, g.symbols.map { "\($0.sym) \($0.base) \($0.quote) \($0.pip) \($0.digits)" })
+    }
+    await T.run("lotberegner mod TypeScript (\(g.lots.count) tilfælde)") {
+        for (n, c) in g.lots.enumerated() {
+            let i = c.input
+            let r = LotCalc.calc(.init(sym: i.sym, side: i.side, entry: i.entry, stopPips: i.stopPips, riskUsd: i.riskUsd, usdPerUnit: i.usdPerUnit, balance: i.balance, acctSize: i.acctSize,
+                                       dayLossPct: i.dayLossPct, maxLossPct: i.maxLossPct, lostToday: i.lostToday, lotUnits: i.lotUnits, lotStep: i.lotStep))
+            guard let w = c.result, let r else { T.check(c.result == nil && r == nil, "nr. \(n): kun den ene er tom"); continue }
+            // Samme regnestykke i samme rækkefølge skal give præcis samme tal
+            T.equal([r.lots, r.riskUsd, r.riskPct, r.stopPx, r.pipUsd, r.dayRoom, r.totalRoom, r.gapLoss], [w.lots, w.riskUsd, w.riskPct, w.stopPx, w.pipUsd, w.dayRoom, w.totalRoom, w.gapLoss], "nr. \(n)")
+            T.equal(r.status.rawValue, w.status, "nr. \(n)")
+        }
+        T.equal(Set(g.lots.compactMap { $0.result?.status }), ["ok", "gap", "breach", "too-small"], "alle udfald er med")
+    }
+    await T.run("omregning til USD og afrunding mod TypeScript") {
+        for c in g.usdPerUnit { T.equal(LotCalc.usdPerUnitFromPrice(c.sym, c.px), c.value, "\(c.sym) \(c.px)") }
+        for c in g.floors { T.equal(LotCalc.floorToStep(c.x, c.step), c.value, "\(c.x)/\(c.step)") }
+    }
+    await T.run("mt5Problem og handelsdage mod TypeScript") {
+        let now = Date(timeIntervalSince1970: g.now / 1000)
+        for (n, c) in g.mt5.enumerated() {
+            let p = mt5Problem(c.watch, now: now)
+            T.equal([p?.short, p?.fix], [c.problem.map { ServerText.english($0.short) }, c.problem.map { ServerText.english($0.fix) }], "nr. \(n)")
+        }
+        for c in g.days { T.equal(isTradingDay(Date(timeIntervalSince1970: c.ms / 1000)), c.trading, "\(c.ms)") }
+    }
+}
+
+func signal(_ sym: String, _ side: Int = 1, day: String = "2026-12-07") -> SignalToday {
+    SignalToday(sym: sym, side: side, sig: side, signalDay: day, entryRef: 1.09, stop: 1.0835, dist: 0.0065, digits: 5, pip: 0.0001, tpZone: 1.1, timeStopDay: nil)
+}
+func position(_ id: String, _ status: String, _ why: String = "") -> PositionItem {
+    PositionItem(tradeId: id, sym: "USDJPY", side: -1, lots: 0.2, entryPx: 154, stopPx: 155, riskUsd: 100, openedAt: "2026-12-01", nowPx: nil, pnlUsd: nil, r: nil, status: status, why: why, exitAtClose: false, pendingReason: nil)
+}
+func board(signals: Section<[SignalToday]> = .ok([]), positions: Section<[PositionItem]> = .ok([]), sized: [AccountSignal] = []) -> Dashboard {
+    let i = Instant(ms: 0, dkClock: "", dkStamp: "")
+    let none = "ikke relevant"
+    let a = DashboardAccount(id: "a", name: "A", phase: "Funded", accType: "", buffer: .error(code: "internal", message: none), limits: .error(code: "internal", message: none),
+                             pass: .error(code: "internal", message: none), positions: positions, signals: .ok(sized))
+    return Dashboard(version: 1, asOf: i, freshness: .error(code: "internal", message: none), session: .error(code: "internal", message: none), signals: signals, accounts: .ok([a]))
+}
+
+@MainActor func alertTests() async {
+    let tuesday = Date(timeIntervalSince1970: 1_796_742_000) // 2026-12-08 15:00 UTC
+    func ids(_ old: Dashboard?, _ new: Dashboard?, _ m: Mt5Watch? = nil, _ now: Date? = nil) -> [String] {
+        AlertRules.events(old: old, new: new, oldMt5: nil, newMt5: m, now: now ?? tuesday).map(\.id)
+    }
+    await T.run("signaler giver én besked") {
+        let one = board(signals: .ok([signal("EURUSD")]))
+        T.equal(ids(board(), one), ["signal-EURUSD-1-2026-12-07"])
+        T.equal(ids(one, one), [])
+        T.equal(ids(one, board(signals: .ok([signal("EURUSD"), signal("GBPUSD", -1)]))), ["signal-GBPUSD--1-2026-12-07"])
+        T.equal(ids(one, board(signals: .ok([signal("EURUSD", day: "2026-12-08")]))), ["signal-EURUSD-1-2026-12-08"], "ny dag")
+        T.equal(ids(one, board(signals: .error(code: "db", message: "x"))), [], "fejl er ikke et signal")
+        let taken = AccountSignal(sym: "EURUSD", side: 1, lots: 0.1, riskUsd: 1, sizingOk: true, taken: true, clash: nil, gapAdjusted: false, rank: 0)
+        T.equal(ids(nil, board(signals: .ok([signal("EURUSD")]), sized: [taken])), [], "allerede taget")
+        let a = AlertRules.events(old: nil, new: one, oldMt5: nil, newMt5: nil, now: tuesday)[0]
+        T.equal(a.title, "New signal: buy EURUSD")
+        T.check(a.body.contains("1.08350"), a.body)
+    }
+    await T.run("positioner der skal lukkes") {
+        let hold = board(positions: .ok([position("1", "hold")]))
+        T.equal(ids(nil, hold), [])
+        T.equal(ids(hold, board(positions: .ok([position("1", "exit", "Tidsstop (10 bars)")]))), ["exit-a-1"])
+        T.equal(ids(hold, board(positions: .ok([position("1", "flat")]))), ["exit-a-1"])
+        T.equal(ids(hold, board(positions: .ok([position("1", "stop")]))), ["stop-a-1"])
+        T.equal(ids(hold, board(positions: .ok([position("1", "nyt ord")]))), [], "ukendt status gættes ikke")
+        let e = AlertRules.events(old: hold, new: board(positions: .ok([position("1", "exit", "Tidsstop (10 bars)")])), oldMt5: nil, newMt5: nil, now: tuesday)[0]
+        T.equal(e.body, "Sell position, 0.20 lots. Time stop (10 bars)")
+    }
+    await T.run("mt5-beskeder: friskhed, handelsdag og fast id") {
+        func w(_ now: Date, _ age: Double = 60, algo: Bool? = true) -> Mt5Watch { Mt5Watch(v: 1, at: (now.timeIntervalSince1970 - age) * 1000, running: true, algo: algo, ea: true) }
+        T.equal(ids(nil, nil, w(tuesday)), [])
+        T.equal(ids(nil, nil, nil), [], "ukendt giver ingen besked")
+        T.equal(ids(nil, nil, w(tuesday, algo: nil)), [], "kunne ikke aflæses")
+        T.equal(ids(nil, nil, w(tuesday, algo: false)), ["mt5-algo-2026-12-08"])
+        T.equal(ids(nil, nil, w(tuesday, 1800)), [])
+        T.equal(ids(nil, nil, w(tuesday, 1801)), ["mt5-silent-2026-12-08"])
+        let saturday = tuesday.addingTimeInterval(4 * 86400), christmas = tuesday.addingTimeInterval(17 * 86400)
+        T.equal(ids(nil, nil, w(saturday, algo: false), saturday), [])
+        T.equal(ids(nil, nil, w(christmas, algo: false), christmas), [])
+    }
+    await T.run("beskeder huskes efter genstart") {
+        let name = "qs-core-tests-\(UUID().uuidString)"
+        let d = UserDefaults(suiteName: name)!
+        defer { d.removePersistentDomain(forName: name) }
+        let a = AppAlert(id: "1", title: "", body: ""), b = AppAlert(id: "2", title: "", body: "")
+        T.equal(AlertLog(defaults: d).unseen([a, a]), [a])
+        T.equal(AlertLog(defaults: d).unseen([a, b]), [b])
+    }
+}

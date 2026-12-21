@@ -1,0 +1,7 @@
+// Fælles byggeindstillinger. Dine egne værdier lægges i apple/Local.xcconfig, som git ignorerer:
+//   DEVELOPMENT_TEAM = dit team-id
+//   QS_BUNDLE_ID = et andet id, hvis Apple siger, at dk.pullback.terminal er optaget
+//   QS_SERVER_URL = https:/$()/din-server   ($() skal med, for // starter en kommentar i denne filtype)
+QS_BUNDLE_ID = dk.pullback.terminal
+QS_SERVER_URL =
+#include? "../Local.xcconfig"

@@ -29,6 +29,21 @@ enum QS {
     static func side(_ s: Int) -> Color { s >= 0 ? long : short }
     static func pnl(_ x: Double) -> Color { x > 0 ? up : x < 0 ? down : text }
 
-    /// Tal står altid i mono med faste cifre
-    static func mono(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .system(size: size, weight: weight, design: .monospaced).monospacedDigit() }
+    /// Fliser på den sorte bund
+    static let tile = Color(hex: 0x161618)
+    static let edge = Color.white.opacity(0.09)
+    /// Slate gjort lidt klarere, så teksturerne lyser. Betyder "alt normalt".
+    static let calm = Color(hex: 0x6aa9ea)
+
+    /// Gråviolet til det samlede tabsrum: roligt, og kan ikke forveksles med en advarsel
+    static let haze = Color(hex: 0xa3a4c4)
+
+    /// Tal: SF Pro med faste cifre, så de ikke hopper, når de skifter
+    static func mono(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .system(size: size, weight: weight).monospacedDigit() }
+
+    /// Beløb til visning: hele beløb fra 100 vises uden ",00". Er der ører, vises de altid.
+    static func money(_ x: Double?, plus: Bool = false) -> String {
+        let whole = x.map { abs($0) >= 100 && abs($0 - $0.rounded()) < 0.005 } ?? false
+        return plus ? Fmt.signedUsd(x, digits: whole ? 0 : 2) : Fmt.usd(x, digits: whole ? 0 : 2)
+    }
 }

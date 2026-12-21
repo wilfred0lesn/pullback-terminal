@@ -7,7 +7,7 @@ enum APIError: Error, Equatable {
     case forbidden                // 403 (fx MT5-status for en inviteret bruger)
     case busy(retryAfter: Double) // 429, sekunder
     case offline                  // ingen forbindelse / timeout
-    case server(String)           // dansk tekst klar til visning
+    case server(String)           // engelsk tekst klar til visning
 }
 
 /// KUN læsning, bortset fra login/logout. Ingen handel, ingen kontoændringer.
@@ -30,15 +30,15 @@ struct WebPage: Identifiable, Hashable, Sendable {
     var ownerOnly = false
 
     static let all: [WebPage] = [
-        .init(id: "terminal", title: "FX-terminal", path: "/", symbol: "chart.xyaxis.line"),
-        .init(id: "aktier", title: "Aktier", path: "/aktier", symbol: "building.columns"),
-        .init(id: "kant", title: "Min kant", path: "/kant", symbol: "scope"),
+        .init(id: "terminal", title: "FX terminal", path: "/", symbol: "chart.xyaxis.line"),
+        .init(id: "aktier", title: "Stocks", path: "/aktier", symbol: "building.columns"),
+        .init(id: "kant", title: "My edge", path: "/kant", symbol: "scope"),
         .init(id: "lab", title: "Lab", path: "/lab", symbol: "flask"),
-        .init(id: "blind", title: "Blindtest", path: "/blind", symbol: "eye.slash"),
-        .init(id: "tid", title: "Tidsmaskinen", path: "/tid", symbol: "clock.arrow.circlepath"),
-        .init(id: "held", title: "Heldmaskinen", path: "/held", symbol: "dice"),
+        .init(id: "blind", title: "Blind test", path: "/blind", symbol: "eye.slash"),
+        .init(id: "tid", title: "Time machine", path: "/tid", symbol: "clock.arrow.circlepath"),
+        .init(id: "held", title: "Luck machine", path: "/held", symbol: "dice"),
         .init(id: "crypto", title: "Crypto", path: "/crypto", symbol: "bitcoinsign.circle", ownerOnly: true),
-        .init(id: "tokens", title: "Tokenforbrug", path: "/tokens", symbol: "number", ownerOnly: true),
+        .init(id: "tokens", title: "Token usage", path: "/tokens", symbol: "number", ownerOnly: true),
     ]
 }
 
@@ -48,11 +48,11 @@ enum Screen: String, CaseIterable, Identifiable, Sendable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .overview: "Overblik"
-        case .signals: "Signaler"
-        case .accounts: "Konti"
-        case .calculator: "Lotberegner"
-        case .news: "Nyheder"
+        case .overview: "Overview"
+        case .signals: "Signals"
+        case .accounts: "Accounts"
+        case .calculator: "Lot calculator"
+        case .news: "News"
         }
     }
     var symbol: String {

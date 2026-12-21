@@ -1,0 +1,322 @@
+// Appens tilstand. Skærmene læser herfra; kun AppModel taler med TerminalAPI.
+// Gamle tal bliver stående, når en hentning fejler, og `notice` siger det. Kun 401 logger ud.
+import Combine
+import Foundation
+
+/// En API der også styrer serveradresse og session. Testdobler behøver kun TerminalAPI.
+protocol SessionAPI: TerminalAPI {
+    var server: URL? { get }
+    /// Skift af server sletter den gamle session
+    func setServer(_ url: URL)
+    func sessionCookie() -> HTTPCookie?
+}
+
+@MainActor final class AppModel: ObservableObject {
+    enum Phase: Equatable { case needsServer, loggedOut, loggedIn }
+
+    @Published private(set) var phase: Phase
+    /// Styrer kun, hvad der vises. Serveren afgør adgangen.
+    @Published private(set) var isOwner = true
+    @Published private(set) var dashboard: Dashboard?
+    @Published private(set) var mt5: Mt5Watch?
+    @Published private(set) var news: NewsData?
+    /// Sidste vellykkede hentning af dashboard
+    @Published private(set) var lastUpdated: Date?
+    /// Sidste vellykkede hentning af MT5-status. Før det første svar er `mt5` = nil ukendt, ikke et problem.
+    @Published private(set) var mt5CheckedAt: Date?
+    @Published private(set) var notice: String?
+    @Published private(set) var loading = false
+    @Published var selectedAccountId: String?
+
+    /// Kaldes efter hver vellykket hentning med beskeder, der ikke er vist før. Sæt den én gang ved opstart:
+    /// `model.onAlerts = { Notifier.shared.send($0) }`
+    var onAlerts: (([AppAlert]) -> Void)?
+
+    var serverURL: URL? { sessionAPI?.server }
+    var selectedAccount: DashboardAccount? {
+        let all = dashboard?.accounts.value ?? []
+        return all.first { $0.id == selectedAccountId } ?? all.first
+    }
+
+    private enum Feed: CaseIterable {
+        case dashboard, mt5, news
+        /// Sekunder mellem hentninger. nil = hentes ikke af sig selv.
+        func interval(reduced: Bool) -> Double? {
+            switch self {
+            case .dashboard: reduced ? 300 : 60
+            case .mt5: reduced ? 60 : 15
+            case .news: reduced ? nil : 180
+            }
+        }
+    }
+
+    private let api: TerminalAPI
+    private var sessionAPI: SessionAPI? { api as? SessionAPI }
+    private let defaults: UserDefaults?
+    private let alertLog: AlertLog
+    private let clock: @Sendable () -> Date
+    /// Ganges på alle ventetider; kun tests sætter den under 1
+    private let timeScale: Double
+
+    private var active = false
+    private var reduced = false
+    private var mt5Denied = false
+    /// Skifter ved login, logout, serverskift og pause. Svar fra en tidligere generation smides væk.
+    private var generation = 0
+    private var inflight: [Feed: Task<Void, Never>] = [:]
+    private var loops: [Task<Void, Never>] = []
+    private var problems: [Feed: String] = [:]
+    private var retryAt: [Feed: Date] = [:]
+    /// Sidste vellykkede hentning pr. strøm
+    private var fetchedAt: [Feed: Date] = [:]
+
+    /// Rigtig API: adressen fra indstillingerne eller Info.plist, sessionen fra Keychain
+    convenience init() {
+        self.init(api: LiveAPI(server: ServerAddress.load(), store: KeychainStore()), defaults: .standard)
+    }
+
+    /// Til test. Uden `defaults` gemmes intet.
+    convenience init(api: TerminalAPI) { self.init(api: api, defaults: nil) }
+
+    init(api: TerminalAPI, defaults: UserDefaults?, timeScale: Double = 1, clock: @escaping @Sendable () -> Date = { Date() }) {
+        self.api = api
+        self.defaults = defaults
+        self.timeScale = timeScale
+        self.clock = clock
+        alertLog = AlertLog(defaults: defaults)
+        if let s = api as? SessionAPI {
+            phase = s.server == nil ? .needsServer : s.sessionCookie() == nil ? .loggedOut : .loggedIn
+        } else {
+            phase = .loggedOut
+        }
+    }
+
+    /// Indbygget testdata, ingen netværk
+    static func demo() -> AppModel {
+        let m = AppModel(api: DemoAPI())
+        let now = Date()
+        m.dashboard = DemoData.dashboard(now: now)
+        m.mt5 = DemoData.mt5(now: now)
+        m.news = DemoData.news(now: now)
+        m.lastUpdated = now
+        m.mt5CheckedAt = now
+        m.phase = .loggedIn
+        return m
+    }
+
+    // MARK: Server og login
+
+    /// false = ugyldig adresse
+    func setServer(_ text: String) -> Bool {
+        guard let sessionAPI, let url = ServerAddress.parse(text) else { return false }
+        if url == sessionAPI.server { return true }
+        sessionAPI.setServer(url)
+        if let defaults { ServerAddress.save(url, to: defaults) }
+        reset(to: .loggedOut)
+        return true
+    }
+
+    /// nil = ok, ellers fejltekst på engelsk
+    func login(username: String?, passcode: String) async -> String? {
+        if phase == .needsServer { return "Enter the terminal's address first." }
+        let name = username?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if passcode.isEmpty { return "Enter your password." }
+        let gen = generation
+        do {
+            try await api.login(username: name.isEmpty ? nil : name, passcode: passcode)
+        } catch {
+            return Self.text(error) ?? "Sign-in was interrupted. Try again."
+        }
+        guard gen == generation else { return "Sign-in was interrupted. Try again." }
+        reset(to: .loggedIn)
+        isOwner = name.isEmpty
+        if active { startLoops() } else { Task { await refresh() } }
+        return nil
+    }
+
+    func logout() async {
+        reset(to: phase == .needsServer ? .needsServer : .loggedOut)
+        await api.logout()
+    }
+
+    func sessionCookie() -> HTTPCookie? { phase == .loggedIn ? sessionAPI?.sessionCookie() : nil }
+
+    /// Rydder alt, der hører til den gamle session
+    private func reset(to new: Phase) {
+        stopAll()
+        dashboard = nil; mt5 = nil; news = nil
+        lastUpdated = nil; mt5CheckedAt = nil; notice = nil
+        problems = [:]; retryAt = [:]; fetchedAt = [:]
+        selectedAccountId = nil
+        mt5Denied = false
+        isOwner = true
+        phase = new
+    }
+
+    // MARK: Hentning
+
+    /// Dashboard + MT5. Er en hentning allerede i gang, ventes der på den.
+    func refresh() async {
+        async let a: Void = fetch(.dashboard)
+        async let b: Void = fetch(.mt5)
+        _ = await (a, b)
+    }
+
+    func refreshNews() async { await fetch(.news) }
+
+    /// Start/stop polling. Uden for skærmen hentes intet af sig selv.
+    func setActive(_ on: Bool) {
+        guard on != active else { return }
+        active = on
+        if on { if phase == .loggedIn { startLoops() } } else { stopAll() }
+    }
+
+    /// Langsom takt, fx når kun menulinjen er synlig: dashboard 300 s, MT5 60 s, ingen nyheder.
+    /// Slås den fra, hentes straks det, der er ældre end den normale takt. Virker kun sammen med setActive(true).
+    func setReducedPolling(_ on: Bool) {
+        guard on != reduced else { return }
+        reduced = on
+        if active, phase == .loggedIn { startLoops(minGap: .infinity) }
+    }
+
+    private func stopAll() {
+        generation += 1
+        loops.forEach { $0.cancel() }
+        loops = []
+        inflight.values.forEach { $0.cancel() }
+        inflight = [:]
+        loading = false
+    }
+
+    /// `minGap`: data yngre end dette (og end taktens interval) hentes ikke igen med det samme.
+    /// Standarden dækker hurtige skift frem og tilbage mellem apps.
+    private func startLoops(minGap: Double = 15) {
+        loops.forEach { $0.cancel() }
+        loops = Feed.allCases.filter { $0.interval(reduced: reduced) != nil }.map { feed in
+            Task { [weak self] in
+                if let wait = self?.initialWait(feed, minGap), wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+                // Modellen holdes ikke fast, mens der ventes
+                while !Task.isCancelled, let wait = await self?.step(feed) {
+                    try? await Task.sleep(for: .seconds(wait))
+                }
+            }
+        }
+    }
+
+    /// Én runde. Svaret er ventetiden til næste, eller nil når strømmen skal stoppe.
+    private func step(_ feed: Feed) async -> Double? {
+        await fetch(feed)
+        return phase == .loggedIn && !(feed == .mt5 && mt5Denied) ? nextWait(feed) : nil
+    }
+
+    private func initialWait(_ feed: Feed, _ minGap: Double) -> Double {
+        guard let last = fetchedAt[feed], let every = feed.interval(reduced: reduced) else { return 0 }
+        return max(0, min(minGap, every) - clock().timeIntervalSince(last)) * timeScale
+    }
+
+    private func nextWait(_ feed: Feed) -> Double? {
+        if let at = retryAt[feed] { return max(0.05, at.timeIntervalSince(clock())) * timeScale }
+        return feed.interval(reduced: reduced).map { $0 * timeScale }
+    }
+
+    private func fetch(_ feed: Feed) async {
+        guard phase == .loggedIn, !(feed == .mt5 && mt5Denied) else { return }
+        // Serveren har bedt os vente; beskeden står allerede i `notice`
+        if let at = retryAt[feed], clock() < at { return }
+        if let running = inflight[feed] { return await running.value }
+        let gen = generation
+        let task = Task { await self.load(feed, gen) }
+        inflight[feed] = task
+        if feed == .dashboard { loading = true }
+        await task.value
+    }
+
+    private func load(_ feed: Feed, _ gen: Int) async {
+        var failure: Error?
+        var apply: () -> Void = {}
+        do {
+            switch feed {
+            case .dashboard:
+                let d = try await api.dashboard()
+                apply = {
+                    let old = self.dashboard
+                    self.dashboard = d
+                    self.lastUpdated = self.clock()
+                    self.emit(AlertRules.events(old: old, new: d, oldMt5: nil, newMt5: nil, now: self.clock()))
+                }
+            case .mt5:
+                let w = try await api.mt5()
+                apply = {
+                    let old = self.mt5
+                    self.mt5 = w
+                    self.mt5CheckedAt = self.clock()
+                    self.isOwner = true
+                    self.emit(AlertRules.events(old: nil, new: nil, oldMt5: old, newMt5: w, now: self.clock()))
+                }
+            case .news:
+                let n = try await api.news()
+                apply = { self.news = n }
+            }
+        } catch { failure = error }
+
+        guard gen == generation else { return }
+        inflight[feed] = nil
+        if feed == .dashboard { loading = false }
+        retryAt[feed] = nil
+
+        guard let failure else {
+            problems[feed] = nil
+            fetchedAt[feed] = clock()
+            apply()
+            return updateNotice()
+        }
+        switch failure as? APIError {
+        case .notLoggedIn:
+            reset(to: .loggedOut)
+            notice = "You have been signed out. Sign in again."
+            return
+        case .forbidden where feed == .mt5:
+            // En inviteret bruger: MT5-status er kun for ejeren
+            mt5Denied = true
+            isOwner = false
+            mt5 = nil
+            problems[feed] = nil
+        case .busy(let s):
+            retryAt[feed] = clock().addingTimeInterval(s)
+            problems[feed] = Self.text(failure)
+        default:
+            if let t = Self.text(failure) { problems[feed] = t }
+        }
+        updateNotice()
+    }
+
+    private func updateNotice() {
+        if let p = problems[.dashboard] {
+            notice = lastUpdated.map { "\(p) Showing data from \(Fmt.clock($0)) Copenhagen time." } ?? p
+        } else if let p = problems[.mt5] {
+            notice = "MT5 status: \(p)"
+        } else {
+            notice = problems[.news].map { "News: \($0)" }
+        }
+    }
+
+    private func emit(_ alerts: [AppAlert]) {
+        // Uden modtager huskes intet, så beskeden ikke går tabt
+        guard let onAlerts else { return }
+        let fresh = alertLog.unseen(alerts)
+        if !fresh.isEmpty { onAlerts(fresh) }
+    }
+
+    /// Engelsk tekst til en fejl. nil = afbrudt med vilje, intet at vise.
+    static func text(_ error: Error) -> String? {
+        switch error {
+        case is CancellationError: nil
+        case APIError.notLoggedIn: "You are not signed in."
+        case APIError.forbidden: "You do not have access to this."
+        case APIError.busy(let s): "Too many requests. Retrying in \(Int(s.rounded(.up))) s."
+        case APIError.offline: "No connection to the server."
+        case APIError.server(let t): t
+        default: "Something went wrong. Try again."
+        }
+    }
+}
