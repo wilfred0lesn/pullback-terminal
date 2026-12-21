@@ -1,0 +1,6 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "incremental": false, "plugins": [], "types": ["node"] },
+  "include": ["src/**/*.ts", "test-support/**/*.ts"],
+  "exclude": ["node_modules"]
+}
