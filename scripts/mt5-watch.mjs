@@ -1,7 +1,7 @@
 // MT5-vagt på Mac'en: aflæser om MT5 kan handle selv og skriver rækken "mt5_watch" i databasen.
 // Læser kun MT5's egne filer og proceslisten. Ændrer intet i MT5 og sender hverken konto, ordrer eller kurser.
 //   node mt5-watch.mjs --dry    viser kun status
-// Køres hvert 5. minut af launchd (com.ftmo-qs.mt5-watch). Skal kunne stå alene: ingen pakker.
+// Køres hvert minut og ved ændringer i MT5 af launchd (com.ftmo-qs.mt5-watch). Skal kunne stå alene: ingen pakker.
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -21,11 +21,25 @@ const attempt = (f) => {
 // Kører MT5? Wines hjælpeprocesser bliver hængende efter lukning, så kun selve terminalen tæller
 const running = /^[A-Z]:\\.*\\terminal64\.exe/im.test(execFileSync("/bin/ps", ["axww", "-o", "command="], { encoding: "utf8", maxBuffer: 1 << 26 }));
 
-// Knappen Algo Trading: MT5 gemmer den i common.ini, når den skiftes
-const algo = attempt(() => {
-  const m = /\[Experts\][^[]*?^Enabled=(\d)/m.exec(utf16(join(MT5, "Config/common.ini")).replace(/\r/g, ""));
-  return m ? m[1] === "1" : null;
+// Knappen Algo Trading: terminalens log skriver hvert skift med det samme ("automated trading is enabled/disabled").
+// common.ini gemmes først senere og kan vise den gamle stilling, så den bruges kun, når loggen intet siger siden start.
+const algoFromLog = attempt(() => {
+  const logs = readdirSync(join(MT5, "logs")).filter((f) => /^\d{8}\.log$/.test(f)).sort().reverse();
+  for (const f of logs) {
+    for (const line of utf16(join(MT5, "logs", f)).split(/\r?\n/).reverse()) {
+      const m = /\tExperts\tautomated trading is (enabled|disabled)/.exec(line);
+      if (m) return m[1] === "enabled";
+      if (/\tTerminal\t.*\bstarted for\b/.test(line)) return null;
+    }
+  }
+  return null;
 });
+const algo =
+  algoFromLog ??
+  attempt(() => {
+    const m = /\[Experts\][^[]*?^Enabled=(\d)/m.exec(utf16(join(MT5, "Config/common.ini")).replace(/\r/g, ""));
+    return m ? m[1] === "1" : null;
+  });
 
 // EA'en: seneste loaded/removed i terminalens log, dog kun siden MT5 sidst blev startet
 const ea = attempt(() => {

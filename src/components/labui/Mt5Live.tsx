@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { parseWatch, type Mt5Watch } from "@/lib/mt5watch";
 import { Mt5Bar } from "./Mt5";
 
-const POLL_MS = 120_000;
+// Vagten på Mac'en melder inden for sekunder, når Algo Trading skiftes, så siden spørger ofte. Kaldet er én lille række.
+const POLL_MS = 15_000;
 
 /** Statuslinjen med rigtige data fra MT5-vagten. Uden svar vises den tomme SIGNAL-ONLY-linje. */
 export function Mt5Live() {

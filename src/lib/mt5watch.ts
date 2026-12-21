@@ -1,4 +1,4 @@
-// MT5-vagten: scripts/mt5-watch.mjs på ejerens Mac melder hvert 5. minut, om MT5 kan handle selv. Rene funktioner.
+// MT5-vagten: scripts/mt5-watch.mjs på ejerens Mac melder hvert minut og ved hvert skift i MT5, om MT5 kan handle selv. Rene funktioner.
 // Kun aflæsning: intet her kan slå Algo Trading til eller røre en ordre.
 
 import type { AlertMessage } from "./alerts";
