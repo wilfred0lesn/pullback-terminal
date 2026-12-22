@@ -40,29 +40,10 @@ lipo -create "${SLICES[@]}" -output "$WORK/$BIN"
 # Fjerner lokale symboler, så stier på denne Mac ikke følger med
 strip -x "$WORK/$BIN"
 
-# 2. Ikon: webikonet på macOS' faste form (824 px afrundet plade på 1024 px lærred)
-cat > "$WORK/icon.swift" <<'SWIFT'
-import AppKit
-let a = CommandLine.arguments
-let image = NSImage(contentsOfFile: a[1])!.cgImage(forProposedRect: nil, context: nil, hints: nil)!
-let c = CGContext(data: nil, width: 1024, height: 1024, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-c.interpolationQuality = .high
-let plate = CGRect(x: 100, y: 100, width: 824, height: 824)
-let shape = CGPath(roundedRect: plate, cornerWidth: 185, cornerHeight: 185, transform: nil)
-c.saveGState()
-c.addPath(shape); c.clip()
-c.setFillColor(.black); c.fill(plate)
-// "lille" (16 og 32 px): kun bogstaverne, større, for felterne under dem bliver til grums
-if a.count > 3 { c.draw(image.cropping(to: CGRect(x: 80, y: 28, width: 348, height: 344))!, in: plate.insetBy(dx: 60, dy: 60)) } else { c.draw(image, in: plate) }
-c.restoreGState()
-// Tynd kant, så den sorte plade kan ses på en mørk Dock
-c.addPath(CGPath(roundedRect: plate.insetBy(dx: 2, dy: 2), cornerWidth: 183, cornerHeight: 183, transform: nil))
-c.setStrokeColor(CGColor(srgbRed: 0.2, green: 0.23, blue: 0.26, alpha: 1)); c.setLineWidth(4); c.strokePath()
-try! NSBitmapImageRep(cgImage: c.makeImage()!).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: a[2]))
-SWIFT
-swiftc -sdk "$SDK" "$WORK/icon.swift" -o "$WORK/icon"
-"$WORK/icon" "$ROOT/../public/icons/qs-dots-512.png" "$WORK/icon.png"
-"$WORK/icon" "$ROOT/../public/icons/qs-dots-512.png" "$WORK/icon-lille.png" lille
+# 2. Ikon: tegnes af icon.swift. 16 og 32 px har tykkere kam og større fly
+swiftc -O -sdk "$SDK" "$ROOT/scripts/icon.swift" -o "$WORK/icon"
+"$WORK/icon" "$WORK/icon.png" mac
+"$WORK/icon" "$WORK/icon-lille.png" small
 for s in 16 32 128 256 512; do
   [ $s -le 32 ] && src=icon-lille.png || src=icon.png
   sips -z $s $s "$WORK/$src" --out "$WORK/AppIcon.iconset/icon_${s}x${s}.png" >/dev/null

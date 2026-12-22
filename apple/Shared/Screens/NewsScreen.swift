@@ -1,66 +1,52 @@
-// Nyheder: overskrifter fra serveren. Et tryk åbner kilden i browseren.
+// Nyheder: tid, overskrift og kilde. Et tryk åbner kilden i browseren.
 import SwiftUI
 
 struct NewsScreen: View {
     @EnvironmentObject private var model: AppModel
-    /// nil = alle
-    @State private var ccy: String?
+    /// Tom = alle
+    @State private var ccy = ""
 
     private static let currencies = ["USD", "EUR", "GBP", "JPY", "AUD", "NZD", "CAD", "CHF"]
 
     var body: some View {
-        Page {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    Chip(title: "All", on: ccy == nil) { ccy = nil }
-                    ForEach(Self.currencies, id: \.self) { c in Chip(title: c, on: ccy == c) { ccy = c } }
-                }
-            }
+        Page { size in
             if let news = model.news {
-                TimelineView(.periodic(from: .now, by: 60)) { NewsTiles(news: news, ccy: ccy, now: $0.date) }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    Choice(name: "Currency", options: [("", "All")] + Self.currencies.map { ($0, $0) }, chosen: ccy) { ccy = $0 }.padding(.horizontal, size.width < 620 ? 20 : 32)
+                }
+                .padding(.top, 6)
+                .padding(.bottom, 12)
+                list(news).qsInset()
             } else {
-                NoData(loading: model.notice == nil, notice: model.notice) { Task { await model.refreshNews() } }
+                NoData(loading: model.notice == nil, notice: model.notice, width: size.width) { Task { await model.refreshNews() } }
             }
         }
         .task { if model.news == nil { await model.refreshNews() } }
         .qsScreen(Screen.news.title)
     }
-}
 
-private struct NewsTiles: View {
-    @Environment(\.qsSpace) private var space
-    let news: NewsData
-    let ccy: String?
-    let now: Date
-
-    var body: some View {
-        let items = news.items.filter { n in ccy.map(n.ccy.contains) ?? true }
-        VStack(alignment: .leading, spacing: TileShape.gap) {
-            if let first = items.first {
-                NewsTile(item: first, lead: true, now: now)
-                TileRows(items: Array(items.dropFirst()), perRow: space == .narrow ? 1 : space == .mid ? 2 : 3, weights: space == .mid ? [1.3, 1] : [1.4, 1, 1.15]) {
-                    NewsTile(item: $0, lead: false, now: now)
-                }
-            } else {
-                Tile(padding: 24) {
-                    Text(ccy.map { "No headlines about \($0) right now" } ?? "No headlines right now").qsText(20, .semibold).foregroundStyle(QS.ink)
-                }
+    private func list(_ news: NewsData) -> some View {
+        let items = news.items.filter { ccy.isEmpty || $0.ccy.contains(ccy) }
+        return VStack(alignment: .leading, spacing: 0) {
+            ForEach(items) { n in
+                Hairline()
+                NewsRow(item: n)
             }
+            if items.isEmpty { Text(ccy.isEmpty ? "No headlines right now." : "No headlines about \(ccy) right now.").qsText(17, .medium).padding(.vertical, 24) }
+            Hairline()
             VStack(alignment: .leading, spacing: 4) {
-                Text("Loaded \(Fmt.stamp(Date(timeIntervalSince1970: news.asof / 1000)))")
-                if !news.failed.isEmpty { Text("Did not answer: \(news.failed.joined(separator: ", "))").foregroundStyle(QS.ochre) }
+                Text("Loaded \(Fmt.stamp(Date(timeIntervalSince1970: news.asof / 1000))).").foregroundStyle(QS.dim)
+                if !news.failed.isEmpty { Text("Did not answer: \(news.failed.joined(separator: ", ")).").foregroundStyle(QS.orange) }
             }
-            .qsNum(13).foregroundStyle(QS.mute).padding(.horizontal, 4).padding(.top, 6)
+            .qsText(13)
+            .padding(.top, 14)
         }
     }
 }
 
-private struct NewsTile: View {
+private struct NewsRow: View {
     let item: NewsItem
-    /// Den nyeste overskrift står stort
-    let lead: Bool
-    let now: Date
-    @Environment(\.qsSpace) private var space
+    @Environment(\.qsRoom) private var room
     @State private var over = false
 
     /// Overskrifter kommer udefra: kun almindelige weblinks må åbnes
@@ -74,29 +60,27 @@ private struct NewsTile: View {
             Link(destination: link) { label }
                 .buttonStyle(PressStyle())
                 .onHover { over = $0 }
-                .animation(.easeOut(duration: 0.1), value: over)
                 .accessibilityHint("Opens in the browser")
                 .contextMenu { ShareLink("Share", item: link) }
         } else { label }
     }
 
     private var label: some View {
-        Tile(tint: over ? QS.slate : nil, padding: lead ? 22 : 16) {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(item.title).qsText(lead ? (space == .narrow ? 26 : 36) : 17, lead ? .bold : .semibold)
-                    .foregroundStyle(QS.ink).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: 900, alignment: .leading)
-                Spacer(minLength: 0)
-                HStack(spacing: 9) {
-                    if !item.ccy.isEmpty { Text(item.ccy.joined(separator: " ")).qsText(13, .semibold).foregroundStyle(QS.ink) }
-                    Text(item.src).qsText(13)
-                    Text(Fmt.age(Date(timeIntervalSince1970: item.t / 1000), now: now)).qsNum(13)
-                }
-                .foregroundStyle(QS.mute)
-                .lineLimit(1)
+        let date = Date(timeIntervalSince1970: item.t / 1000), today = Fmt.isoDay(date) == Fmt.isoDay(Date()), wide = room != .narrow
+        return HStack(alignment: .firstTextBaseline, spacing: wide ? 32 : 16) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(Fmt.clock(date)).qsText(wide ? 20 : 17, .semibold)
+                if !today { Text(Fmt.day(Fmt.isoDay(date))).qsText(11, .medium).foregroundStyle(QS.dim) }
             }
+            .frame(width: wide ? 84 : 66, alignment: .leading)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(item.title).qsText(wide ? 20 : 17, .medium).underline(over).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: 820, alignment: .leading)
+                Text(([item.src] + item.ccy).joined(separator: "  ")).qsText(13, .medium).foregroundStyle(QS.dim)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .contentShape(TileShape.shape)
+        .padding(.vertical, 14)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 }

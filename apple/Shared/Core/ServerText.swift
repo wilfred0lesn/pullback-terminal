@@ -94,7 +94,7 @@ enum ServerText {
         (#"Dagen lukker kl\. \#(time) dansk tid\. Handl før da, ellers efter kl\. \#(time) — ikke i rollover-timen\."#,
          "The day closes at $1:$2 Copenhagen time. Trade before then, or after $3:$4, not during the rollover hour."),
         (#"Tidsstop \((\d+) bars\)"#, "Time stop ($1 bars)"),
-        (#"Close krydsede SMA(\d+)"#, "Close crossed SMA$1"),
+        (#"Close krydsede SMA(\d+)"#, "The price closed across its $1-day average."),
         (#"Exit når close ([<>]) ([\d.]+|–) — udløses ved dagens close, hvis kursen holder"#, "Exit when close $1 $2. Triggers at today's close if the price holds."),
         (#"Exit når close ([<>]) ([\d.]+|–)"#, "Exit when close $1 $2"),
         (#"For mange forsøg\. Prøv igen om (\d+) minutter\."#, "Too many attempts. Try again in $1 minutes."),

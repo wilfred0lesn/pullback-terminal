@@ -134,6 +134,7 @@ func fixture(_ name: String) throws -> Dashboard {
         T.equal(ServerText.english("Dagen lukker kl. 23.00 dansk tid. Handl før da, ellers efter kl. 00.00 — ikke i rollover-timen."),
                 "The day closes at 23:00 Copenhagen time. Trade before then, or after 00:00, not during the rollover hour.")
         T.equal(ServerText.english("23.00"), "23:00")
+        for n in [5, 7, 20] { T.equal(ServerText.english("Close krydsede SMA\(n)"), "The price closed across its \(n)-day average.") }
         T.equal(ServerText.english("Ingen åbne positioner"), "No open positions")
         T.equal(Section<Int>.empty(reason: "no_signals", message: "").text, "No new signals")
         T.equal(Section<Int>.error(code: "nyt", message: "").text, "Not available (nyt)")
@@ -202,6 +203,77 @@ struct Golden: Decodable {
             T.equal([p?.short, p?.fix], [c.problem.map { ServerText.english($0.short) }, c.problem.map { ServerText.english($0.fix) }], "nr. \(n)")
         }
         for c in g.days { T.equal(isTradingDay(Date(timeIntervalSince1970: c.ms / 1000)), c.trading, "\(c.ms)") }
+    }
+}
+
+@MainActor func prefillTests() async {
+    let now = Date(timeIntervalSince1970: 1_797_900_000)
+    /// Konto på 10.000 med 5 % om dagen og gulv i 9.000. Serveren trækker selv åben risiko fra.
+    func limits(start: Double = 9640, value: Double = 9640, risk: Double = 0) -> LossLimits {
+        LossLimits(dayStartBalanceUsd: start, dayStartDk: "23.00", currentValueUsd: value, dailyLossLimitUsd: 500, dailyLossFloorUsd: start - 500, dailyLossRoomUsd: value - start + 500, maxLossFloorUsd: 9000,
+                   maxLossRoomUsd: value - 9000, openRiskUsd: risk, dailyLossRoomAtStopsUsd: value - start + 500 - risk, maxLossRoomAtStopsUsd: value - 9000 - risk, includesFloating: false, captions: [])
+    }
+    func account(_ id: String, _ l: Section<LossLimits>) -> DashboardAccount {
+        let none = "x"
+        return DashboardAccount(id: id, name: id, phase: "", accType: "", buffer: .error(code: "internal", message: none), limits: l, pass: .error(code: "internal", message: none), positions: .ok([]), signals: .ok([]))
+    }
+    func calc(_ l: LossLimits, risk: Double) -> LotCalc.Result? {
+        LotCalc.calc(.init(sym: "EURUSD", side: 1, entry: 1.085, stopPips: 50, riskUsd: risk, usdPerUnit: 1, balance: CalcPrefill.balance(l), acctSize: 10000, lostToday: CalcPrefill.lostToday(l)))
+    }
+    await T.run("beregner: allerede tabt i dag") {
+        let l = limits(value: 9240)
+        T.equal(CalcPrefill.lostToday(l), 400)
+        // 100 $ tilbage: 150 $ i risiko var "ok", da feltet stod til 0
+        T.equal(calc(l, risk: 150)?.dayRoom, 100)
+        T.equal(calc(l, risk: 150)?.status, .breach)
+    }
+    await T.run("beregner: åbne stop tæller med i dagens tab og i pladsen til gulvet") {
+        let l = limits(risk: 420)
+        T.equal(CalcPrefill.lostToday(l), 420)
+        T.equal(CalcPrefill.balance(l), 9220)
+        T.equal(calc(l, risk: 100)?.dayRoom, l.dailyLossRoomAtStopsUsd)
+        T.equal(calc(l, risk: 100)?.totalRoom, l.maxLossRoomAtStopsUsd)
+        T.equal(calc(l, risk: 100)?.status, .breach)
+        // Gulvet er tættest på: 300 $ ned til gulvet, 250 $ på spil
+        let low = limits(start: 9300, value: 9300, risk: 250)
+        T.equal(calc(low, risk: 100)?.totalRoom, 50)
+        T.equal(calc(low, risk: 100)?.status, .breach)
+    }
+    await T.run("beregner: foran i dag giver ikke ekstra plads") {
+        T.equal(CalcPrefill.lostToday(limits(value: 9940)), 0)
+        T.equal(CalcPrefill.lostToday(limits(value: 9940, risk: 100)), 0)
+        T.equal(CalcPrefill.lostToday(limits(value: 9740, risk: 150)), 50)
+        T.equal(CalcPrefill.text(nil, account: "a", server: 0), "0", "et kendt nul vises")
+    }
+    await T.run("beregner: manglende og gamle tal giver tomt felt og en grund") {
+        let bad = CalcPrefill.source(account("a", .error(code: "not_computable", message: "Afventer serverens måling")), updated: now, now: now)
+        T.check(bad.limits == nil, "fejl må ikke give tal")
+        T.equal(bad.reason, "The server has no loss limits for this account: Waiting for the server's measurement.")
+        T.equal(CalcPrefill.text(nil, account: "a", server: bad.limits.map(CalcPrefill.lostToday)), "")
+        T.check(Fmt.parseMoney("") == nil, "et tomt felt må ikke læses som 0")
+        T.equal(CalcPrefill.source(nil, updated: now, now: now).reason, "No account numbers are loaded.")
+        T.equal(CalcPrefill.source(account("a", .ok(limits())), updated: nil, now: now).reason, "No account numbers are loaded.")
+        let a = account("a", .ok(limits()))
+        T.check(CalcPrefill.source(a, updated: now.addingTimeInterval(-300), now: now).limits != nil, "300 s er ikke gammelt")
+        let old = CalcPrefill.source(a, updated: now.addingTimeInterval(-301), now: now)
+        T.check(old.limits == nil, "gamle tal må ikke bruges")
+        T.equal(old.reason, "The server's numbers are old.")
+    }
+    await T.run("beregner: egen værdi beholdes, men følger ikke med til en anden konto") {
+        let mine = CalcPrefill.Edit(account: "a", text: "250")
+        T.equal(CalcPrefill.text(nil, account: "a", server: 78), "78")
+        T.equal(CalcPrefill.text(nil, account: "a", server: 120.5), "120.50", "følger serveren, før der er rettet")
+        T.equal(CalcPrefill.text(mine, account: "a", server: 300), "250", "nyt servertal retter ikke brugerens")
+        T.equal(CalcPrefill.text(mine, account: "a", server: nil), "250")
+        T.equal(CalcPrefill.text(.init(account: "a", text: ""), account: "a", server: 300), "", "et slettet felt fyldes ikke ud igen")
+        T.equal(CalcPrefill.text(mine, account: "b", server: 40), "40")
+        T.equal(CalcPrefill.text(mine, account: "b", server: nil), "")
+    }
+    await T.run("grænsen er nået ved præcis nul") {
+        T.check(account("a", .ok(limits(value: 9140))).limitReached, "dagens grænse")
+        T.check(account("a", .ok(limits(start: 9100, value: 9000))).limitReached, "gulvet")
+        T.check(!account("a", .ok(limits(value: 9141))).limitReached, "1 $ tilbage")
+        T.check(!account("a", .error(code: "internal", message: "x")).limitReached, "ukendt er ikke nået")
     }
 }
 

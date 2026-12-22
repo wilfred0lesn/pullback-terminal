@@ -3,20 +3,21 @@ import SwiftUI
 
 struct CalculatorScreen: View {
     @EnvironmentObject private var model: AppModel
-    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.dynamicTypeSize) private var type
 
     @State private var sym = "EURUSD"
     @State private var side = 1
     @State private var entry = ""
     @State private var pips = ""
     @State private var rate = ""
-    @State private var lost = "0"
-    // nil = følg den valgte konto; tekst = brugeren har selv skrevet
-    @State private var balance: String?
+    // nil = følg den valgte konto; ellers har brugeren selv skrevet
+    @State private var lost: CalcPrefill.Edit?
+    @State private var balance: CalcPrefill.Edit?
     @State private var size: String?
     @State private var risk: String?
     @State private var dayPct: Double?
-    @State private var signalId: String?
+    /// Hentningen, der er blevet for gammel, mens skærmen stod åben
+    @State private var expired: Date?
     @FocusState private var focus: Field?
 
     private enum Field: Hashable, CaseIterable { case entry, pips, rate, balance, size, risk, lost }
@@ -24,10 +25,14 @@ struct CalculatorScreen: View {
     private var pair: Pair { Pairs.find(sym) ?? Pairs.all[0] }
     private var buffer: AccountBuffer? { model.selectedAccount?.buffer.value }
 
-    private var balanceText: String { balance ?? buffer.map { Self.plain($0.balanceUsd) } ?? "" }
-    private var sizeText: String { size ?? buffer.map { Self.plain($0.acctSize) } ?? "" }
+    private var server: CalcPrefill.Source {
+        CalcPrefill.source(model.selectedAccount, updated: model.lastUpdated, now: expired != nil && expired == model.lastUpdated ? .distantFuture : Date())
+    }
+    private var lostText: String { CalcPrefill.text(lost, account: model.selectedAccount?.id, server: server.limits.map(CalcPrefill.lostToday)) }
+    private var balanceText: String { CalcPrefill.text(balance, account: model.selectedAccount?.id, server: server.limits.map(CalcPrefill.balance)) }
+    private var sizeText: String { size ?? buffer.map { CalcPrefill.plain($0.acctSize) } ?? "" }
     private var riskText: String {
-        risk ?? buffer.map { Self.plain($0.riskPerNewTradeUsd) } ?? Fmt.parseMoney(sizeText).map { Self.plain($0 * 0.005) } ?? ""
+        risk ?? buffer.map { CalcPrefill.plain($0.riskPerNewTradeUsd) } ?? Fmt.parseMoney(sizeText).map { CalcPrefill.plain($0 * 0.005) } ?? ""
     }
     /// Kontoens egne lofter, når serveren kender dem; ellers standard 5 % og 10 %
     private var accountDayPct: Double? {
@@ -44,7 +49,7 @@ struct CalculatorScreen: View {
 
     private var result: LotCalc.Result? {
         guard let e = Fmt.parse(entry), let p = Fmt.parse(pips), let r = Fmt.parseMoney(riskText), let b = Fmt.parseMoney(balanceText),
-              let s = Fmt.parseMoney(sizeText), let l = Fmt.parseMoney(lost),
+              let s = Fmt.parseMoney(sizeText), let l = Fmt.parseMoney(lostText),
               let usd = LotCalc.usdPerUnitFromPrice(sym, e) ?? Fmt.parse(rate) else { return nil }
         return LotCalc.calc(.init(sym: sym, side: side, entry: e, stopPips: p, riskUsd: r, usdPerUnit: usd, balance: b, acctSize: s,
                                   dayLossPct: usedDayPct, maxLossPct: maxPct, lostToday: l))
@@ -52,26 +57,35 @@ struct CalculatorScreen: View {
 
     var body: some View {
         GeometryReader { g in
-            let wide = g.size.width >= 820
-            Page(maxWidth: 1180) {
-                if wide {
-                    TileRow {
-                        inputs.tileWeight(1.5)
-                        output
-                    }
-                } else {
-                    inputs
-                    output
+            let narrow = g.size.width < 620
+            VStack(spacing: 0) {
+                // På iPhone står svaret fast øverst, så det kan ses, mens du taster
+                if narrow {
+                    answer(g.size.width).padding(.bottom, 14)
+                    Hairline()
                 }
+                Page { size in
+                    if !narrow { answer(size.width) }
+                    VStack(alignment: .leading, spacing: 26) {
+                        inputs(narrow ? 2 : size.width < 960 ? 3 : 4)
+                        if let r = result { SpecSheet(items: sheet(r)) }
+                        Text("Check the price in MT5 before you order. Swap and commission are not in the risk at the stop.").qsText(13).foregroundStyle(QS.dim).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.top, narrow ? 16 : 40)
+                    .qsInset()
+                }
+                #if os(iOS)
+                .scrollDismissesKeyboard(.interactively)
+                #endif
             }
-            #if os(iOS)
-            .scrollDismissesKeyboard(.interactively)
-            #endif
-            // På smal skærm følger resultatet med, mens du taster
-            .safeAreaInset(edge: .bottom, spacing: 0) { if !wide { bar } }
         }
         .qsScreen(Screen.calculator.title)
-        .onChange(of: model.selectedAccount?.id) { balance = nil; size = nil; risk = nil; dayPct = nil }
+        .onChange(of: model.selectedAccount?.id) { lost = nil; balance = nil; size = nil; risk = nil; dayPct = nil }
+        .task(id: model.lastUpdated) {
+            guard let at = model.lastUpdated else { return }
+            try? await Task.sleep(for: .seconds(max(0, CalcPrefill.staleSeconds - Date().timeIntervalSince(at)) + 0.1))
+            if !Task.isCancelled { expired = at }
+        }
         #if os(iOS)
         .toolbar {
             // Taltastaturet har ingen retur-tast
@@ -83,79 +97,118 @@ struct CalculatorScreen: View {
         #endif
     }
 
+    // MARK: Svaret
+
+    private func answer(_ width: CGFloat) -> some View {
+        let r = result, wide = width >= 620, bad = r.map { $0.status != .ok } ?? false
+        // Mens tastaturet er fremme på iPhone, fylder svaret mindre
+        let small = !wide && focus != nil
+        let lots = Verdict(word: r.map { Fmt.lots($0.lots) } ?? "Lots", sentence: "", urgent: r?.status == .breach || r?.status == .tooSmall)
+        let word = HStack(alignment: .lastTextBaseline, spacing: 10) {
+            VerdictWord(verdict: lots, size: wide ? min(172, width * 0.115) : width * (small ? 0.14 : 0.24)).opacity(r == nil ? 0.5 : 1)
+            if r != nil { Text("lots").qsText(wide ? 26 : 20, .semibold) }
+        }
+        .accessibilityElement(children: .combine)
+        let text = VStack(alignment: .leading, spacing: 4) {
+            if let r {
+                Text("\(Fmt.side(side)) \(sym), stop at \(Fmt.price(r.stopPx, digits: pair.digits)).").qsText(wide ? 20 : 15, .medium)
+                Text(Self.verdict(r.status)).qsText(wide ? 20 : 15, .medium).foregroundStyle(bad ? QS.orange : QS.dim)
+            } else if let missing {
+                Text(missing).qsText(wide ? 20 : 15, .medium).foregroundStyle(QS.orange)
+            } else {
+                Text("Fill in every empty field to see how many lots to trade.").qsText(wide ? 20 : 15, .medium)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        return VStack(alignment: .leading, spacing: wide ? 34 : 14) {
+            if wide {
+                HStack(alignment: .lastTextBaseline, spacing: 0) {
+                    word.frame(width: width * VerdictView.split - 32, alignment: .leading)
+                    text.frame(maxWidth: .infinity, alignment: .leading)
+                }
+            } else {
+                word
+                text
+            }
+            if let r, !small { RoomTape(room: min(r.dayRoom, r.totalRoom), daily: r.dayRoom <= r.totalRoom, risk: r.riskUsd, gap: r.gapLoss) }
+        }
+        .padding(.top, wide ? 22 : 14)
+        .padding(.horizontal, wide ? 32 : 20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func sheet(_ r: LotCalc.Result) -> [Spec] {
+        [Spec("Stop price", Fmt.price(r.stopPx, digits: pair.digits)), Spec("Risk at the stop, \(Fmt.pct(r.riskPct, digits: 2))", QS.money(r.riskUsd)), Spec("Value per pip", QS.money(r.pipUsd)),
+         Spec("Loss in a gap, 2.2R", QS.money(r.gapLoss)), Spec("Room today if every stop is hit", QS.money(r.dayRoom)), Spec("Room to the floor if every stop is hit", QS.money(r.totalRoom))]
+    }
+
     // MARK: Felter
 
-    private var inputs: some View {
-        VStack(spacing: TileShape.gap) {
-            group("Trade") {
-                if let all = model.dashboard?.signals.value, !all.isEmpty {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Fill in from a signal").qsText(13).foregroundStyle(QS.text)
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) { ForEach(all) { signalButton($0) } }
-                        }
+    private func inputs(_ columns: Int) -> some View {
+        VStack(alignment: .leading, spacing: 22) {
+            if let all = model.dashboard?.signals.value, !all.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Fill in from a signal").qsText(13, .medium).foregroundStyle(QS.dim)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 24) { ForEach(all) { signalButton($0) } }
                     }
-                }
-                pairOf(
-                    labeled("Pair") {
-                        Picker("Pair", selection: Binding(get: { sym }, set: pick)) { ForEach(Pairs.all) { Text($0.sym).tag($0.sym) } }
-                            .labelsHidden()
-                            .pickerStyle(.menu)
-                            .tint(QS.ink)
-                    },
-                    labeled("Direction") {
-                        Picker("Direction", selection: $side) { Text("Buy").tag(1); Text("Sell").tag(-1) }
-                            .labelsHidden()
-                            .pickerStyle(.segmented)
-                    }
-                )
-                pairOf(field("Entry price", $entry, .entry), field("Stop in pips", $pips, .pips))
-                if needsRate {
-                    field("Dollars for 1 \(pair.quote)", $rate, .rate, hint: rateHint)
                 }
             }
-            group("Account", aside: model.selectedAccount?.name) {
-                if buffer == nil, let s = model.selectedAccount?.buffer, let m = s.text {
-                    SectionMessage(text: m, isError: s.isError)
-                    Text("Type the numbers yourself.").qsText(14)
-                }
-                pairOf(field("Balance in $", bind($balance, balanceText), .balance), field("Account size in $", bind($size, sizeText), .size))
-                pairOf(field("Risk in $", bind($risk, riskText), .risk), labeled("Risk as % of account") {
-                    HStack(spacing: 6) {
-                        ForEach([0.25, 0.5, 1], id: \.self) { p in
-                            Chip(title: Fmt.pct(p, digits: p == 0.25 ? 2 : p == 0.5 ? 1 : 0), stretch: true) {
-                                if let s = Fmt.parseMoney(sizeText) { risk = Self.plain(s * p / 100) }
-                            }
-                            .disabled((Fmt.parseMoney(sizeText) ?? 0) <= 0)
+            if buffer == nil, let s = model.selectedAccount?.buffer { Missing("Buffer", s) }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 24, alignment: .topLeading), count: type.isAccessibilitySize ? 1 : columns), alignment: .leading, spacing: 20) {
+                labeled("Pair") {
+                    Menu {
+                        Picker("Pair", selection: Binding(get: { sym }, set: pick)) { ForEach(Pairs.all) { Text($0.sym).tag($0.sym) } }.pickerStyle(.inline).labelsHidden()
+                    } label: {
+                        HStack(spacing: 7) {
+                            Text(sym).qsText(20, .semibold)
+                            Image(systemName: "chevron.down").qsText(12, .bold).foregroundStyle(QS.dim)
                         }
+                        .foregroundStyle(QS.bone)
+                        .contentShape(Rectangle())
                     }
-                })
-                pairOf(field("Lost today in $", $lost, .lost, hint: serverRoom), labeled("Daily loss limit") {
-                    Picker("Daily loss limit", selection: Binding(get: { usedDayPct }, set: { dayPct = $0 })) {
-                        ForEach(dayOptions, id: \.self) { Text(Fmt.pct($0, digits: $0 == $0.rounded() ? 0 : 1)).tag($0) }
+                    .menuStyle(.button)
+                    .buttonStyle(.plain)
+                    .menuIndicator(.hidden)
+                    .accessibilityLabel("Pair: \(sym)")
+                }
+                labeled("Direction") { Choice(name: "Direction", options: [(1, "Buy"), (-1, "Sell")], chosen: side) { side = $0 } }
+                field("Entry price", $entry, .entry)
+                field("Stop in pips", $pips, .pips)
+                if needsRate { field("Dollars for 1 \(pair.quote)", $rate, .rate, hint: rateHint) }
+                field("Risk in $", bind($risk, riskText), .risk)
+                labeled("Risk as % of account") {
+                    Choice(name: "Risk as percent of account", options: [(0.25, "0.25"), (0.5, "0.5"), (1.0, "1")], chosen: chosenRisk) { p in
+                        if let s = Fmt.parseMoney(sizeText) { risk = CalcPrefill.plain(s * p / 100) }
                     }
-                    .labelsHidden()
-                    .pickerStyle(.segmented)
-                })
+                    .disabled((Fmt.parseMoney(sizeText) ?? 0) <= 0)
+                }
+                field("Lost today in $", edit($lost, lostText), .lost, hint: hint(lost), reset: reset($lost))
+                labeled("Daily loss limit in %") { Choice(name: "Daily loss limit in percent", options: dayOptions.map { ($0, Fmt.number($0, digits: $0 == $0.rounded() ? 0 : 1)) }, chosen: usedDayPct) { dayPct = $0 } }
+                field("Balance in $", edit($balance, balanceText), .balance, hint: hint(balance), reset: reset($balance))
+                field("Account size in $", bind($size, sizeText), .size)
             }
         }
     }
 
-    private func group(_ title: String, aside: String? = nil, @ViewBuilder _ content: () -> some View) -> some View {
-        Tile {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(title).qsText(17, .semibold).foregroundStyle(QS.ink).accessibilityAddTraits(.isHeader)
-                    Spacer(minLength: 8)
-                    if let aside { Text(aside).qsText(14).foregroundStyle(QS.mute) }
-                }
-                content()
-            }
-        }
+    /// Hvilken procent beløbet svarer til, hvis det er en af de tre
+    private var chosenRisk: Double? {
+        guard let s = Fmt.parseMoney(sizeText), let r = Fmt.parseMoney(riskText) else { return nil }
+        return [0.25, 0.5, 1].first { abs(s * $0 / 100 - r) < 0.005 }
     }
-
     private var dayOptions: [Double] { Array(Set([5, 3, accountDayPct ?? 5])).sorted(by: >) }
-    private var serverRoom: String { model.selectedAccount?.limits.value.map { "Include open trades. Server: \(QS.money($0.dailyLossRoomUsd)) left" } ?? "Include open trades" }
+    /// Uden dagens tab og saldoen kan ingen sige, om handlen holder sig inden for grænserne
+    private var missing: String? {
+        let empty = [lostText.isEmpty ? "what you have lost today" : nil, balanceText.isEmpty ? "your balance" : nil].compactMap { $0 }
+        return empty.isEmpty ? nil : "The loss limits cannot be checked. \(server.reason.map { "\($0) " } ?? "")Type \(empty.joined(separator: " and "))."
+    }
+    private func own(_ e: CalcPrefill.Edit?) -> Bool { e != nil && e?.account == model.selectedAccount?.id }
+    private func hint(_ e: CalcPrefill.Edit?) -> String { !own(e) && server.limits != nil ? "From the server, counts open trades at their stops." : "Count open trades at their stops." }
+    private func edit(_ e: Binding<CalcPrefill.Edit?>, _ shown: String) -> Binding<String> {
+        Binding(get: { shown }, set: { if $0 != shown { e.wrappedValue = .init(account: model.selectedAccount?.id, text: $0) } })
+    }
+    /// Kun når brugeren har rettet feltet, og serveren har et brugbart tal
+    private func reset(_ e: Binding<CalcPrefill.Edit?>) -> (() -> Void)? { own(e.wrappedValue) && server.limits != nil ? { e.wrappedValue = nil } : nil }
     private var rateHint: String {
         ["JPY", "CHF", "CAD"].contains(pair.quote) ? "1 divided by the USD\(pair.quote) price in MT5" : "The \(pair.quote)USD price in MT5"
     }
@@ -166,150 +219,52 @@ struct CalculatorScreen: View {
             side = s.side
             entry = Fmt.price(s.entryRef, digits: s.digits)
             pips = Fmt.price(s.dist / s.pip, digits: 1) // samme decimaltegn som kursen
-            signalId = s.id
         } label: {
-            HStack(spacing: 8) { SideTag(side: s.side, size: 14); Text(s.sym).qsText(14, .medium).foregroundStyle(QS.ink) }
-                .padding(.horizontal, 12)
-                .frame(minHeight: 44)
-                .background(QS.line, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(signalId == s.id ? QS.side(s.side) : .clear, lineWidth: 1.5))
-                .contentShape(Rectangle())
+            (Text(Fmt.side(s.side)).foregroundStyle(QS.side(s.side)) + Text(" \(s.sym)")).qsText(17, .semibold).frame(minHeight: 44)
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel("Fill in \(Fmt.side(s.side).lowercased()) \(s.sym)")
     }
 
     /// Nyt par: den gamle kurs og det gamle stop gælder ikke længere
-    private func pick(_ s: String) { sym = s; entry = ""; pips = ""; rate = ""; signalId = nil }
+    private func pick(_ s: String) { sym = s; entry = ""; pips = ""; rate = "" }
 
     private func bind(_ own: Binding<String?>, _ shown: String) -> Binding<String> { Binding(get: { shown }, set: { if $0 != shown { own.wrappedValue = $0 } }) }
 
-    private func pairOf(_ a: some View, _ b: some View) -> some View {
-        // Ved meget stor skrift er der ikke plads til to felter ved siden af hinanden
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(alignment: .top, spacing: 14))
-        return layout { a; b }.fixedSize(horizontal: false, vertical: true)
-    }
-
-    private func labeled(_ title: String, @ViewBuilder _ content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).qsText(13).foregroundStyle(QS.text).lineLimit(1).minimumScaleFactor(0.85)
-            content().frame(minHeight: 44)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func field(_ title: String, _ text: Binding<String>, _ id: Field, hint: String? = nil) -> some View {
-        labeled(title) {
-            VStack(alignment: .leading, spacing: 5) {
-                TextField(title, text: text, prompt: Text("0").foregroundStyle(QS.mute.opacity(0.5)))
-                    .textFieldStyle(.plain)
-                    .qsNum(18, .medium)
-                    .foregroundStyle(QS.ink)
-                    .focused($focus, equals: id)
-                    .onSubmit { next(id) }
-                    .submitLabel(.next)
-                    #if os(iOS)
-                    .keyboardType(.decimalPad)
-                    #endif
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: 44)
-                    .background(QS.bg, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(focus == id ? QS.slate : QS.line2))
-                if let hint { Text(hint).qsText(12).foregroundStyle(QS.mute).fixedSize(horizontal: false, vertical: true) }
+    /// Navnet, værdien og en streg under. Stregen lyser op, når feltet er aktivt.
+    private func labeled(_ title: String, on: Bool = false, hint: String? = nil, reset: (() -> Void)? = nil, @ViewBuilder _ content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).qsText(13, .medium).foregroundStyle(QS.dim).lineLimit(1).minimumScaleFactor(0.85)
+            content().frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            Rectangle().fill(on ? QS.bone : QS.rule).frame(height: on ? 1.5 : 1)
+            if let hint { Text(hint).qsText(12).foregroundStyle(QS.dim).fixedSize(horizontal: false, vertical: true).padding(.top, 5) }
+            if let reset {
+                Button(action: reset) { Text("Use server value").qsText(13, .semibold).underline().frame(minHeight: 44).contentShape(Rectangle()) }
+                    .buttonStyle(PressStyle())
+                    .accessibilityLabel("Use server value for \(title)")
             }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+
+    private func field(_ title: String, _ text: Binding<String>, _ id: Field, hint: String? = nil, reset: (() -> Void)? = nil) -> some View {
+        labeled(title, on: focus == id, hint: hint, reset: reset) {
+            // Et gråt 0 kunne læses som "intet tabt"
+            TextField(title, text: text, prompt: Text(id == .lost || id == .balance ? "Missing" : "0").foregroundStyle(QS.dim.opacity(0.8)))
+                .textFieldStyle(.plain)
+                .qsText(20, .semibold)
+                .focused($focus, equals: id)
+                .onSubmit { next(id) }
+                .submitLabel(.next)
+                #if os(iOS)
+                .keyboardType(.decimalPad)
+                #endif
         }
     }
 
     private func next(_ id: Field) {
         let order = Field.allCases.filter { $0 != .rate || needsRate }
         focus = order.firstIndex(of: id).flatMap { $0 + 1 < order.count ? order[$0 + 1] : nil }
-    }
-
-    // MARK: Resultat
-
-    @ViewBuilder private var output: some View {
-        if let r = result {
-            Tile(tint: r.status == .ok ? nil : Self.color(r.status), padding: 22) {
-                VStack(alignment: .leading, spacing: 20) {
-                    Split(align: .center) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack(alignment: .firstTextBaseline, spacing: 7) {
-                                Text(Fmt.lots(r.lots)).qsNum(56, .bold).foregroundStyle(QS.ink)
-                                Text("lots").qsText(20).foregroundStyle(QS.text)
-                            }
-                            HStack(spacing: 7) { SideTag(side: side); Text(sym).qsText(15, .semibold).foregroundStyle(QS.ink) }
-                        }
-                    } b: { ring(r) }
-                    Note(symbol: Self.symbol(r.status), text: Self.verdict(r.status), color: Self.color(r.status))
-                    VStack(spacing: 12) {
-                        ValueRow(label: "Stop price", value: Fmt.price(r.stopPx, digits: pair.digits))
-                        ValueRow(label: "Risk at the stop", value: "\(QS.money(r.riskUsd)), \(Fmt.pct(r.riskPct, digits: 2))")
-                        ValueRow(label: "Value per pip", value: QS.money(r.pipUsd))
-                        ValueRow(label: "Loss in a gap (2.2R)", value: QS.money(r.gapLoss))
-                        ValueRow(label: "Room today", value: QS.money(r.dayRoom))
-                        ValueRow(label: "Room in total", value: QS.money(r.totalRoom))
-                    }
-                    foot
-                }
-            }
-        } else {
-            Tile(padding: 22) {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("How many lots?").qsText(28, .bold).foregroundStyle(QS.ink)
-                    Text("Fill in every field with a number above 0.").qsText(16).fixedSize(horizontal: false, vertical: true)
-                    foot
-                }
-            }
-        }
-    }
-
-    /// Hvor stor en del af den mindste plads stoppet bruger. Dæmpet: ved et gap.
-    @ViewBuilder private func ring(_ r: LotCalc.Result) -> some View {
-        let room = min(r.dayRoom, r.totalRoom)
-        if room > 0 {
-            let share = r.riskUsd / room
-            RingGauge(share: share, outline: r.gapLoss / room, color: r.status == .breach ? QS.down : r.status == .ok ? QS.calm : QS.ochre, line: 9) {
-                VStack(spacing: 0) {
-                    Text(Fmt.share(share)).qsNum(20, .bold).foregroundStyle(QS.ink).lineLimit(1).minimumScaleFactor(0.5)
-                    Text("of room").qsText(12).foregroundStyle(QS.text)
-                }
-            }
-            .frame(width: 104, height: 104)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("The stop uses \(Fmt.share(share)) of the room you have left")
-        }
-    }
-
-    private var foot: some View {
-        Text("Check the price in MT5 before you order. Swap and commission are not in the risk at the stop.").qsText(13).foregroundStyle(QS.mute).fixedSize(horizontal: false, vertical: true)
-    }
-
-    @ViewBuilder private var bar: some View {
-        if let r = result {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text("\(Fmt.lots(r.lots)) lots").qsNum(22, .bold).foregroundStyle(QS.ink)
-                Spacer(minLength: 0)
-                Text(Self.short(r.status)).qsText(14, .semibold).foregroundStyle(Self.color(r.status))
-            }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 13)
-            .qsFloating()
-            .padding(.horizontal, 14)
-            .padding(.bottom, 8)
-            .accessibilityElement(children: .combine)
-        }
-    }
-
-    private static func color(_ s: LotCalc.Status) -> Color { s == .ok ? QS.up : s == .breach ? QS.down : QS.ochre }
-    private static func symbol(_ s: LotCalc.Status) -> String { s == .ok ? "checkmark.circle.fill" : s == .breach ? "xmark.octagon.fill" : "exclamationmark.triangle.fill" }
-
-    private static func short(_ s: LotCalc.Status) -> String {
-        switch s {
-        case .ok: "Within both limits"
-        case .gap: "A gap can break the limit"
-        case .breach: "Can break a loss limit"
-        case .tooSmall: "Below the smallest lot"
-        }
     }
 
     private static func verdict(_ s: LotCalc.Status) -> String {
@@ -324,6 +279,52 @@ struct CalculatorScreen: View {
     // MARK: Tal
 
     private static func round4(_ x: Double) -> Double { (x * 10_000).rounded() / 10_000 }
-    /// Uden tusindpunktum, så teksten kan rettes direkte
-    private static func plain(_ x: Double) -> String { Fmt.number(x, digits: x == x.rounded() ? 0 : 2, grouped: false) }
+}
+
+/// Pladsen, der er tilbage, på en lige skala: grænsen til venstre, kontoen nu til højre, og hvor stoppet og et gap ville efterlade den.
+private struct RoomTape: View {
+    let room: Double
+    let daily: Bool
+    let risk: Double
+    let gap: Double
+
+    private nonisolated static func at(_ v: Double, of room: Double) -> Double { room > 0 ? max(0, min(1, v / room)) : 0 }
+
+    var body: some View {
+        VStack(spacing: 5) {
+            Canvas { c, s in
+                let mid = s.height / 2, size: CGFloat = 6, plane = s.width - AircraftMark.nose * size
+                func x(_ v: Double) -> CGFloat { 1.5 + CGFloat(Self.at(v, of: room)) * (plane - 1.5) }
+                if room > 0 {
+                    let raw = room / 40, ten = pow(10, Foundation.floor(log10(raw))), step = ten * ([1, 2, 5].first { $0 * ten >= raw } ?? 10)
+                    for k in 1...80 {
+                        let v = Double(k) * step, h: CGFloat = k % 10 == 0 ? 9 : 4.5
+                        guard x(v) < plane - AircraftMark.tail * size - 4 else { break }
+                        c.fill(Path(CGRect(x: x(v) - 0.5, y: mid - h, width: 1, height: h * 2)), with: .color(QS.bone.opacity(v <= room - risk ? 0.34 : 0.9)))
+                    }
+                }
+                c.fill(Path(CGRect(x: 0, y: mid - 12, width: 3, height: 24)), with: .color(QS.orange))
+                if room > gap { c.fill(Path(CGRect(x: x(room - gap) - 0.75, y: mid - 12, width: 1.5, height: 24)), with: .color(QS.bone)) }
+                if room > risk { c.fill(Path(CGRect(x: x(room - risk) - 1.5, y: mid - 12, width: 3, height: 24)), with: .color(QS.bone)) }
+                c.fill(AircraftMark.path(at: CGPoint(x: plane, y: mid), size: size), with: .color(room > 0 ? QS.bone : QS.orange))
+            }
+            .frame(height: 26)
+            TapeLabels {
+                label(daily ? "Day limit" : "Floor", nil, QS.orange).layoutValue(key: Spot.self, value: 0)
+                label("After a gap", room - gap, room > gap ? QS.dim : QS.orange).layoutValue(key: Spot.self, value: Self.at(room - gap, of: room))
+                label("After the stop", room - risk, room > risk ? QS.dim : QS.orange).layoutValue(key: Spot.self, value: Self.at(room - risk, of: room))
+                label("Room left", room, room > 0 ? QS.dim : QS.orange).layoutValue(key: Spot.self, value: 1)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Room left with open trades at their stops \(QS.money(room)). After the stop \(QS.money(room - risk)). After a gap \(QS.money(room - gap)).")
+    }
+
+    private func label(_ name: String, _ value: Double?, _ color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(QS.money(value ?? 0)).qsText(13, .semibold)
+            Text(name).qsText(11, .medium).foregroundStyle(color)
+        }
+        .fixedSize()
+    }
 }

@@ -9,6 +9,7 @@ DispatchQueue.global().asyncAfter(deadline: .now() + 60) { print("FEJL: testene 
 await modelTests()
 await formatTests()
 await lotTests()
+await prefillTests()
 await apiTests()
 await alertTests()
 await appModelTests()

@@ -1,96 +1,84 @@
-// Konti: saldo, tabsplads og chance øverst, så positioner og tallene bag.
+// Konti: figuren i fuld højde og alle tallene bag som et datablad.
 import SwiftUI
 
 struct AccountsScreen: View {
     @EnvironmentObject private var model: AppModel
 
     var body: some View {
-        Page {
+        Page { size in
             if let d = model.dashboard {
-                if d.accounts.value == nil {
-                    MessageTile(title: "Account", text: d.accounts.text ?? "", isError: d.accounts.isError)
-                } else if let a = model.selectedAccount {
-                    AccountTiles(a: a)
-                } else {
-                    MessageTile(title: "Account", text: "There are no accounts yet.")
+                TimelineView(.periodic(from: .now, by: 15)) { t in
+                    AccountFigure(accounts: d.accounts, account: model.selectedAccount, old: model.lastUpdated.map { t.date.timeIntervalSince($0) > Todo.staleSeconds } ?? true,
+                                  height: size.width < 620 ? max(400, min(520, size.height * 0.72)) : max(420, min(620, size.height * 0.66)))
+                }
+                .padding(.top, 8)
+                if let a = model.selectedAccount {
+                    VStack(alignment: .leading, spacing: 26) {
+                        SpecSheet(items: Self.sheet(a))
+                        AccountNotes(account: a)
+                    }
+                    .padding(.top, 10)
+                    .qsInset()
                 }
             } else {
-                NoData(loading: model.loading, notice: model.notice) { Task { await model.refresh() } }
+                NoData(loading: model.loading, notice: model.notice, width: size.width) { Task { await model.refresh() } }
             }
         }
         .qsScreen(Screen.accounts.title)
     }
+
+    /// Alle beløb er serverens
+    static func sheet(_ a: DashboardAccount) -> [Spec] {
+        var s: [Spec] = []
+        let b = a.buffer.value, l = a.limits.value
+        if let b {
+            s += [Spec("Balance", QS.money(b.balanceUsd)), Spec("In open trades now", QS.money(b.floatingUsd, plus: true)), Spec("Account size", QS.money(b.acctSize))]
+            if let n = b.needToTargetUsd { s.append(Spec("Left to the target", QS.money(n))) }
+            s += [Spec("Risk per new trade", QS.money(b.riskPerNewTradeUsd)), Spec("Trades open", "\(b.slotsUsed) of \(b.maxOpen)"), Spec("Risk in open trades", QS.money(b.openRiskUsd))]
+        }
+        if let l {
+            s += [Spec("Room today", QS.money(l.dailyLossRoomUsd)), Spec("Room today if every stop is hit", QS.money(l.dailyLossRoomAtStopsUsd)), Spec("Daily loss limit", QS.money(l.dailyLossLimitUsd)),
+                  Spec("Room to the floor", QS.money(l.maxLossRoomUsd)), Spec("Room to the floor if every stop is hit", QS.money(l.maxLossRoomAtStopsUsd)),
+                  Spec("Day start, \(ServerText.english(l.dayStartDk))", QS.money(l.dayStartBalanceUsd))]
+            if !l.includesFloating { s.append(Spec("Closed balance now", QS.money(l.currentValueUsd))) }
+        }
+        if let b {
+            s += [Spec("Buffer above \(QS.money(b.softFloorUsd)), the terminal's own floor", QS.money(b.cushionUsd)), Spec("Room for a large gap", b.stressRoomUsd.map { QS.money($0) } ?? "Off")]
+        }
+        return s
+    }
 }
 
-private struct AccountTiles: View {
-    @Environment(\.qsSpace) private var space
-    let a: DashboardAccount
+/// Forklaringer og serverens forbehold, uforkortet
+private struct AccountNotes: View {
+    @Environment(\.qsRoom) private var room
+    let account: DashboardAccount
 
-    private struct Row: Identifiable { let id: String; let value: String; var note: String? }
+    private var held: [String] {
+        guard let b = account.buffer.value else { return [] }
+        return [b.capped ? "The cap per trade holds the risk down now." : nil, b.stressCapped ? "The room for a large gap holds the risk down now." : nil].compactMap { $0 }
+    }
 
     var body: some View {
-        AccountName(account: a)
-        switch space {
-        case .wide:
-            TileRow {
-                balance.tileWeight(1.1)
-                VStack(spacing: TileShape.gap) { LossRooms(account: a) }
-                PassTile(section: a.pass).tileWeight(0.72)
+        let layout = room == .narrow ? AnyLayout(VStackLayout(alignment: .leading, spacing: 18)) : AnyLayout(HStackLayout(alignment: .top, spacing: 40))
+        layout {
+            if !held.isEmpty { Captions(title: "About the risk", lines: held) }
+            if let l = account.limits.value {
+                // Efter en god dag er der mere plads end selve grænsen. Det skal kunne forstås.
+                let up = l.dailyLossRoomUsd > l.dailyLossLimitUsd && l.currentValueUsd > l.dayStartBalanceUsd
+                Captions(title: "About loss room", lines: (up ? ["You are up today, so the room is more than the \(QS.money(l.dailyLossLimitUsd)) limit."] : []) + l.allCaptions)
             }
-        case .mid:
-            TileRow { balance; PassTile(section: a.pass) }
-            TileRow { LossRooms(account: a) }
-        case .narrow:
-            balance
-            LossRooms(account: a)
-            PassTile(section: a.pass)
-        }
-        PositionsBoard(account: a)
-        let rows = details
-        if !rows.isEmpty {
-            Text("Behind the numbers").qsText(17, .semibold).foregroundStyle(QS.ink).padding(.horizontal, 4).padding(.top, 14).accessibilityAddTraits(.isHeader)
-            TileRows(items: rows, perRow: space == .wide ? 4 : 2, weights: space == .wide ? [1.2, 1, 1, 1.2] : [1.15, 1]) {
-                ValueTile(label: $0.id, value: $0.value, note: $0.note, size: 20)
-            }
-        }
-        AccountNotes(account: a)
-    }
-
-    @ViewBuilder private var balance: some View {
-        if let b = a.buffer.value {
-            Tile(padding: space == .narrow ? 18 : 24, alignment: .topLeading) {
-                VStack(alignment: .leading, spacing: 18) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Balance").qsText(14, .medium).foregroundStyle(QS.ink)
-                        Text(QS.money(b.balanceUsd)).qsHero().lineLimit(1).foregroundStyle(QS.ink).qsRoll(b.balanceUsd)
-                        Text("on a \(QS.money(b.acctSize)) account").qsNum(14).foregroundStyle(QS.text)
-                    }
-                    VStack(spacing: 10) {
-                        ValueRow(label: "In open trades now", value: QS.money(b.floatingUsd, plus: true))
-                        if let n = b.needToTargetUsd { ValueRow(label: "Left to the target", value: QS.money(n)) }
-                        ValueRow(label: "Risk per new trade", value: QS.money(b.riskPerNewTradeUsd))
-                        ValueRow(label: "Trades open", value: "\(b.slotsUsed) of \(b.maxOpen)")
-                    }
-                }
-            }
-        } else {
-            MessageTile(title: "Balance", text: a.buffer.text ?? "", isError: a.buffer.isError)
+            if let p = account.pass.value { Captions(title: "About the chance", lines: p.captions + ["The lines in the figure show this probability. They are not forecasts."]) }
         }
     }
+}
 
-    private var details: [Row] {
-        var r: [Row] = []
-        if let b = a.buffer.value {
-            r += [Row(id: "buffer", value: QS.money(b.cushionUsd), note: "above the terminal's floor, \(QS.money(b.softFloorUsd))"),
-                  Row(id: "risk in open trades", value: QS.money(b.openRiskUsd), note: b.capped ? "cap per trade is active" : nil),
-                  Row(id: "room for a large gap", value: b.stressRoomUsd.map { QS.money($0) } ?? "Off", note: b.stressCapped ? "holds the risk down now" : nil)]
-        }
-        if let l = a.limits.value {
-            r += [Row(id: "balance at day start", value: QS.money(l.dayStartBalanceUsd), note: "measured at \(ServerText.english(l.dayStartDk))"),
-                  Row(id: l.includesFloating ? "value now, open trades included" : "closed balance now", value: QS.money(l.currentValueUsd)),
-                  Row(id: "today's floor", value: QS.money(l.dailyLossFloorUsd)),
-                  Row(id: "account floor", value: QS.money(l.maxLossFloorUsd))]
-        }
-        return r
+extension LossLimits {
+    /// Samme forbehold som på nettet, når åbne handler ikke er talt med
+    private static let floatCaveat = "Beregnet på lukket balance uden flydende P/L. FTMO måler på equity – tjek equity i MT5, før du handler."
+    /// På engelsk og uden gentagelser
+    var allCaptions: [String] {
+        let lines = captions.map(ServerText.english), caveat = ServerText.english(Self.floatCaveat)
+        return includesFloating || lines.contains(caveat) ? lines : [caveat] + lines
     }
 }

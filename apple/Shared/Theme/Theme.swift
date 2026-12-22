@@ -1,5 +1,4 @@
-// Obsidian-paletten fra src/app/globals.css. Kun mørkt tema.
-// Retning (køb/sælg) er rav/is: long/short. Tilstand og resultat er up/down.
+// Altitude: tre blæk på sort. Se apple/DESIGN.md.
 import SwiftUI
 
 extension Color {
@@ -10,40 +9,51 @@ extension Color {
 
 enum QS {
     static let bg = Color(hex: 0x000000)
-    static let surface = Color(hex: 0x0a0b0d)
-    static let surface2 = Color(hex: 0x111316)
-    static let card = Color(hex: 0x141416)
-    static let line = Color(hex: 0x1e2228)
-    static let line2 = Color(hex: 0x343a43)
-    static let ink = Color(hex: 0xe8eaed)
-    static let text = Color(hex: 0xb4bac3)
-    static let mute = Color(hex: 0x8a919c)
-    static let slate = Color(hex: 0x7f9cbd)
-    static let ochre = Color(hex: 0xc48b3b)
-    static let long = Color(hex: 0xd9944a)
-    static let short = Color(hex: 0x63b3d1)
-    static let up = Color(hex: 0xa9c46c)
-    static let down = Color(hex: 0xe5604f)
-    static let off = Color(hex: 0x1b1f24)
+    static let bone = Color(hex: 0xEDE6D6)
+    static let dim = Color(hex: 0x9A968C)
+    /// En grænse, et stop eller noget, der kræver dig nu. Aldrig pynt.
+    static let orange = Color(hex: 0xFF5A1F)
+    /// Kun ordene Sell og Sold
+    static let ice = Color(hex: 0x7FB6D9)
+    static let rule = Color(hex: 0xEDE6D6).opacity(0.16)
 
-    static func side(_ s: Int) -> Color { s >= 0 ? long : short }
-    static func pnl(_ x: Double) -> Color { x > 0 ? up : x < 0 ? down : text }
+    static func side(_ s: Int) -> Color { s >= 0 ? bone : ice }
 
-    /// Fliser på den sorte bund
-    static let tile = Color(hex: 0x161618)
-    static let edge = Color.white.opacity(0.09)
-    /// Slate gjort lidt klarere, så teksturerne lyser. Betyder "alt normalt".
-    static let calm = Color(hex: 0x6aa9ea)
-
-    /// Gråviolet til det samlede tabsrum: roligt, og kan ikke forveksles med en advarsel
-    static let haze = Color(hex: 0xa3a4c4)
-
-    /// Tal: SF Pro med faste cifre, så de ikke hopper, når de skifter
-    static func mono(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .system(size: size, weight: weight).monospacedDigit() }
-
-    /// Beløb til visning: hele beløb fra 100 vises uden ",00". Er der ører, vises de altid.
+    /// Beløb til visning: hele beløb vises uden ".00". Er der cent, vises de altid.
     static func money(_ x: Double?, plus: Bool = false) -> String {
-        let whole = x.map { abs($0) >= 100 && abs($0 - $0.rounded()) < 0.005 } ?? false
+        let whole = x.map { abs($0 - $0.rounded()) < 0.005 } ?? false
         return plus ? Fmt.signedUsd(x, digits: whole ? 0 : 2) : Fmt.usd(x, digits: whole ? 0 : 2)
+    }
+}
+
+// MARK: To stemmer
+
+/// SF Pro med faste cifre. Følger brugerens tekststørrelse.
+private struct Plain: ViewModifier {
+    @ScaledMetric private var size: CGFloat
+    let weight: Font.Weight
+    init(_ size: CGFloat, _ weight: Font.Weight) {
+        _size = ScaledMetric(wrappedValue: size, relativeTo: size >= 34 ? .largeTitle : size >= 22 ? .title : size >= 15 ? .body : .footnote)
+        self.weight = weight
+    }
+    func body(content: Content) -> some View { content.font(.system(size: size, weight: weight)).monospacedDigit() }
+}
+
+/// SF Pro Expanded Black: dommen, parnavne og lots
+private struct Voice: ViewModifier {
+    @ScaledMetric private var size: CGFloat
+    init(_ size: CGFloat) { _size = ScaledMetric(wrappedValue: size, relativeTo: size >= 34 ? .largeTitle : .title2) }
+    func body(content: Content) -> some View {
+        content.font(.system(size: size, weight: .black)).fontWidth(.expanded).tracking(size * -0.025).lineLimit(1).minimumScaleFactor(0.5)
+    }
+}
+
+extension View {
+    func qsText(_ size: CGFloat = 15, _ weight: Font.Weight = .regular) -> some View { modifier(Plain(size, weight)) }
+    func qsVoice(_ size: CGFloat) -> some View { modifier(Voice(size)) }
+
+    /// Ens bund til alle native skærme
+    func qsScreen(_ title: String) -> some View {
+        self.scrollContentBackground(.hidden).background(QS.bg).foregroundStyle(QS.bone).tint(QS.bone).navigationTitle(title)
     }
 }

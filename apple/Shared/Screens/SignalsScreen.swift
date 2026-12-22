@@ -1,77 +1,65 @@
-// Signaler fra sidste close på én tavle, med serverens lots og risiko for den valgte konto.
+// Signaler fra sidste close, med serverens lots og risiko for den valgte konto.
 import SwiftUI
 
 struct SignalsScreen: View {
     @EnvironmentObject private var model: AppModel
 
     var body: some View {
-        Page {
+        Page { size in
             if let d = model.dashboard {
-                SignalsHead(signals: d.signals, buffer: model.selectedAccount?.buffer.value, mine: model.selectedAccount?.signals.value)
-                if let all = d.signals.value, !all.isEmpty {
-                    SignalsBoard(signals: all, account: model.selectedAccount)
-                    Text("Prices are from the last close. Check them in MT5 before you trade.").qsText(13).foregroundStyle(QS.mute).padding(.horizontal, 4).padding(.top, 6)
+                TimelineView(.periodic(from: .now, by: 15)) { t in
+                    // Det, der gør signalerne usikre: gamle tal, manglende close eller en fejlet opdatering
+                    let todo = Todo.items(model, now: t.date)
+                    let doubts = todo.filter { $0.kind == .unknown && $0.screen == nil && $0.id != "accounts" && $0.id != "signals" }
+                    let stop = todo.first { $0.reached && $0.id == Todo.limitID(model.selectedAccount) }
+                    VerdictView(verdict: Self.verdict(d.signals, account: model.selectedAccount, stop: stop, doubts: doubts), width: size.width)
                 }
+                VStack(alignment: .leading, spacing: 30) {
+                    if let all = d.signals.value, !all.isEmpty {
+                        TradeGrid(items: all.ranked(for: model.selectedAccount)) { SignalRow(signal: $0, account: model.selectedAccount, large: true) }
+                    }
+                    VStack(alignment: .leading, spacing: 5) {
+                        CheckedLine()
+                        if d.signals.value?.isEmpty == false { Text("Prices are from the last close. Check them in MT5 before you trade.").qsText(13).foregroundStyle(QS.dim).fixedSize(horizontal: false, vertical: true) }
+                    }
+                }
+                .padding(.top, size.width < 620 ? 34 : 48)
+                .qsInset()
             } else {
-                NoData(loading: model.loading, notice: model.notice) { Task { await model.refresh() } }
+                NoData(loading: model.loading, notice: model.notice, width: size.width) { Task { await model.refresh() } }
             }
         }
         .qsScreen(Screen.signals.title)
     }
-}
 
-private struct SignalsHead: View {
-    @Environment(\.qsSpace) private var space
-    let signals: Section<[SignalToday]>
-    let buffer: AccountBuffer?
-    let mine: [AccountSignal]?
-
-    var body: some View {
-        if space == .narrow {
-            status
-            if let b = buffer { TileRow { RiskTile(buffer: b).tileWeight(1.35); SlotsTile(buffer: b) } }
-        } else {
-            TileRow {
-                status.tileWeight(3)
-                if let b = buffer { VStack(spacing: TileShape.gap) { RiskTile(buffer: b); SlotsTile(buffer: b) } }
-            }
+    /// Take, Skip eller None. Stop når en tabsgrænse er nået. Check når serveren ikke har et svar, eller tallene er gamle.
+    static func verdict(_ section: Section<[SignalToday]>, account: DashboardAccount?, stop: TodoItem?, doubts: [TodoItem]) -> Verdict {
+        if let i = doubts.first(where: { $0.id == Todo.oldID }) ?? (section.value?.isEmpty == false || section.isError ? nil : doubts.first) {
+            return Verdict(word: "Check", sentence: "\(i.title). \(i.detail)", urgent: true)
         }
+        // Er grænsen nået, må intet signal stå som noget, der kan tages
+        if let stop { return Verdict(word: "Stop", sentence: "\(stop.title). \(stop.detail)", urgent: true, more: doubts) }
+        var v = verdict(section, account: account)
+        v.more = doubts
+        return v
     }
 
-    private var status: some View {
-        Tile(tint: signals.isError ? QS.ochre : nil, padding: space == .narrow ? 18 : 26) {
-            VStack(alignment: .leading, spacing: 16) {
-                Text(title).qsHero().foregroundStyle(QS.ink).accessibilityAddTraits(.isHeader)
-                if signals.isError, let m = signals.text { SectionMessage(text: m, isError: true) }
-                if let rest { Text(rest).qsNum(17, .medium).foregroundStyle(QS.ink) }
-                CheckLines()
-            }
+    private static func verdict(_ section: Section<[SignalToday]>, account: DashboardAccount?) -> Verdict {
+        if section.isError { return Verdict(word: "Check", sentence: "Signals are unavailable. \(section.text ?? "")", urgent: true) }
+        let all = section.value ?? []
+        if all.isEmpty { return Verdict(word: "None", sentence: "There are no new signals.") }
+        let mine = all.compactMap { s in account?.signals.value?.first { $0.sym == s.sym && $0.side == s.side } }
+        let name = account?.name ?? "this account", many = all.count > 1
+        guard mine.count == all.count else {
+            return Verdict(word: "Check", sentence: "The server has not sized \(many ? "all the signals" : "the signal") for \(name).", urgent: true)
         }
-    }
-
-    /// Konklusionen først: hvor mange af signalerne den valgte konto kan tage
-    private var title: String {
-        if signals.isError { return "Signals unavailable" }
-        let n = signals.value?.count ?? 0
-        if n == 0 { return "No new signals" }
-        guard let c = counts else { return n == 1 ? "1 signal" : "\(n) signals" }
-        return c.take == 0 ? "No signal to take" : c.take == 1 ? "1 signal to take" : "\(c.take) signals to take"
-    }
-
-    /// nil = serveren har ikke vurderet alle signaler for kontoen, og så drages ingen konklusion
-    private var counts: (take: Int, taken: Int, skip: Int)? {
-        guard let all = signals.value, !all.isEmpty, let mine else { return nil }
-        let m = all.compactMap { s in mine.first { $0.sym == s.sym && $0.side == s.side } }
-        guard m.count == all.count else { return nil }
-        let taken = m.filter(\.taken).count, take = m.filter { !$0.taken && $0.sizingOk && $0.clash == nil }.count
-        return (take, taken, m.count - taken - take)
-    }
-
-    private var rest: String? {
-        guard let c = counts else { return nil }
-        let lead = c.take == 0 ? " signal" : " more"
-        let parts = [c.skip == 0 ? nil : c.skip == 1 ? "1\(lead), skip it" : "\(c.skip)\(c.take == 0 ? " signals" : " more"), skip them",
-                     c.taken == 0 ? nil : "\(c.taken) already taken"].compactMap { $0 }
-        return parts.isEmpty ? nil : parts.joined(separator: ". ") + "."
+        let take = mine.filter(\.canTake).count, taken = mine.filter(\.taken).count, skip = mine.count - take - taken
+        let done = taken == 0 ? "" : taken == 1 ? " One is already taken." : " \(taken) are already taken."
+        if take > 0 {
+            let more = skip == 0 ? "" : skip == 1 ? " Skip the other one." : " Skip the other \(skip)."
+            return Verdict(word: "Take", sentence: (take == 1 ? "One signal to take for \(name)." : "\(take) signals to take for \(name).") + (taken == 0 ? more : skip == 0 ? "" : " Skip \(skip).") + done)
+        }
+        if skip > 0 { return Verdict(word: "Skip", sentence: (skip == 1 ? "The new signal does not fit \(name)." : "None of the \(skip) new signals fit \(name).") + done) }
+        return Verdict(word: "None", sentence: many ? "You have already taken all the signals." : "You have already taken the signal.")
     }
 }

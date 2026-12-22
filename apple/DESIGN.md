@@ -28,7 +28,7 @@ Glass exists only in the system's own bars.
 - Old data: the aircraft becomes an outline, the paths disappear, and the verdict is "Check".
 
 ## The verdict
-One word, taken from the same logic as the to-do list: Close, Sell, Buy, Hold (trades open, nothing to do), Wait (no trades, nothing to do), Check (data or MT5 needs a look).
+One word, taken from the same logic as the to-do list: Stop (the daily limit or the floor is reached), Close, Sell, Buy, Hold (trades open, nothing to do), Wait (no trades, nothing to do), Check (data or MT5 needs a look).
 One sentence below it says exactly what and why. More actions follow as plain sentences, most urgent first.
 
 ## The lights
@@ -40,9 +40,9 @@ Labels are the real prices. The distance to the stop is written in words.
 
 ## Screens
 - **Overview:** verdict, figure, lights, trades.
-- **Signals:** verdict for the signals (Take, Skip, None). Each signal is a pair name in Expanded Black, a tape, and one sentence. Lots is the largest number because it is what the user types into MT5.
+- **Signals:** verdict for the signals (Take, Skip, None, or Stop when a loss limit is reached). Each signal is a pair name in Expanded Black, a tape, and one sentence. Lots is the largest number because it is what the user types into MT5.
 - **Accounts:** the same figure at full height, then a specification sheet like a car poster: small label, value, three columns on a phone and up to six on a Mac, hairline between rows. Server caveats in full below.
-- **Calculator:** the answer is the figure: lots in Expanded Black, live while typing. Inputs are values on hairlines, not boxes. A tape shows the stop against the room left. The warning is one orange sentence.
+- **Calculator:** the answer is the figure: lots in Expanded Black, live while typing. Inputs are values on hairlines, not boxes. A tape shows the stop against the room left. Loss today and balance come from the server with open trades at their stops; without them the screen says what is missing and gives no answer. The warning is one orange sentence.
 - **News:** time in the left column, headline, source. Type only.
 - **Login:** the terrain and the name. Fields on hairlines.
 - **Menu bar panel:** verdict, a small figure without paths, lights, trades.

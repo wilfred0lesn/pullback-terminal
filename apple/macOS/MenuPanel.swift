@@ -1,51 +1,65 @@
-// Menulinjen: det første du skal gøre, næste lukning, MT5 og åbne positioner. Kun visning.
+// Menulinjen: dommen, en lille figur, lysene og handlerne. Kun visning. Se apple/DESIGN.md.
+import AppKit
 import SwiftUI
 
-/// Ikonet er et SF-symbol, så systemet tegner det som skabelon i menulinjens farve
+/// Flyet fra app-ikonet som skabelon, så systemet farver det efter menulinjen.
+/// Skal du gøre noget, står det over en streg: jorden er tæt på.
 struct MenuLabel: View {
     @ObservedObject var shell: Shell
     @ObservedObject var model: AppModel
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        let (symbol, text) = state
-        Image(systemName: symbol)
+        let (mark, text) = state
+        Image(nsImage: mark)
             .accessibilityLabel(text)
             // Menulinjen findes altid, også når vinduet er lukket. Derfor hentes åbneren her.
             .onAppear { shell.openMain = { openWindow(id: Shell.mainWindowID) } }
     }
 
-    private var state: (String, String) {
-        let quiet = ("chart.xyaxis.line", "Pullback Terminal")
+    private var state: (NSImage, String) {
+        let quiet = (MenuMark.quiet, "Pullback Terminal")
         guard model.phase == .loggedIn else { return quiet }
-        switch Todo.items(model, now: Date()).first?.kind {
-        case .close, .mt5: return ("exclamationmark.triangle.fill", "Pullback Terminal, action needed")
-        case .signal: return ("bell.badge.fill", "Pullback Terminal, new signal")
-        case .unknown: return ("questionmark.circle", "Pullback Terminal, data missing")
-        case .soon, .skip, nil: return quiet
-        }
+        guard let v = Verdict.now(model, now: Date()) else { return quiet }
+        if v.urgent { return (MenuMark.action, "Pullback Terminal, action needed: \(v.word)") }
+        return v.word == "Buy" || v.word == "Sell" ? (MenuMark.action, "Pullback Terminal, new signal: \(v.word)") : quiet
     }
 }
 
-/// Små fliser på sort: én ting pr. flise, det vigtigste øverst og størst
+@MainActor private enum MenuMark {
+    static let quiet = draw(action: false), action = draw(action: true)
+
+    private static func draw(action: Bool) -> NSImage {
+        let image = NSImage(size: NSSize(width: 22, height: 16), flipped: true) { r in
+            guard let c = NSGraphicsContext.current?.cgContext else { return false }
+            c.setFillColor(.black)
+            // Målt på omridset selv, så flyet fylder det samme, hvis formen ændres
+            let size = (action ? 17 : 20) / (AircraftMark.nose + AircraftMark.tail)
+            let middle = (AircraftMark.nose - AircraftMark.tail) / 2 * size
+            c.addPath(AircraftMark.path(at: CGPoint(x: r.midX - middle, y: action ? 5.5 : 8), size: size, angle: .degrees(-23)).cgPath)
+            c.fillPath()
+            if action { c.fill(CGRect(x: 1, y: 14, width: 20, height: 1.5)) }
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
+}
+
 struct MenuPanel: View {
     @EnvironmentObject private var shell: Shell
     @EnvironmentObject private var model: AppModel
     @State private var visible = true
 
     var body: some View {
-        // Uret driver nedtælling, alder og hvad der er vigtigst. Det står stille, når panelet er lukket.
-        TimelineView(.animation(minimumInterval: 5, paused: !visible)) { t in
-            VStack(spacing: 8) {
-                if model.phase == .loggedIn { content(t.date) } else {
-                    hero(.init(id: "login", kind: .skip, title: "You are not logged in", detail: "Log in to see signals and positions."), symbol: "person.crop.circle", color: QS.slate)
-                }
-                footer(t.date)
-            }
-            .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 0) {
+            // Uret afgør alder og dom. Det står stille, når panelet er lukket.
+            TimelineView(.animation(minimumInterval: 5, paused: !visible)) { t in content(t.date) }
+            PanelMenu()
         }
-        .padding(10)
+        .fixedSize(horizontal: false, vertical: true)
         .frame(width: 340)
+        .foregroundStyle(QS.bone)
         .background(QS.bg)
         .background(WindowVisibility { on in
             visible = on
@@ -53,284 +67,136 @@ struct MenuPanel: View {
         })
     }
 
-    // MARK: Fliser
-
     @ViewBuilder private func content(_ now: Date) -> some View {
-        let todo = Todo.items(model, now: now)
-        // Gamle tal skal ses før det, de siger
-        if let notice = model.notice, model.dashboard != nil {
-            PanelTile {
-                Label(notice, systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(QS.ochre).fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        if let first = todo.first {
-            hero(first)
-            ForEach(todo.dropFirst().prefix(2)) { small($0) }
-            if todo.count > 3 { Text("And \(todo.count - 3) more in the terminal").font(.caption).foregroundStyle(QS.mute) }
-        } else if model.dashboard != nil {
-            hero(.init(id: "ok", kind: .skip, title: "Nothing to do now", detail: "No new signals and no positions to close."), symbol: "checkmark", color: QS.up)
-        } else {
-            hero(.init(id: "none", kind: .unknown, title: model.loading ? "Loading data" : "No data yet", detail: model.notice ?? ""))
-        }
-        HStack(spacing: 8) {
-            countdown(now)
-            if model.isOwner { mt5(now) }
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        room
-        positions
-    }
-
-    /// Den ene ting. Hele flisen kan trykkes på og åbner den rigtige skærm.
-    private func hero(_ item: TodoItem, symbol: String? = nil, color: Color? = nil) -> some View {
-        let tint = color ?? item.color
-        return Button { open(item.screen) } label: {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: symbol ?? item.symbol).font(.system(size: 19, weight: .semibold)).foregroundStyle(tint)
-                    .frame(width: 38, height: 38)
-                    .background(tint.opacity(0.16), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(item.title).font(.system(size: 19, weight: .bold)).foregroundStyle(QS.ink).fixedSize(horizontal: false, vertical: true)
-                    if !item.detail.isEmpty { Text(item.detail).font(.callout).foregroundStyle(QS.text).lineLimit(5).fixedSize(horizontal: false, vertical: true) }
+        VStack(alignment: .leading, spacing: 0) {
+            if model.phase != .loggedIn {
+                verdict(Verdict(word: "Check", sentence: "You are not logged in. Open the terminal to log in."), now)
+            } else if let d = model.dashboard, let v = Verdict.now(model, now: now) {
+                let old = model.lastUpdated.map { now.timeIntervalSince($0) > Todo.staleSeconds } ?? true
+                verdict(v, now)
+                if let a = model.selectedAccount {
+                    if Altitude(a) != nil {
+                        AltitudeFigure(account: a, compact: true, old: old).frame(height: 150).id(a.id).padding(.top, 12)
+                    } else { Missing("Loss room", a.limits).padding(.top, 14) }
+                } else if d.accounts.value == nil { Missing("Account", d.accounts).padding(.top, 14) }
+                Group {
+                    if let s = d.session.value {
+                        RunwayLights(session: s, compact: true)
+                    } else { Missing("Next close", d.session) }
                 }
-                Spacer(minLength: 0)
+                .padding(.top, 10)
+                trades(d).padding(.top, 14)
+            } else {
+                verdict(Verdict(word: model.loading ? "Wait" : "Check", sentence: model.loading ? "Loading numbers from the server." : model.notice ?? "No numbers have been loaded yet.", urgent: !model.loading), now)
             }
         }
-        .buttonStyle(PanelTileButton(vertical: 14))
+        .padding(.horizontal, 18)
+        .padding(.top, 18)
+        .padding(.bottom, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func small(_ item: TodoItem) -> some View {
-        Button { open(item.screen) } label: {
-            HStack(spacing: 10) {
-                Image(systemName: item.symbol).font(.body.weight(.semibold)).foregroundStyle(item.color).frame(width: 18).accessibilityHidden(true)
-                Text(item.title).fontWeight(.medium).foregroundStyle(QS.ink).lineLimit(1)
-                Spacer(minLength: 0)
+    private func verdict(_ v: Verdict, _ now: Date) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            VerdictWord(verdict: v, size: 58)
+            Text(v.sentence).qsText(13, .medium).fixedSize(horizontal: false, vertical: true)
+            ForEach(v.more.filter(\.needsYou).prefix(3)) { i in
+                Text("\(i.title).").qsText(13, .medium).foregroundStyle(QS.orange).fixedSize(horizontal: false, vertical: true).help(i.detail)
             }
-        }
-        .buttonStyle(PanelTileButton(vertical: 9))
-        .help(item.detail)
-    }
-
-    @ViewBuilder private func countdown(_ now: Date) -> some View {
-        if let s = model.dashboard?.session {
-            // Samme regel som på Overview: kun fyld, når markedet er åbent og close er inden for et døgn
-            let left = s.value.flatMap { $0.marketOpen ? $0.nextClose.date.timeIntervalSince(now) : nil }
-            PanelTile(texture: .grain, share: left.flatMap { $0 > 0 && $0 <= 86_400 ? 1 - $0 / 86_400 : nil }, color: s.value?.phase == "open" ? QS.text : QS.ochre) {
-                if let v = s.value {
-                    fact(Fmt.countdown(to: v.nextClose.date, now: now), "To close at \(Fmt.clock(v.nextClose.date))")
-                } else { Text(s.text ?? "Close is unknown").font(.callout).foregroundStyle(QS.ochre) }
+            // En fejlet hentning skal kunne ses, også før tallene bliver for gamle
+            if let n = model.notice, model.dashboard != nil, n != v.sentence {
+                Text(n).qsText(13, .medium).foregroundStyle(QS.orange).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
 
-    private func mt5(_ now: Date) -> some View {
-        let m = Mt5State(model, now: now)
-        return PanelTile {
-            HStack(spacing: 9) {
-                Image(systemName: m.symbol).font(.title3).foregroundStyle(m.color).frame(width: 20).accessibilityHidden(true)
-                Text(m.text).font(.callout.weight(.semibold)).foregroundStyle(QS.ink).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .help(m.detail)
-    }
-
-    /// Tabsplads for den valgte konto. Tallene er serverens. Det dæmpede stykke er det, de åbne stop kan tage.
-    @ViewBuilder private var room: some View {
-        if let a = model.selectedAccount {
-            if let l = a.limits.value {
-                HStack(spacing: 8) {
-                    fact(QS.money(l.dailyLossRoomUsd), "Loss room today")
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 11)
-                        .frame(maxWidth: .infinity, minHeight: 84, maxHeight: .infinity, alignment: .topLeading)
-                        .modifier(PanelTexture(texture: .liquid, share: l.dailyLossLimitUsd > 0 ? l.dailyLossRoomUsd / l.dailyLossLimitUsd : nil,
-                                               color: l.dailyLossRoomUsd <= 0 || l.dailyLossRoomAtStopsUsd <= 0 ? QS.down : QS.calm))
-                        .modifier(PanelSurface(lit: 0))
-                        .help("\(a.name): \(Fmt.usd(l.dailyLossRoomAtStopsUsd, digits: 0)) left today if every stop is hit")
-                    let full = a.buffer.value.map { $0.acctSize - l.maxLossFloorUsd } ?? 0
-                    PanelTile(texture: .bands, share: full > 0 ? l.maxLossRoomUsd / full : nil, color: l.maxLossRoomAtStopsUsd <= 0 ? QS.down : QS.haze, alignment: .topLeading) { fact(QS.money(l.maxLossRoomUsd), "To max loss") }
-                        .frame(width: 124)
-                        .help("\(a.name): \(Fmt.usd(l.maxLossRoomAtStopsUsd, digits: 0)) to max loss if every stop is hit")
-                }
-                .fixedSize(horizontal: false, vertical: true)
-            } else if let m = a.limits.text { PanelTile { note(m) } }
-        }
-    }
+    // MARK: Handler
 
     private struct Held: Identifiable { let account: DashboardAccount; let position: PositionItem; var id: String { account.id + position.id } }
 
-    @ViewBuilder private var positions: some View {
-        if let accounts = model.dashboard?.accounts.value {
+    @ViewBuilder private func trades(_ d: Dashboard) -> some View {
+        if let accounts = d.accounts.value {
             let held = accounts.flatMap { a in (a.positions.value ?? []).map { Held(account: a, position: $0) } }
-            let failed = accounts.filter { $0.positions.isError }
-            PanelTile(padding: held.isEmpty ? 14 : 6, vertical: held.isEmpty ? 11 : 6) {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(failed) { note("\($0.name): \($0.positions.text ?? "Positions cannot be shown")") }
-                    if held.isEmpty, failed.isEmpty { note("No open positions") }
-                    ForEach(held.prefix(6)) { position($0, many: accounts.count > 1) }
-                    if held.count > 6 { note("And \(held.count - 6) more").padding(8) }
-                }
+            VStack(alignment: .leading, spacing: 7) {
+                ForEach(accounts.filter { $0.positions.isError }) { Missing(accounts.count > 1 ? $0.name : "Open trades", $0.positions) }
+                ForEach(held.prefix(6)) { trade($0, many: accounts.count > 1) }
+                if held.count > 6 { Text("And \(held.count - 6) more in the terminal").qsText(11, .medium).foregroundStyle(QS.dim) }
             }
         }
     }
 
-    private func position(_ h: Held, many: Bool) -> some View {
-        Button { open(.accounts, account: h.account.id) } label: {
-            HStack(spacing: 8) {
-                Image(systemName: h.position.side >= 0 ? "arrow.up" : "arrow.down").font(.caption.bold()).foregroundStyle(QS.side(h.position.side)).frame(width: 14)
-                    .accessibilityLabel(h.position.side >= 0 ? "Bought" : "Sold")
-                Text(h.position.sym).fontWeight(.semibold).foregroundStyle(QS.ink)
-                Text(many ? h.account.name : "\(Fmt.lots(h.position.lots)) lot").font(.callout).foregroundStyle(QS.mute).lineLimit(1)
-                Spacer(minLength: 8)
-                Text(h.position.pnlUsd.map { Fmt.signedUsd($0) } ?? "No price").fontWeight(.semibold).monospacedDigit()
-                    .foregroundStyle(h.position.pnlUsd.map(QS.pnl) ?? QS.mute)
+    private func trade(_ h: Held, many: Bool) -> some View {
+        let p = h.position
+        return Button {
+            model.selectedAccountId = h.account.id
+            shell.place = .screen(.overview)
+            shell.showMain()
+        } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 7) {
+                Text(p.sym).qsVoice(14).fixedSize()
+                Text("\(p.side >= 0 ? "Bought" : "Sold") \(Fmt.lots(p.lots))").qsText(12, .medium).foregroundStyle(QS.side(p.side)).fixedSize()
+                if many { Text(h.account.name).qsText(12, .medium).foregroundStyle(QS.dim).lineLimit(1) }
+                Spacer(minLength: 4)
+                Text(p.pnlUsd.map { QS.money($0, plus: true) } ?? "No price now").qsText(14, .semibold).foregroundStyle(p.pnlUsd == nil ? QS.dim : QS.bone).fixedSize()
             }
         }
-        .buttonStyle(PanelRowButton())
-    }
-
-    private func fact(_ value: String, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(value).font(.system(size: 18, weight: .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8).textureProtected(QS.ink)
-            Text(label).font(.system(size: 11)).textureProtected(QS.text)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private func note(_ s: String) -> some View { Text(s).font(.callout).foregroundStyle(QS.mute).fixedSize(horizontal: false, vertical: true) }
-
-    // MARK: Bund
-
-    private func footer(_ now: Date) -> some View {
-        HStack(spacing: 8) {
-            Button(model.phase == .loggedIn ? "Open terminal" : "Log in") { shell.showMain() }
-                .buttonStyle(PanelCapsule(prominent: true))
-                .keyboardShortcut(.defaultAction)
-            if let at = model.lastUpdated {
-                let old = now.timeIntervalSince(at) > Todo.staleSeconds
-                Text(old ? "Old data" : Fmt.age(at, now: now)).font(.caption).foregroundStyle(old ? QS.ochre : QS.mute).lineLimit(1)
-                    .help("Updated \(Fmt.stamp(at))")
-            }
-            Spacer(minLength: 0)
-            if model.phase == .loggedIn {
-                Button { Task { await model.refresh() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
-                    .keyboardShortcut("r").disabled(model.loading).help("Refresh (⌘R)")
-            }
-            SettingsLink { Label("Settings", systemImage: "gearshape.fill") }.help("Settings (⌘,)")
-            Button { NSApp.terminate(nil) } label: { Label("Quit", systemImage: "power") }.keyboardShortcut("q").help("Quit (⌘Q)")
-        }
-        .buttonStyle(PanelCapsule())
-        .labelStyle(.iconOnly)
-        .padding(.top, 2)
-    }
-
-    private func open(_ screen: Screen?, account: String? = nil) {
-        if let account { model.selectedAccountId = account }
-        if let screen { shell.place = .screen(screen) }
-        shell.showMain()
+        .buttonStyle(PressStyle())
+        .help(ServerText.english(p.why))
     }
 }
 
-// MARK: - Byggeklodser
-
-/// Samme flade som Tile på skærmene, men lavere og med mindre hjørner, så den passer i et lille panel
-private struct PanelTile<Content: View>: View {
-    var texture = FillTexture.grain
-    /// nil = intet fyld
-    var share: Double?
-    var color = QS.text
-    var padding: CGFloat = 14
-    var vertical: CGFloat = 11
-    var alignment = Alignment.leading
-    @ViewBuilder var content: Content
+/// Almindelige menupunkter med genveje, som i enhver anden menu
+private struct PanelMenu: View {
+    @EnvironmentObject private var shell: Shell
+    @EnvironmentObject private var model: AppModel
 
     var body: some View {
-        content
-            .padding(.horizontal, padding)
-            .padding(.vertical, vertical)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
-            .modifier(PanelTexture(texture: texture, share: share, color: color))
-            .modifier(PanelSurface(lit: 0))
-    }
-}
-
-/// Teksturen bag teksten. Den står stille i panelet og holder sig mørk under tekst med .textureProtected.
-private struct PanelTexture: ViewModifier {
-    let texture: FillTexture
-    let share: Double?
-    let color: Color
-    func body(content: Content) -> some View {
-        content.backgroundPreferenceValue(ProtectedTextKey.self) { items in
-            if let share, share.isFinite {
-                GeometryReader { g in
-                    TextureFill(texture: texture, fill: min(1, max(0, share)), tint: color, settles: false, protected: items.map { (g[$0.bounds], $0.color) })
-                }
+        let loggedIn = model.phase == .loggedIn
+        VStack(spacing: 0) {
+            Hairline().padding(.horizontal, 12).padding(.bottom, 5)
+            Button { shell.showMain() } label: { MenuRow(loggedIn ? "Open terminal" : "Log in", "↩") }.keyboardShortcut(.defaultAction)
+            if loggedIn {
+                Button { Task { await model.refresh() } } label: { MenuRow("Refresh", "⌘R") }.keyboardShortcut("r").disabled(model.loading)
             }
+            SettingsLink { MenuRow("Settings…", "⌘,") }.keyboardShortcut(",")
+            Button { NSApp.terminate(nil) } label: { MenuRow("Quit Pullback Terminal", "⌘Q") }.keyboardShortcut("q")
         }
+        .buttonStyle(MenuRowStyle())
+        .padding(.horizontal, 6)
+        .padding(.bottom, 6)
     }
 }
 
-private struct PanelSurface: ViewModifier {
-    let lit: Double
-    func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-        content
-            .background(Color.white.opacity(lit))
-            .background(QS.tile)
-            .clipShape(shape)
-            .overlay(shape.strokeBorder(QS.edge))
-            .contentShape(shape)
-    }
-}
-
-/// En hel flise som knap: lysere under musen og ved tryk, ring ved tastaturfokus
-private struct PanelTileButton: ButtonStyle {
-    var vertical: CGFloat = 11
-    func makeBody(configuration: Configuration) -> some View {
-        Hover { over, focused in
-            configuration.label
-                .padding(.horizontal, 14).padding(.vertical, vertical)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .modifier(PanelSurface(lit: configuration.isPressed ? 0.10 : over ? 0.05 : 0))
-                .overlay { if focused { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(QS.slate, lineWidth: 2) } }
+private struct MenuRow: View {
+    let title, keys: String
+    init(_ title: String, _ keys: String) { self.title = title; self.keys = keys }
+    var body: some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Text(keys).foregroundStyle(QS.dim).accessibilityHidden(true)
         }
+        .font(.system(size: 13))
     }
 }
 
-/// Række inde i en flise
-private struct PanelRowButton: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        Hover { over, focused in
-            configuration.label
-                .padding(.horizontal, 8).padding(.vertical, 6)
-                .background(.white.opacity(configuration.isPressed ? 0.14 : over || focused ? 0.08 : 0), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+private struct MenuRowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { Row(label: configuration.label, pressed: configuration.isPressed) }
+
+    private struct Row<Label: View>: View {
+        let label: Label
+        let pressed: Bool
+        @State private var over = false
+        @Environment(\.isFocused) private var focused
+        @Environment(\.isEnabled) private var enabled
+        var body: some View {
+            label
+                .padding(.horizontal, 12)
+                .frame(maxWidth: .infinity, minHeight: 24)
+                .background(QS.bone.opacity(!enabled ? 0 : pressed ? 0.24 : over || focused ? 0.15 : 0), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .opacity(enabled ? 1 : 0.45)
                 .contentShape(Rectangle())
+                .onHover { over = $0 }
         }
     }
-}
-
-/// Rund ikonknap eller pille i bunden
-private struct PanelCapsule: ButtonStyle {
-    var prominent = false
-    func makeBody(configuration: Configuration) -> some View {
-        Hover { over, focused in
-            configuration.label
-                .font(.callout.weight(.semibold))
-                .foregroundStyle(prominent ? Color.black : QS.ink)
-                .padding(.horizontal, prominent ? 14 : 0)
-                .frame(minWidth: 30, minHeight: 30)
-                .background(prominent ? QS.ink.opacity(configuration.isPressed ? 0.7 : over ? 1 : 0.92) : Color.white.opacity(configuration.isPressed ? 0.24 : over ? 0.17 : 0.10), in: Capsule())
-                .overlay { if focused { Capsule().strokeBorder(QS.slate, lineWidth: 2) } }
-                .contentShape(Capsule())
-        }
-    }
-}
-
-private struct Hover<Content: View>: View {
-    @ViewBuilder let content: (_ over: Bool, _ focused: Bool) -> Content
-    @State private var over = false
-    @Environment(\.isFocused) private var focused
-    @Environment(\.isEnabled) private var enabled
-    var body: some View { content(over && enabled, focused).opacity(enabled ? 1 : 0.45).onHover { over = $0 } }
 }

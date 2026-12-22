@@ -1,4 +1,4 @@
-// Login: ejer eller inviteret bruger. Adgangskoden gemmes ikke.
+// Login: navnet, felterne og landet nedenunder. Adgangskoden gemmes ikke.
 import SwiftUI
 
 struct RootLoginView: View {
@@ -20,54 +20,48 @@ struct RootLoginView: View {
 
     var body: some View {
         GeometryReader { g in
-            let wide = g.size.width >= 820
+            let wide = g.size.width >= 820, big = wide ? min(120, g.size.width * 0.085) : min(78, g.size.width * 0.145)
+            let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 0)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 26))
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    if !wide { Fabric().frame(height: 130) }
-                    form
+                VStack(spacing: 0) {
+                    layout {
+                        VStack(alignment: .leading, spacing: big * 0.24) {
+                            VerdictWord(verdict: Verdict(word: "Pullback", sentence: ""), size: big)
+                            VerdictWord(verdict: Verdict(word: "Terminal", sentence: ""), size: big)
+                        }
+                        .frame(width: wide ? g.size.width * VerdictView.split - 32 : nil, alignment: .leading)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Pullback Terminal")
+                        .accessibilityAddTraits(.isHeader)
+                        form.frame(maxWidth: 400)
+                    }
+                    .padding(.horizontal, wide ? 32 : 20)
+                    .padding(.top, wide ? 44 : 30)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Spacer(minLength: 28)
+                    TerrainImage(seed: "Pullback Terminal").frame(height: wide ? max(180, g.size.height * 0.38) : 190)
                 }
-                .frame(maxWidth: 380)
-                .padding(24)
-                .padding(.leading, wide ? g.size.width * 0.06 : 0)
-                .frame(maxWidth: .infinity, minHeight: g.size.height, alignment: wide ? .leading : .center)
+                .frame(minHeight: g.size.height)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .overlay(alignment: .trailing) {
-                if wide { Fabric().frame(width: max(300, g.size.width * 0.94 - 500)).padding(24) }
-            }
         }
-        .background(QS.bg)
-        .foregroundStyle(QS.text)
+        .background(QS.bg.ignoresSafeArea())
+        .foregroundStyle(QS.bone)
+        .tint(QS.bone)
         .onAppear { focus = askServer ? .server : owner ? .passcode : .username }
     }
 
     private var form: some View {
-        VStack(alignment: .leading, spacing: 24) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Pullback Terminal").qsText(36, .bold).foregroundStyle(QS.ink).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
-                Text("Log in to see your signals, accounts and loss room.").qsText(17).fixedSize(horizontal: false, vertical: true)
-            }
-            Picker("Log in as", selection: $owner) {
-                Text("Owner").tag(true)
-                Text("Invited user").tag(false)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-
-            VStack(alignment: .leading, spacing: 16) {
-                if askServer { serverField }
-                if !owner { usernameField }
-                passcodeField
-            }
-            if let text = error ?? model.notice { Note(symbol: "exclamationmark.triangle.fill", text: text, color: QS.ochre) }
-            Button(action: submit) {
-                if busy { ProgressView().controlSize(.small) } else { Text("Log in") }
-            }
-            .buttonStyle(PrimaryButton(fill: true))
-            .keyboardShortcut(.defaultAction)
-            .disabled(!ready)
-            .accessibilityLabel(busy ? "Logging in" : "Log in")
-
+        VStack(alignment: .leading, spacing: 16) {
+            Choice(name: "Log in as", options: [(true, "Owner"), (false, "Invited user")], chosen: owner) { owner = $0 }
+            if askServer { serverField }
+            if !owner { usernameField }
+            passcodeField
+            if let text = error ?? model.notice { Text(text).qsText(15, .medium).foregroundStyle(QS.orange).fixedSize(horizontal: false, vertical: true) }
+            Button(busy ? "Logging in" : "Log in", action: submit)
+                .buttonStyle(GoStyle())
+                .keyboardShortcut(.defaultAction)
+                .disabled(!ready)
             if model.phase != .needsServer {
                 Button(changeServer ? "Keep this server" : "Change server") {
                     changeServer.toggle()
@@ -76,9 +70,9 @@ struct RootLoginView: View {
                     focus = changeServer ? .server : nil
                 }
                 .buttonStyle(PressStyle())
-                .qsText(15)
-                .foregroundStyle(QS.slate)
-                .frame(minHeight: 32)
+                .qsText(15, .medium)
+                .foregroundStyle(QS.dim)
+                .frame(minHeight: 44)
                 .disabled(busy)
             }
         }
@@ -120,20 +114,16 @@ struct RootLoginView: View {
         }
     }
 
-    private func prompt(_ s: String) -> Text { Text(s).foregroundStyle(QS.mute) }
+    private func prompt(_ s: String) -> Text { Text(s).foregroundStyle(QS.dim) }
 
     private func labeled(_ title: String, _ id: Field, @ViewBuilder _ content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Text(title).qsText(14).foregroundStyle(QS.text).accessibilityHidden(true)
-            content()
-                .textFieldStyle(.plain)
-                .qsText(17)
-                .foregroundStyle(QS.ink)
-                .padding(.horizontal, 12)
-                .frame(minHeight: 46)
-                .background(QS.surface2, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(focus == id ? QS.slate : QS.line2))
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).qsText(13, .medium).foregroundStyle(QS.dim).accessibilityHidden(true)
+            content().textFieldStyle(.plain).qsText(20, .semibold).frame(minHeight: 44)
+            Rectangle().fill(focus == id ? QS.bone : QS.rule).frame(height: focus == id ? 1.5 : 1)
         }
+        .contentShape(Rectangle())
+        .onTapGesture { focus = id }
     }
 
     private func submit() {
@@ -155,19 +145,5 @@ struct RootLoginView: View {
             error = failure
             if failure == nil { passcode = "" } else { focus = .passcode }
         }
-    }
-}
-
-/// Terminalens teksturer som ren pynt. Viser ingen tal.
-private struct Fabric: View {
-    var body: some View {
-        VStack(spacing: TileShape.gap) {
-            TileRow { piece(.grain, 0.72, QS.slate).tileWeight(1.7); piece(.liquid, 0.5, QS.calm) }
-            TileRow { piece(.bands, 0.62, QS.haze); piece(.grain, 0.45, QS.long).tileWeight(1.3) }
-        }
-        .accessibilityHidden(true)
-    }
-    private func piece(_ t: FillTexture, _ fill: Double, _ color: Color) -> some View {
-        TextureFill(texture: t, fill: fill, tint: color).frame(maxWidth: .infinity, maxHeight: .infinity).tileSurface()
     }
 }
