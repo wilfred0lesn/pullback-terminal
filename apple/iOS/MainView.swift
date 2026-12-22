@@ -45,6 +45,12 @@ struct TabsView: View {
         }
         .tabViewBottomAccessory { StatusStrip() }
         .tabBarMinimizeBehavior(.onScrollDown)
+        // Linjen laver sine punkter efter denne runde
+        .task(id: Self.screens.map { Self.count(todo, $0) }) {
+            TabBadges.paint()
+            try? await Task.sleep(for: .milliseconds(50))
+            TabBadges.paint()
+        }
         .onAppear { show(shell.place) }
         .onChange(of: shell.jumps) { _, _ in show(shell.place) }
         .onChange(of: tab) { _, _ in remember() }
@@ -217,5 +223,19 @@ private struct Bar: ViewModifier {
         } else {
             content.toolbar(pushed ? .visible : .hidden, for: .navigationBar)
         }
+    }
+}
+
+/// Tallet på et faneblad er systemets røde. SwiftUI overser UITabBarItem.appearance(), så farven sættes på selve linjens punkter.
+@MainActor enum TabBadges {
+    static func paint() {
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            for w in scene.windows { bar(in: w)?.items?.forEach { $0.badgeColor = UIColor(QS.orange) } }
+        }
+    }
+    private static func bar(in v: UIView) -> UITabBar? {
+        if let b = v as? UITabBar { return b }
+        for s in v.subviews { if let b = bar(in: s) { return b } }
+        return nil
     }
 }

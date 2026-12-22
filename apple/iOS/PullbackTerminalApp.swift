@@ -51,6 +51,8 @@ struct RootView: View {
                 if model.phase == .loggedIn { MainView() } else { RootLoginView() }
             }
             .environment(lock)
+            // Ellers tager loginfeltet fokus bag låsen, og tastaturet lægger sig over den
+            .disabled(lock.locked)
             .accessibilityHidden(covered)
             ZStack {
                 if covered {

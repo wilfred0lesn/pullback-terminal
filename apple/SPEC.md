@@ -32,7 +32,7 @@ De tunge sider (Lab, Min kant, Aktier osv.) vises i en indbygget webvisning (Swi
 - Animerede tegninger bruger `@Animatable`; det, der ikke skal glide, mærkes `@AnimatableIgnored`.
 - Begge apps skal bygge uden advarsler.
 - Glas er kun systemets egne linjer: faneblade, `tabViewBottomAccessory`, sidebjælke og værktøjslinje. Giv dem ingen egen baggrund, og brug aldrig `.glassEffect` på indhold.
-  Rullende skærme har `.scrollEdgeEffectStyle(.soft, for: .top)`. Noget fast øverst sættes med `.safeAreaBar`, ellers virker udtoningen ikke.
+  Rullende skærme har `.scrollEdgeEffectStyle(.soft, for: .top)`. På iOS er de fem skærme `.hard` dér, hvor der ligger noget under linjen, og lister `.hard` forneden, så store ord og tal ikke skinner igennem. Noget fast øverst sættes med `.safeAreaBar`, ellers virker udtoningen ikke.
 - Alt ligger i ét modul: macOS = Shared/** + macOS/**, iOS = Shared/** + iOS/**. Shared skal kompilere på begge; brug #if os(...).
 
 ## AppModel (apple/Shared/Core/AppModel.swift, ejes af Kerne)

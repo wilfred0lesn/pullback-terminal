@@ -268,13 +268,15 @@ struct StatusDetail: View {
 extension View {
     /// Systemets liste, men med sort hele vejen ud og kun en tynd streg mellem rækkerne
     func plainList() -> some View {
-        listStyle(.plain).scrollEdgeEffectStyle(.soft, for: .top).scrollContentBackground(.hidden).background(QS.bg).foregroundStyle(QS.bone).environment(\.defaultMinListRowHeight, 52)
+        listStyle(.plain).scrollEdgeEffectStyle(.soft, for: .top).scrollEdgeEffectStyle(.hard, for: .bottom).scrollContentBackground(.hidden).background(QS.bg).foregroundStyle(QS.bone).environment(\.defaultMinListRowHeight, 52)
     }
 
     func plainRow(last: Bool = false) -> some View {
         listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets(top: 12, leading: 20, bottom: 12, trailing: 20))
             .listRowSeparatorTint(QS.rule)
+            // Ellers begynder stregen ved rækkens tekst, som et tekstfelt og en knap måler forskelligt
+            .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
             .listRowSeparator(last ? .hidden : .visible, edges: .bottom)
     }
 }

@@ -17,6 +17,9 @@ extension EnvironmentValues {
 /// Rullende side fra kant til kant. Figuren må bruge hele bredden; alt andet får luft med `qsInset()`.
 struct Page<Content: View>: View {
     @ViewBuilder var content: (CGSize) -> Content
+    /// Ligger der noget under linjerne foroven og forneden? I hvile skal der ikke være nogen flade.
+    @State private var under = Under()
+    private struct Under: Equatable { var top = false, bottom = false }
 
     var body: some View {
         GeometryReader { g in
@@ -25,7 +28,17 @@ struct Page<Content: View>: View {
                     .padding(.bottom, 32)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
+            // Dommens store ord må ikke skinne igennem kontoens navn, og tal må ikke skinne igennem linjerne nederst
+            #if os(iOS)
+            .scrollEdgeEffectStyle(under.top ? .hard : .soft, for: .top)
+            .scrollEdgeEffectStyle(under.bottom ? .hard : .soft, for: .bottom)
+            .onScrollGeometryChange(for: Under.self) { s in
+                Under(top: s.contentOffset.y + s.contentInsets.top > 2,
+                      bottom: s.contentSize.height - 32 > s.contentOffset.y + s.containerSize.height - s.contentInsets.bottom)
+            } action: { _, new in under = new }
+            #else
             .scrollEdgeEffectStyle(.soft, for: .top)
+            #endif
             .environment(\.qsRoom, g.size.width >= 960 ? .wide : g.size.width >= 620 ? .mid : .narrow)
         }
     }
