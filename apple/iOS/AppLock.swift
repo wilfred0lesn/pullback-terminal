@@ -11,7 +11,8 @@ import SwiftUI
     @Published private(set) var problem: String?
     /// Hvad enheden selv kalder sin lås
     let method: String
-    let symbol: String
+    /// Uden kode på enheden kan intet låse op. Så er "Log out" den eneste vej videre.
+    @Published private(set) var stuck = false
     private var asking = false
     /// Spørg kun af sig selv én gang pr. låsning. Face ID-vinduet gør appen inaktiv og aktiv igen, og det må ikke starte en ny runde.
     private var asked = false
@@ -23,10 +24,10 @@ import SwiftUI
         let context = LAContext()
         // biometryType er først sat efter dette kald
         _ = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
-        (method, symbol) = switch context.biometryType {
-        case .faceID: ("Face ID", "faceid")
-        case .touchID: ("Touch ID", "touchid")
-        default: ("passcode", "lock.open.fill")
+        method = switch context.biometryType {
+        case .faceID: "Face ID"
+        case .touchID: "Touch ID"
+        default: "passcode"
         }
     }
 
@@ -72,6 +73,7 @@ import SwiftUI
             return try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
         } catch {
             let code = (error as? LAError)?.code
+            stuck = code == .passcodeNotSet
             problem = switch code {
             case .userCancel, .appCancel, .systemCancel: nil
             case .passcodeNotSet: "This device has no passcode. Set one in Settings first."
@@ -82,60 +84,52 @@ import SwiftUI
     }
 }
 
-/// Dækker alt indhold, når appen er låst, eller når iOS tager billedet til appskifteren. Samme fliser som "Mere".
+/// Dækker alt indhold, når appen er låst, eller når iOS tager billedet til appskifteren: terrænet, navnet og højst én knap.
 struct CoverView: View {
     @ObservedObject var lock: AppLock
     let logout: () async -> Void
     @State private var asking = false
 
     var body: some View {
-        ZStack {
-            QS.bg.ignoresSafeArea()
-            VStack(spacing: TileShape.gap) {
-                Mark().frame(maxWidth: .infinity, minHeight: 190).shellTile()
-                if lock.locked {
-                    if let p = lock.problem {
-                        Text(p).font(.subheadline).foregroundStyle(QS.ochre).fixedSize(horizontal: false, vertical: true).shellTile()
-                    }
-                    Button { Task { await lock.unlock() } } label: {
-                        HStack(spacing: 10) {
-                            Image(systemName: lock.symbol).imageScale(.large).accessibilityHidden(true)
-                            Text("Unlock with \(lock.method)")
-                        }
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(.black)
-                        .frame(maxWidth: .infinity, minHeight: 60)
-                        .background(QS.ink, in: TileShape.shape)
-                    }
-                    .buttonStyle(TilePress())
-                    Button { asking = true } label: {
-                        Text("Log out").font(.body.weight(.medium)).foregroundStyle(QS.text).frame(maxWidth: .infinity).shellTile()
-                    }
-                    .buttonStyle(TilePress())
-                    .confirmationDialog("Log out?", isPresented: $asking, titleVisibility: .visible) {
-                        Button("Log out", role: .destructive) { Task { await logout() } }
-                        Button("Cancel", role: .cancel) {}
-                    } message: { Text("This logs you out on this device and turns the lock off.") }
-                }
+        // Samme opstilling som login, så låsen ligner en dør til det samme sted
+        GeometryReader { g in
+            let wide = g.size.width >= 620
+            VStack(alignment: .leading, spacing: 0) {
+                Text(wide ? "Pullback Terminal" : "Pullback\nTerminal")
+                    .font(.system(size: wide ? min(120, g.size.width * 0.085) : g.size.width * 0.145, weight: .black)).fontWidth(.expanded).tracking(-2).lineSpacing(-8)
+                    .lineLimit(wide ? 1 : 2).minimumScaleFactor(0.5)
+                    .padding(.leading, -3)
+                    .accessibilityLabel("Pullback Terminal")
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 24)
+                if lock.locked { door.frame(maxWidth: 400, alignment: .leading) }
+                Color.clear.frame(height: ground(g.size) + (g.size.height < 500 ? 12 : 40))
             }
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: 340)
-            .padding(24)
+            .padding(.horizontal, wide ? 48 : 20)
+            .padding(.top, wide ? 36 : 26)
+            .background(alignment: .bottom) {
+                // Fast landskab: her må intet røbe, hvilken konto der ligger bagved
+                TerrainImage(seed: "Pullback Terminal").frame(height: ground(g.size)).ignoresSafeArea(edges: .horizontal)
+            }
         }
+        .foregroundStyle(QS.bone)
+        .background(QS.bg.ignoresSafeArea())
         .contentShape(Rectangle())
     }
-}
 
-/// Appens mærke tegnet som på ikonet
-struct Mark: View {
-    var body: some View {
-        VStack(spacing: 10) {
-            Text("QS").font(.system(size: 76, weight: .semibold)).foregroundStyle(QS.ink)
-            HStack(spacing: 6) {
-                ForEach(0..<7, id: \.self) { i in Rectangle().fill(i < 5 ? QS.up : QS.line2).frame(width: 12, height: 12) }
+    private func ground(_ s: CGSize) -> CGFloat { s.width >= 620 ? min(300, s.height * 0.34) : 190 }
+
+    private var door: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let p = lock.problem { Text(p).qsText(15, .medium).foregroundStyle(QS.orange).fixedSize(horizontal: false, vertical: true) }
+            Button(lock.stuck ? "Log out" : "Unlock with \(lock.method)") {
+                if lock.stuck { asking = true } else { Task { await lock.unlock() } }
             }
+            .buttonStyle(GoStyle())
+            .confirmationDialog("Log out?", isPresented: $asking, titleVisibility: .visible) {
+                Button("Log out", role: .destructive) { Task { await logout() } }
+                Button("Cancel", role: .cancel) {}
+            } message: { Text("This logs you out on this device and turns the lock off.") }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Pullback Terminal")
     }
 }

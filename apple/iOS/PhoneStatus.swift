@@ -1,97 +1,169 @@
-// Tallenes alder og MT5 samlet til én status i navigationslinjen. Er noget galt, kommer der også et banner over indholdet.
+// Linjen øverst på hver skærm: konto til venstre, MT5 og tidspunkt til højre. Kun tekst.
+// Orange betyder, at noget kræver dig. Så står der også en hel sætning under linjen.
 import SwiftUI
 
 struct PhoneStatus: Equatable {
-    enum Level: Equatable { case good, unsure, bad }
-    let level: Level
-    /// Kort tekst til navigationslinjen
-    let short: String
-    /// Overskrift i banneret. nil = intet banner.
-    var alarm: String?
-    var advice: String?
+    /// "MT5 ready". Tom for en inviteret bruger, som ikke kan se MT5.
+    var word = ""
+    var wordAlarm = false
+    /// Hvornår tallene sidst blev hentet
+    var time = ""
+    var timeAlarm = false
+    /// Hvad der er galt, og hvad det betyder. nil = alt er friskt.
+    var sentence: String?
+    /// Sidste hentning gik galt. Det ved dommen ikke noget om, så det skal altid stå her.
+    var failed = false
+    /// Intet er hentet endnu. Så siger skærmen selv hvorfor.
+    var empty = false
 
-    var color: Color { switch level { case .good: QS.up; case .unsure: QS.ochre; case .bad: QS.down } }
-    /// Form og farve skifter sammen, så status også kan ses uden farver
-    var symbol: String { switch level { case .good: "checkmark.circle.fill"; case .unsure: "questionmark.circle.fill"; case .bad: "exclamationmark.triangle.fill" } }
-
-    /// Samme betydning som ren tekst til navigationslinjen
-    var mark: String { switch level { case .good: "●"; case .unsure: "?"; case .bad: "▲" } }
-
-    /// Det værste vinder: ingen tal, gamle tal, en fejlet hentning, og så MT5
+    /// Samme grænse for gamle tal som dommen (Todo.staleSeconds), så de to aldrig siger hver sit
     @MainActor static func read(_ model: AppModel, now: Date) -> PhoneStatus {
-        guard let at = model.lastUpdated else {
-            if let n = model.notice { return .init(level: .bad, short: "No data", alarm: "No data from the server", advice: n) }
-            return .init(level: .unsure, short: model.loading ? "Loading" : "No data")
-        }
-        if now.timeIntervalSince(at) > Todo.staleSeconds {
-            return .init(level: .bad, short: "Old data", alarm: "The numbers are old", advice: model.notice ?? "Last updated \(Fmt.stamp(at)).")
-        }
-        if let n = model.notice { return .init(level: .bad, short: "Error", alarm: "Some data could not be loaded", advice: n) }
-        if model.isOwner, model.mt5CheckedAt != nil {
-            if let p = mt5Problem(model.mt5, now: now) {
-                // I weekenden er det normalt, at Mac'en sover. Så er der intet banner, kun mærket i linjen.
-                return isTradingDay(now) ? .init(level: .bad, short: "MT5", alarm: p.short, advice: p.fix) : .init(level: .unsure, short: "MT5")
-            }
-            if model.mt5?.algo == nil || model.mt5?.ea == nil { return .init(level: .unsure, short: "MT5 unknown") }
-        }
-        if let f = model.dashboard?.freshness.value {
-            if f.stale || !f.dataFinal { return .init(level: .unsure, short: "Not final") }
-        } else {
-            return .init(level: .unsure, short: "Age unknown")
-        }
-        let age = now.timeIntervalSince(at)
-        return .init(level: .good, short: age < 60 ? "Just now" : "\(Int(age / 60)) min")
-    }
-}
+        var s = PhoneStatus()
+        func old(_ d: Date) -> Bool { now.timeIntervalSince(d) > Todo.staleSeconds }
 
-// MARK: Navigationslinje
-
-struct StatusButton: View {
-    let status: PhoneStatus
-    @Binding var open: Bool
-
-    var body: some View {
-        // Ren tekst med vilje: får linjen også et billede, viser den kun billedet, og så forsvinder ordet
-        Button { open = true } label: { Text("\(status.mark) \(status.short)").fontWeight(.semibold).foregroundStyle(status.color) }
-            .tint(status.color)
-        .accessibilityLabel("Status: \(status.alarm ?? status.short)")
-        .accessibilityHint("Shows how fresh the numbers are and whether MT5 can trade")
-        .popover(isPresented: $open) { StatusDetail().presentationDetents([.medium, .large]).presentationDragIndicator(.visible) }
-    }
-}
-
-/// Fuldt farvet flade med sort tekst: må ikke kunne overses
-struct AlarmBanner: View {
-    let status: PhoneStatus
-    let action: () -> Void
-
-    var body: some View {
-        if let alarm = status.alarm {
-            Button(action: action) {
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Image(systemName: status.symbol).accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(alarm).font(.subheadline.weight(.semibold))
-                        if let a = status.advice { Text(a).font(.footnote).multilineTextAlignment(.leading) }
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
+        var mt5: Mt5Problem?
+        if model.isOwner {
+            if let at = model.mt5CheckedAt, !old(at) {
+                mt5 = mt5Problem(model.mt5, now: now)
+                if mt5 != nil {
+                    // I weekenden er det normalt, at Mac'en sover. Så er det ikke noget, der kræver dig.
+                    s.wordAlarm = isTradingDay(now)
+                    s.word = s.wordAlarm ? "MT5 not trading" : "MT5 off"
+                } else {
+                    s.word = model.mt5?.algo == nil || model.mt5?.ea == nil ? "MT5 unknown" : "MT5 ready"
                 }
-                .foregroundStyle(.black)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(status.color, in: TileShape.shape)
-                .contentShape(.rect)
+            } else {
+                s.word = "MT5 unknown"
+            }
+        }
+
+        s.failed = model.notice != nil
+        guard let at = model.lastUpdated else {
+            s.empty = true
+            s.time = model.loading ? "Loading" : "No data"
+            s.sentence = model.notice
+            s.timeAlarm = model.notice != nil
+            return s
+        }
+        s.time = Fmt.clock(at)
+        if old(at) {
+            s.timeAlarm = true
+            s.sentence = model.notice ?? "These numbers are from \(Fmt.stamp(at)). Refresh before you trade."
+        } else if let n = model.notice {
+            s.timeAlarm = true
+            s.sentence = n
+        } else if s.wordAlarm, let mt5 {
+            s.sentence = "\(mt5.short). \(mt5.fix)"
+        }
+        return s
+    }
+}
+
+struct HeaderLine: View {
+    let status: PhoneStatus
+    /// Skærmens dom siger det allerede. Den samme sætning skal ikke stå to gange.
+    let judged: Bool
+    @Binding var showStatus: Bool
+    @State private var width: CGFloat = 0
+    @Environment(\.dynamicTypeSize) private var type
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // Med meget stor skrift er der ikke plads til begge på én linje
+            if type.isAccessibilitySize {
+                AccountMenu()
+                state
+            } else {
+                HStack(spacing: 16) {
+                    AccountMenu()
+                    Spacer(minLength: 0)
+                    state
+                }
+            }
+            if !judged || (status.failed && !status.empty) { AlarmLine(status: status, showStatus: $showStatus) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // Samme kant som skærmen under linjen (qsInset)
+        .padding(.horizontal, width >= 620 ? 32 : 20)
+        .background(GeometryReader { g in Color.clear.onAppear { width = g.size.width }.onChange(of: g.size.width) { _, w in width = w } })
+    }
+
+    private var state: some View {
+        Button { showStatus = true } label: {
+            HStack(spacing: 8) {
+                if !status.word.isEmpty { Text(status.word).foregroundStyle(status.wordAlarm ? QS.orange : QS.dim) }
+                Text(status.time).fontWeight(.semibold).foregroundStyle(status.timeAlarm ? QS.orange : QS.bone)
+            }
+            .qsText(14, .medium).monospacedDigit().lineLimit(1).fixedSize()
+            .frame(minHeight: 44).contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel([status.word, "Updated \(status.time)"].filter { !$0.isEmpty }.joined(separator: ". "))
+        .accessibilityHint("Shows data age and MT5")
+        .popover(isPresented: $showStatus) { StatusDetail() }
+    }
+}
+
+/// Én orange sætning. Den bliver stående, til problemet er væk.
+struct AlarmLine: View {
+    let status: PhoneStatus
+    @Binding var showStatus: Bool
+
+    var body: some View {
+        if let t = status.sentence {
+            Button { showStatus = true } label: {
+                Text(t).qsText(16, .semibold).foregroundStyle(QS.orange).multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.bottom, 10)
+                    .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .hoverEffect(.highlight)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 6)
-            .accessibilityHint("Shows status")
+            .accessibilityHint("Shows data age and MT5")
         }
     }
 }
+
+/// Kontoens navn er selv vælgeren
+struct AccountMenu: View {
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        let all = model.dashboard?.accounts.value ?? []
+        if let a = model.selectedAccount {
+            if all.count > 1 {
+                Menu {
+                    Picker("Account", selection: Binding { a.id } set: { model.selectedAccountId = $0 }) {
+                        ForEach(all) { x in Text([x.name, x.phase, x.accType].filter { !$0.isEmpty }.joined(separator: ", ")).tag(x.id) }
+                    }
+                } label: { name(a) }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .accessibilityLabel("Account: \(a.name), \(a.phase)")
+                .accessibilityHint("Choose another account")
+            } else {
+                name(a).accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    private func name(_ a: DashboardAccount) -> some View {
+        // Er der ikke plads til fasen, falder den væk. Navnet bliver.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                Text(a.name).fontWeight(.semibold).foregroundStyle(QS.bone).fixedSize()
+                Text(a.phase).foregroundStyle(QS.dim).fixedSize()
+            }
+            Text(a.name).fontWeight(.semibold).foregroundStyle(QS.bone).truncationMode(.middle)
+        }
+        .qsText(14, .medium)
+        .lineLimit(1)
+        .frame(minHeight: 44)
+        .contentShape(.rect)
+    }
+}
+
+// MARK: Detaljer
 
 struct StatusDetail: View {
     @EnvironmentObject private var shell: PhoneShell
@@ -102,77 +174,68 @@ struct StatusDetail: View {
         NavigationStack {
             TimelineView(.periodic(from: .now, by: 10)) { t in
                 List {
-                    if let n = model.notice {
-                        SwiftUI.Section { Label(n, systemImage: "exclamationmark.triangle.fill").foregroundStyle(QS.ochre) }
-                    }
-                    SwiftUI.Section("Server data") {
-                        LabeledContent("Updated", value: model.lastUpdated.map { Fmt.age($0, now: t.date) } ?? "Not yet")
-                        if let f = model.dashboard?.freshness.value {
-                            LabeledContent("Signals from", value: Fmt.day(f.lastClosed))
-                            if !f.dataFinal { Text("Today's numbers are not final yet.").foregroundStyle(QS.ochre) }
-                            if let e = f.lastError { Text("The last server update failed: \(ServerText.english(e))").foregroundStyle(QS.ochre) }
-                        } else if let m = model.dashboard?.freshness.text {
-                            Text(m).foregroundStyle(QS.ochre)
-                        }
+                    if let n = PhoneStatus.read(model, now: t.date).sentence { Text(n).fontWeight(.semibold).foregroundStyle(QS.orange).plainRow() }
+                    row("Updated", model.lastUpdated.map { Fmt.age($0, now: t.date) } ?? "Not yet")
+                    if let f = model.dashboard?.freshness.value {
+                        row("Signals from", Fmt.day(f.lastClosed))
+                        if !f.dataFinal { Text("Today's numbers are not final yet.").plainRow() }
+                        if let e = f.lastError { Text("The last server update failed: \(ServerText.english(e))").foregroundStyle(QS.orange).plainRow() }
+                    } else if let m = model.dashboard?.freshness.text {
+                        Text(m).plainRow()
                     }
                     if model.isOwner { mt5(t.date) }
-                    SwiftUI.Section {
-                        Button { Task { await shell.refresh() } } label: {
-                            HStack {
-                                Label("Refresh now", systemImage: "arrow.clockwise")
-                                if model.loading { Spacer(); ProgressView() }
-                            }
-                        }
-                        .disabled(model.loading)
-                    }
+                    Button(model.loading ? "Refreshing" : "Refresh now") { Task { await shell.refresh() } }
+                        .fontWeight(.semibold).disabled(model.loading).plainRow()
+                    if model.isOwner { Text("This app only shows the status. It cannot control MT5.").qsText(13).foregroundStyle(QS.dim).plainRow(last: true) }
                 }
+                .plainList()
             }
             .navigationTitle("Status")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() }.fontWeight(.semibold).tint(QS.ink) } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() }.fontWeight(.semibold) } }
         }
-        .frame(minWidth: 340, minHeight: 420)
-        .tint(QS.slate)
+        .frame(minWidth: 340, minHeight: 440)
+        .presentationDetents([.medium, .large])
+        .presentationBackground(QS.bg)
+        .tint(QS.bone)
         .preferredColorScheme(.dark)
     }
 
-    private func mt5(_ now: Date) -> some View {
-        SwiftUI.Section {
-            if model.mt5CheckedAt == nil {
-                LabeledContent("State", value: "Unknown")
-            } else if let p = mt5Problem(model.mt5, now: now) {
-                Label(p.short, systemImage: "exclamationmark.triangle.fill").foregroundStyle(QS.down)
-                Text(p.fix)
-            } else {
-                LabeledContent("MT5", value: "Running")
-                LabeledContent("Algo Trading", value: Self.word(model.mt5?.algo))
-                LabeledContent("EA on chart", value: Self.word(model.mt5?.ea))
-            }
-        } header: { Text("MT5 on the Mac") } footer: { Text("This app only shows the status. It cannot control MT5.") }
+    @ViewBuilder private func mt5(_ now: Date) -> some View {
+        if model.mt5CheckedAt == nil {
+            row("MT5", "Unknown")
+        } else if let p = mt5Problem(model.mt5, now: now) {
+            row("MT5", p.short)
+            Text(p.fix).foregroundStyle(QS.dim).plainRow()
+        } else {
+            row("MT5", "Running")
+            row("Algo Trading", Self.word(model.mt5?.algo))
+            row("EA on chart", Self.word(model.mt5?.ea))
+        }
+    }
+
+    private func row(_ name: String, _ value: String) -> some View {
+        LabeledContent {
+            Text(value).fontWeight(.semibold).foregroundStyle(QS.bone).monospacedDigit()
+        } label: { Text(name).foregroundStyle(QS.dim) }
+        .plainRow()
     }
 
     private static func word(_ b: Bool?) -> String { b.map { $0 ? "On" : "Off" } ?? "Cannot be read" }
 }
 
-/// Kontovælgeren i navigationslinjen. Lange navne forkortes på midten.
-struct AccountMenu: View {
-    @EnvironmentObject private var model: AppModel
+// MARK: Lister uden flader
 
-    var body: some View {
-        let all = model.dashboard?.accounts.value ?? []
-        if let a = model.selectedAccount {
-            Menu {
-                Picker("Account", selection: Binding { a.id } set: { model.selectedAccountId = $0 }) {
-                    ForEach(all) { x in Text([x.name, x.phase, x.accType].filter { !$0.isEmpty }.joined(separator: ", ")).tag(x.id) }
-                }
-            } label: {
-                Text("\(Self.short(a.name)) ▾").fontWeight(.semibold)
-            }
-            .tint(QS.ink)
-            .accessibilityLabel("Account: \(a.name)")
-            .accessibilityHint("Choose another account")
-        }
+extension View {
+    /// Systemets liste, men med sort hele vejen ud og kun en tynd streg mellem rækkerne
+    func plainList() -> some View {
+        listStyle(.plain).scrollContentBackground(.hidden).background(QS.bg).foregroundStyle(QS.bone).environment(\.defaultMinListRowHeight, 52)
     }
-    /// Plads til titlen i midten, også på en lille iPhone. Starten og slutningen skiller konti ad.
-    static func short(_ name: String) -> String { name.count <= 14 ? name : "\(name.prefix(7))…\(name.suffix(6))" }
+
+    func plainRow(last: Bool = false) -> some View {
+        listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 12, leading: 20, bottom: 12, trailing: 20))
+            .listRowSeparatorTint(QS.rule)
+            .listRowSeparator(last ? .hidden : .visible, edges: .bottom)
+    }
 }

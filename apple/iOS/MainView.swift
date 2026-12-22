@@ -40,7 +40,7 @@ struct TabsView: View {
             NavigationStack(path: $more) {
                 MoreView().navigationDestination(for: Place.self) { PlaceView(place: $0) }
             }
-            .tabItem { Label("More", systemImage: "square.grid.2x2") }
+            .tabItem { Label("More", systemImage: "ellipsis") }
             .tag(Tab.more)
         }
         .modifier(MinimizingTabBar())
@@ -55,7 +55,7 @@ struct TabsView: View {
         todo.filter {
             switch $0.kind {
             case .signal: s == .signals
-            case .close: s == .accounts
+            case .close, .limit: s == .overview
             default: false
             }
         }.count
@@ -100,14 +100,19 @@ struct SidebarView: View {
     var body: some View {
         NavigationSplitView {
             List(selection: selection) {
-                ForEach(Screen.allCases) { s in Label(s.title, systemImage: s.symbol).tag(Place.screen(s)) }
+                ForEach(Screen.allCases) { s in Text(s.title).tag(Place.screen(s)) }
                 SwiftUI.Section("Web pages") {
-                    ForEach(WebPage.visible(owner: model.isOwner)) { p in Label(p.title, systemImage: p.symbol).tag(Place.web(p.id)) }
+                    ForEach(WebPage.visible(owner: model.isOwner)) { p in Text(p.title).tag(Place.web(p.id)) }
                 }
                 SwiftUI.Section {
-                    Label("Settings", systemImage: "gearshape").tag(Place.settings)
+                    Text("Settings").tag(Place.settings)
                 }
             }
+            // Markeringen er tonen. Med ren bone bliver den hvide skrift ulæselig.
+            .tint(QS.bone.opacity(0.18))
+            .foregroundStyle(QS.bone)
+            .scrollContentBackground(.hidden)
+            .background(QS.bg)
             .navigationTitle("Pullback")
             .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 320)
         } detail: {
@@ -136,12 +141,12 @@ struct PlaceView: View {
             Group {
                 if let page {
                     if shell.demo {
-                        ContentUnavailableView("Not in the demo", systemImage: "globe", description: Text("Web pages need a login on a real server."))
+                        PageNote(title: "Not in the demo", text: "Web pages need a login on a real server.") { EmptyView() }
                     } else {
                         TerminalWebView(path: page.path)
                     }
                 } else {
-                    ContentUnavailableView("Owner only", systemImage: "lock", description: Text("This page needs the owner's login."))
+                    PageNote(title: "Owner only", text: "This page needs the owner's login.") { EmptyView() }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -154,37 +159,40 @@ struct PlaceView: View {
     }
 }
 
-/// En fælles skærm med status og kontovælger i navigationslinjen
+/// En fælles skærm med linjen over sig. Skærmen begynder selv med dommen, så den har ingen titel.
 private struct NativePlace: View {
     let screen: Screen
     @EnvironmentObject private var shell: PhoneShell
     @EnvironmentObject private var model: AppModel
     @Environment(\.horizontalSizeClass) private var width
+    @Environment(\.verticalSizeClass) private var height
     @Environment(\.scenePhase) private var phase
     @State private var now = Date()
     @State private var showStatus = false
+
+    /// Nyheder ligger under "More" og har systemets tilbageknap og titel
+    private var pushed: Bool { screen == .news && width != .regular }
 
     var body: some View {
         let status = PhoneStatus.read(model, now: max(now, model.lastUpdated ?? now))
         ScreenView(screen: screen)
             .refreshable { await shell.refresh() }
-            .safeAreaInset(edge: .top, spacing: 0) { AlarmBanner(status: status) { showStatus = true } }
-            .navigationTitle(screen.title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                let accounts = [.overview, .signals, .accounts].contains(screen)
-                // Nyheder har en tilbageknap til venstre, så der står status til højre
-                ToolbarItem(placement: screen == .news ? .topBarTrailing : .topBarLeading) { StatusButton(status: status, open: $showStatus) }
-                if accounts {
-                    ToolbarItem(placement: .topBarTrailing) { AccountMenu() }
-                }
-                // Med mus eller tastatur er der ingen, der trækker ned
-                if width == .regular {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button { Task { await shell.refresh() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }.disabled(model.loading)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                Group {
+                    if pushed {
+                        AlarmLine(status: status, showStatus: $showStatus).padding(.horizontal, 20)
+                            .popover(isPresented: $showStatus) { StatusDetail() }
+                    } else {
+                        HeaderLine(status: status, judged: [.overview, .signals].contains(screen) || (status.empty && screen == .accounts), showStatus: $showStatus)
+                            // Linjen er 44 punkter høj for fingeren, men skriften må gerne stå tæt på Dynamic Island
+                            .padding(.top, width == .compact && height == .regular ? -8 : 0)
                     }
                 }
+                .background(QS.bg)
             }
+            .navigationTitle(screen.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .modifier(Bar(pushed: pushed, wide: width == .regular, loading: model.loading) { Task { await shell.refresh() } })
             .task(id: phase) {
                 // Uret går kun, mens appen er fremme
                 now = Date()
@@ -195,5 +203,25 @@ private struct NativePlace: View {
             }
             // Et åbent ark ligger over dækket i appskifteren
             .onChange(of: phase) { _, new in if new == .background { showStatus = false } }
+    }
+}
+
+/// iPhone: ingen navigationslinje. iPad: systemets, men uden titel, for den har knappen til sidebjælken.
+private struct Bar: ViewModifier {
+    let pushed: Bool
+    let wide: Bool
+    let loading: Bool
+    let refresh: () -> Void
+
+    func body(content: Content) -> some View {
+        if wide {
+            content.toolbar {
+                ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
+                // Med mus eller tastatur er der ingen, der trækker ned
+                ToolbarItem(placement: .topBarTrailing) { Button("Refresh", action: refresh).disabled(loading) }
+            }
+        } else {
+            content.toolbar(pushed ? .visible : .hidden, for: .navigationBar)
+        }
     }
 }

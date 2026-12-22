@@ -15,25 +15,26 @@ struct SettingsScreen: View {
     @State private var backgroundOff = false
 
     var body: some View {
-        Form {
+        List {
             if shell.demo {
-                SwiftUI.Section { Text("Demo with made-up numbers. Settings are turned off.").foregroundStyle(QS.mute) }
+                Block { Text("Demo with made-up numbers. Settings are turned off.").foregroundStyle(QS.dim) }
             }
             alerts.disabled(shell.demo)
             security.disabled(shell.demo)
             server.disabled(shell.demo)
-            SwiftUI.Section {
-                Button("Log out", role: .destructive) { askLogout = true }
+            Block(note: "Logs out this device only. Other devices stay logged in.") {
+                Button("Log out") { askLogout = true }
                     .confirmationDialog("Log out?", isPresented: $askLogout, titleVisibility: .visible) {
                         Button("Log out", role: .destructive) { Task { await model.logout() } }
                         Button("Cancel", role: .cancel) {}
                     }
-            } footer: { Text("Logs out this device only. Other devices stay logged in.") }
+            }
                 .disabled(shell.demo)
-            SwiftUI.Section {
+            Block(note: "This app only shows numbers. It cannot trade or change your MT5 accounts.") {
                 LabeledContent("Version", value: version)
-            } footer: { Text("This app only shows numbers. It cannot trade or change your MT5 accounts.") }
+            }
         }
+        .plainList()
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
@@ -48,47 +49,43 @@ struct SettingsScreen: View {
     // MARK: Beskeder
 
     private var alerts: some View {
-        SwiftUI.Section {
+        Block(note: "New signals, positions to close, and MT5 not able to trade. When the app is closed, iOS decides when it may check for new numbers. That is at most every 30 minutes, and sometimes not at all. Alerts can be late, so do not rely on them alone.") {
             Toggle("Alerts", isOn: Binding { shell.alertsOn } set: { on in
                 run { await shell.setAlerts(on) }
             })
             .disabled(busy)
             if shell.alertsBlocked {
-                Text("Notifications are turned off in this device's Settings.").foregroundStyle(QS.ochre)
+                Text("Notifications are turned off in this device's Settings.").foregroundStyle(QS.orange)
                 Button("Open Settings") { if let u = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(u) } }
             }
             if shell.alertsOn, backgroundOff {
-                Text("Background App Refresh is off, so alerts only arrive while the app is open.").foregroundStyle(QS.ochre)
+                Text("Background App Refresh is off, so alerts only arrive while the app is open.").foregroundStyle(QS.orange)
             }
-        } header: { Text("Alerts") } footer: {
-            Text("New signals, positions to close, and MT5 not able to trade. When the app is closed, iOS decides when it may check for new numbers. That is at most every 30 minutes, and sometimes not at all. Alerts can be late, so do not rely on them alone.")
         }
     }
 
     // MARK: Lås
 
     private var security: some View {
-        SwiftUI.Section {
+        Block(note: "The app locks when you leave it. Your device passcode also works. Alerts still show on the Lock Screen.") {
             Toggle("Lock with \(lock.method)", isOn: Binding { lock.enabled } set: { on in
                 run { await lock.setEnabled(on) }
             })
             .disabled(busy)
-            if let p = lock.problem { Text(p).foregroundStyle(QS.ochre) }
-        } header: { Text("Lock") } footer: {
-            Text("The app locks when you leave it. Your device passcode also works. Alerts still show on the Lock Screen.")
+            if let p = lock.problem { Text(p).foregroundStyle(QS.orange) }
         }
     }
 
     // MARK: Server
 
     private var server: some View {
-        SwiftUI.Section {
+        Block {
             TextField("https://", text: $address)
                 .keyboardType(.URL)
                 .textContentType(.URL)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-            if let addressError { Text(addressError).foregroundStyle(QS.down) }
+            if let addressError { Text(addressError).foregroundStyle(QS.orange) }
             Button("Change server") { askServer = true }
                 .disabled(address.isEmpty || address == model.serverURL?.absoluteString)
                 .confirmationDialog("Change server?", isPresented: $askServer, titleVisibility: .visible) {
@@ -97,7 +94,7 @@ struct SettingsScreen: View {
                     }
                     Button("Cancel", role: .cancel) {}
                 } message: { Text("This logs you out on this device.") }
-        } header: { Text("Server") }
+        }
     }
 
     private func run(_ job: @escaping @MainActor () async -> Void) {
@@ -108,5 +105,23 @@ struct SettingsScreen: View {
     private var version: String {
         let i = Bundle.main.infoDictionary
         return "\(i?["CFBundleShortVersionString"] as? String ?? "?") (\(i?["CFBundleVersion"] as? String ?? "?"))"
+    }
+}
+
+/// Nogle rækker og højst én forklaring under dem. Ingen flade og ingen overskrift, for rækken siger selv, hvad den er.
+private struct Block<Content: View>: View {
+    var note: String?
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        Group {
+            content.plainRow(last: note != nil)
+            if let note {
+                Text(note).qsText(14).foregroundStyle(QS.dim).fixedSize(horizontal: false, vertical: true)
+                    .plainRow()
+                    .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 20, trailing: 20))
+                    .listRowSeparator(.hidden, edges: .top)
+            }
+        }
     }
 }

@@ -280,12 +280,9 @@ struct TerminalWebView: View {
             // Siden ruller ind under fanebladene; WebKit lægger selv luft til
             WebHost(webView: browser.webView).ignoresSafeArea(.container, edges: .bottom).opacity(browser.failure == nil ? 1 : 0)
             if let text = browser.failure {
-                VStack(spacing: 12) {
-                    Image(systemName: "wifi.exclamationmark").font(.largeTitle).foregroundStyle(QS.mute).accessibilityHidden(true)
-                    Text(text).foregroundStyle(QS.ink).multilineTextAlignment(.center)
-                    Button("Try again") { browser.reload() }.buttonStyle(.bordered)
+                PageNote(title: "Page not shown", text: text) {
+                    Button("Try again") { browser.reload() }.qsText(16, .semibold).foregroundStyle(QS.bone).frame(minHeight: 44)
                 }
-                .padding(24)
             }
         }
         .toolbar {

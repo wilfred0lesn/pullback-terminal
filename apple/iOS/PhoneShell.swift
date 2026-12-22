@@ -6,7 +6,7 @@ import UIKit
 
 enum Place: Hashable {
     case screen(Screen), web(String), settings
-    /// Fliserne under "Mere". Findes ikke på en bred iPad, hvor sidebjælken gør det samme.
+    /// Listen under "More". Findes ikke på en bred iPad, hvor sidebjælken gør det samme.
     case more
 }
 

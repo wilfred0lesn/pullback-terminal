@@ -13,7 +13,7 @@ import UIKit
                 .environmentObject(shell)
                 .environmentObject(shell.model)
                 .preferredColorScheme(.dark)
-                .tint(QS.slate)
+                .tint(QS.bone)
         }
         .commands { PhoneCommands(shell: shell, model: shell.model) }
         .backgroundTask(.appRefresh(PhoneShell.refreshTask)) {
@@ -25,6 +25,13 @@ import UIKit
 final class PhoneDelegate: NSObject, UIApplicationDelegate {
     func application(_: UIApplication, didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         Notifier.shared.start()
+        // Systemets røde er ikke en af appens farver
+        let bar = UITabBarAppearance()
+        bar.configureWithDefaultBackground()
+        for item in [bar.stackedLayoutAppearance, bar.inlineLayoutAppearance, bar.compactInlineLayoutAppearance] {
+            for state in [item.normal, item.selected] { state.badgeBackgroundColor = UIColor(QS.orange) }
+        }
+        UITabBar.appearance().standardAppearance = bar
         return true
     }
 }
