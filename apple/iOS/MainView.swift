@@ -1,5 +1,5 @@
 // Navigation: faneblade på iPhone og i smalle iPad-vinduer, sidebjælke på iPad.
-// Linjerne er systemets egne uden baggrund, så iOS 26 og nyere giver dem glas af sig selv.
+// Linjerne er systemets egne uden baggrund, så de får glas af sig selv.
 import SwiftUI
 import UIKit
 
@@ -32,17 +32,18 @@ struct TabsView: View {
         let todo = Todo.items(model, now: model.now)
         TabView(selection: $tab) {
             ForEach(Self.screens) { s in
-                NavigationStack { PlaceView(place: .screen(s)) }
-                    .tabItem { Label(s == .calculator ? "Calculator" : s.title, systemImage: s.symbol) }
-                    .badge(Self.count(todo, s))
-                    .tag(Tab.screen(s))
+                SwiftUI.Tab(s == .calculator ? "Calculator" : s.title, systemImage: s.symbol, value: Tab.screen(s)) {
+                    NavigationStack { PlaceView(place: .screen(s), strip: true) }
+                }
+                .badge(Self.count(todo, s))
             }
-            NavigationStack(path: $more) {
-                MoreView().navigationDestination(for: Place.self) { PlaceView(place: $0) }
+            SwiftUI.Tab("More", systemImage: "ellipsis", value: Tab.more) {
+                NavigationStack(path: $more) {
+                    MoreView().navigationDestination(for: Place.self) { PlaceView(place: $0, strip: true) }
+                }
             }
-            .tabItem { Label("More", systemImage: "ellipsis") }
-            .tag(Tab.more)
         }
+        .tabViewBottomAccessory { StatusStrip() }
         .tabBarMinimizeBehavior(.onScrollDown)
         .onAppear { show(shell.place) }
         .onChange(of: shell.jumps) { _, _ in show(shell.place) }
@@ -104,8 +105,6 @@ struct SidebarView: View {
             // Markeringen er tonen. Med ren bone bliver den hvide skrift ulæselig.
             .tint(QS.bone.opacity(0.18))
             .foregroundStyle(QS.bone)
-            .scrollContentBackground(.hidden)
-            .background(QS.bg)
             .navigationTitle("Pullback")
             .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 320)
         } detail: {
@@ -118,6 +117,8 @@ struct SidebarView: View {
 
 struct PlaceView: View {
     let place: Place
+    /// StatusStrip står under siden
+    var strip = false
     @Environment(PhoneShell.self) private var shell
     @Environment(AppModel.self) private var model
 
@@ -129,7 +130,7 @@ struct PlaceView: View {
 
     var body: some View {
         switch place {
-        case .screen(let s): NativePlace(screen: s)
+        case .screen(let s): NativePlace(screen: s, strip: strip)
         case .web:
             Group {
                 if let page {
@@ -155,6 +156,7 @@ struct PlaceView: View {
 /// En fælles skærm med linjen over sig. Skærmen begynder selv med dommen, så den har ingen titel.
 private struct NativePlace: View {
     let screen: Screen
+    let strip: Bool
     @Environment(PhoneShell.self) private var shell
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var width
@@ -170,18 +172,17 @@ private struct NativePlace: View {
         let status = PhoneStatus.read(model, now: max(now, model.lastUpdated ?? now))
         ScreenView(screen: screen)
             .refreshable { await shell.refresh() }
-            .safeAreaInset(edge: .top, spacing: 0) {
+            .safeAreaBar(edge: .top, spacing: 0) {
                 Group {
                     if pushed {
                         AlarmLine(status: status, showStatus: $showStatus).padding(.horizontal, 20)
                             .popover(isPresented: $showStatus) { StatusDetail() }
                     } else {
-                        HeaderLine(status: status, judged: [.overview, .signals].contains(screen) || (status.empty && screen == .accounts), showStatus: $showStatus)
+                        HeaderLine(status: status, judged: [.overview, .signals].contains(screen) || (status.empty && screen == .accounts), showsTime: !strip, showStatus: $showStatus)
                             // Linjen er 44 punkter høj for fingeren, men skriften må gerne stå tæt på Dynamic Island
                             .padding(.top, width == .compact && height == .regular ? -8 : 0)
                     }
                 }
-                .background(QS.bg)
             }
             .navigationTitle(screen.title)
             .navigationBarTitleDisplayMode(.inline)

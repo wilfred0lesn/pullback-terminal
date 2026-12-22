@@ -44,6 +44,7 @@ struct RootLoginView: View {
                 .frame(minHeight: g.size.height)
             }
             .scrollBounceBehavior(.basedOnSize)
+            .scrollEdgeEffectStyle(.soft, for: .top)
         }
         .background(QS.bg.ignoresSafeArea())
         .foregroundStyle(QS.bone)

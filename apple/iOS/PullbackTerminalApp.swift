@@ -25,13 +25,8 @@ import UIKit
 final class PhoneDelegate: NSObject, UIApplicationDelegate {
     func application(_: UIApplication, didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         Notifier.shared.start()
-        // Systemets røde er ikke en af appens farver
-        let bar = UITabBarAppearance()
-        bar.configureWithDefaultBackground()
-        for item in [bar.stackedLayoutAppearance, bar.inlineLayoutAppearance, bar.compactInlineLayoutAppearance] {
-            for state in [item.normal, item.selected] { state.badgeBackgroundColor = UIColor(QS.orange) }
-        }
-        UITabBar.appearance().standardAppearance = bar
+        // Systemets røde er ikke en af appens farver. Kun mærket sættes: en UITabBarAppearance ville tage glasset fra linjen.
+        UITabBarItem.appearance().badgeColor = UIColor(QS.orange)
         return true
     }
 }

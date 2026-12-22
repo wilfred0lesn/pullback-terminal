@@ -33,6 +33,7 @@ struct MoreView: View {
             .padding(.horizontal, 20)
             .padding(.bottom, 24)
         }
+        .scrollEdgeEffectStyle(.soft, for: .top)
         .background(QS.bg)
         .navigationTitle("More")
         .navigationBarTitleDisplayMode(.inline)

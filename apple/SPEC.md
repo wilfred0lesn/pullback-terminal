@@ -31,6 +31,8 @@ De tunge sider (Lab, Min kant, Aktier osv.) vises i en indbygget webvisning (Swi
 - En visning uden eget ur bruger `model.now`, ikke `Date()`: så regnes den om efter hvert forsøg på at hente, også når det fejler.
 - Animerede tegninger bruger `@Animatable`; det, der ikke skal glide, mærkes `@AnimatableIgnored`.
 - Begge apps skal bygge uden advarsler.
+- Glas er kun systemets egne linjer: faneblade, `tabViewBottomAccessory`, sidebjælke og værktøjslinje. Giv dem ingen egen baggrund, og brug aldrig `.glassEffect` på indhold.
+  Rullende skærme har `.scrollEdgeEffectStyle(.soft, for: .top)`. Noget fast øverst sættes med `.safeAreaBar`, ellers virker udtoningen ikke.
 - Alt ligger i ét modul: macOS = Shared/** + macOS/**, iOS = Shared/** + iOS/**. Shared skal kompilere på begge; brug #if os(...).
 
 ## AppModel (apple/Shared/Core/AppModel.swift, ejes af Kerne)
@@ -67,6 +69,6 @@ og `AlertRules.events(old:new:oldMt5:newMt5:now:) -> [AppAlert]` (AppAlert: id, 
 
 ## Skærme (apple/Shared/Screens, ejes af Skærme)
 `RootLoginView()`, `OverviewScreen()`, `SignalsScreen()`, `AccountsScreen()`, `CalculatorScreen()`, `NewsScreen()`,
-`ScreenView(screen: Screen)` (vælger skærm) og `StatusStrip()` (friskhed + MT5). Alle bruger `@Environment(AppModel.self) private var model`.
+`ScreenView(screen: Screen)` (vælger skærm). `StatusStrip()` (kun iPhone og smalle iPad-vinduer: dommens ord og tallenes alder) ligger over fanebladene. Alle bruger `@Environment(AppModel.self) private var model`.
 `TerminalWebView(path: String)` (apple/Shared/Screens/TerminalWebView.swift, ejes af macOS-skal) virker på begge platforme.
 `Notifier` (apple/Shared/Core/Notifier.swift, ejes af iOS-skal): `static let shared`, `func requestPermission() async -> Bool`, `func send(_ alerts: [AppAlert])`.

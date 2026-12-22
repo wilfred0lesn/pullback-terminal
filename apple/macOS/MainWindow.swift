@@ -1,5 +1,5 @@
 // Hovedvinduet: systemets sidebjælke og værktøjslinje (Liquid Glass).
-// Sort fra kant til kant: værktøjslinjen har samme sorte bund som indholdet.
+// Sort fra kant til kant. Indholdet ruller ind under værktøjslinjen, og systemet toner det blødt ud dér.
 import SwiftUI
 
 struct MainWindow: View {
@@ -15,10 +15,6 @@ struct MainWindow: View {
                     .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
                     .modifier(DataWarning())
                     .background { QS.bg.ignoresSafeArea() }
-                    // Helt sort, så figur og dom ikke flyder sammen med titlen, når der rulles
-                    // Kun over indholdet: systemets egen baggrund ville også lægge sig over sidebjælken.
-                    .overlay(alignment: .top) { Color.clear.frame(height: 0).background(QS.bg, ignoresSafeAreaEdges: .top) }
-                    .toolbarBackground(.hidden, for: .windowToolbar)
                     // Knapperne på Overview, der åbner et signal eller en position
                     .environment(\.openScreen) { shell.place = .screen($0) }
                     .navigationTitle(title)
@@ -188,7 +184,8 @@ private struct DataWarning: ViewModifier {
     @Environment(AppModel.self) private var model
 
     func body(content: Content) -> some View {
-        VStack(spacing: 0) {
+        // En linje i systemets kant og ikke en række over siden: så når siden helt op og kan tones ud under værktøjslinjen
+        content.safeAreaBar(edge: .top, spacing: 0) {
             TimelineView(.periodic(from: .now, by: 10)) { t in
                 if let text = warning(t.date) {
                     VStack(spacing: 0) {
@@ -206,7 +203,6 @@ private struct DataWarning: ViewModifier {
                     }
                 }
             }
-            content
         }
     }
 

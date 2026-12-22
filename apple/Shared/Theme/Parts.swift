@@ -25,6 +25,7 @@ struct Page<Content: View>: View {
                     .padding(.bottom, 32)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .scrollEdgeEffectStyle(.soft, for: .top)
             .environment(\.qsRoom, g.size.width >= 960 ? .wide : g.size.width >= 620 ? .mid : .narrow)
         }
     }

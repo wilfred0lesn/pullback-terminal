@@ -63,6 +63,8 @@ struct HeaderLine: View {
     let status: PhoneStatus
     /// Skærmens dom siger det allerede. Den samme sætning skal ikke stå to gange.
     let judged: Bool
+    /// Falsk, når StatusStrip allerede viser alderen
+    var showsTime = true
     @Binding var showStatus: Bool
     @State private var width: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var type
@@ -92,7 +94,7 @@ struct HeaderLine: View {
         Button { showStatus = true } label: {
             HStack(spacing: 8) {
                 if !status.word.isEmpty { Text(status.word).foregroundStyle(status.wordAlarm ? QS.orange : QS.dim) }
-                Text(status.time).fontWeight(.semibold).foregroundStyle(status.timeAlarm ? QS.orange : QS.bone)
+                if showsTime { Text(status.time).fontWeight(.semibold).foregroundStyle(status.timeAlarm ? QS.orange : QS.bone) }
             }
             .qsText(14, .medium).monospacedDigit().lineLimit(1).fixedSize()
             .frame(minHeight: 44).contentShape(.rect)
@@ -163,6 +165,43 @@ struct AccountMenu: View {
     }
 }
 
+// MARK: Over fanebladene
+
+/// Dommen med ét ord og tallenes alder, på alle faner. Glasset er systemets eget; her er kun tekst.
+struct StatusStrip: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.tabViewBottomAccessoryPlacement) private var placement
+    @State private var showStatus = false
+
+    var body: some View {
+        // Alderen tæller, også når der ikke kommer nyt
+        TimelineView(.periodic(from: .now, by: 10)) { t in
+            let status = PhoneStatus.read(model, now: t.date), verdict = Verdict.now(model, now: t.date)
+            let age = model.lastUpdated.map { Fmt.age($0, now: t.date) }
+            Button { showStatus = true } label: {
+                HStack(spacing: 12) {
+                    if let verdict { Text(verdict.word).qsVoice(17).foregroundStyle(verdict.color) }
+                    Spacer(minLength: 0)
+                    // Trukket sammen ved siden af fanebladet er der kun plads til selve alderen
+                    Text(age.map { placement == .inline ? $0 : "Updated \($0)" } ?? status.time).qsText(14, .medium).monospacedDigit()
+                        .foregroundStyle(status.timeAlarm ? QS.orange : QS.dim)
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                // Linjen har systemets faste højde
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                .padding(.horizontal, 18)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel([verdict?.word, age.map { "Updated \($0)" } ?? status.time].compactMap { $0 }.joined(separator: ". "))
+            .accessibilityHint("Shows data age and MT5")
+        }
+        .popover(isPresented: $showStatus) { StatusDetail() }
+    }
+}
+
 // MARK: Detaljer
 
 struct StatusDetail: View {
@@ -229,7 +268,7 @@ struct StatusDetail: View {
 extension View {
     /// Systemets liste, men med sort hele vejen ud og kun en tynd streg mellem rækkerne
     func plainList() -> some View {
-        listStyle(.plain).scrollContentBackground(.hidden).background(QS.bg).foregroundStyle(QS.bone).environment(\.defaultMinListRowHeight, 52)
+        listStyle(.plain).scrollEdgeEffectStyle(.soft, for: .top).scrollContentBackground(.hidden).background(QS.bg).foregroundStyle(QS.bone).environment(\.defaultMinListRowHeight, 52)
     }
 
     func plainRow(last: Bool = false) -> some View {
