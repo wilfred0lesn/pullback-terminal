@@ -1,4 +1,4 @@
-// Fælles dele til skærmene: side, streger, valg, knapper, datablad og tilstande. Ingen kasser.
+// Fælles dele til skærmene: side, streger, valg, knapper og tilstande. Paneler og aflæsninger ligger i Console.swift.
 import SwiftUI
 
 // MARK: Side
@@ -46,7 +46,7 @@ struct Page<Content: View>: View {
 
 private struct Inset: ViewModifier {
     @Environment(\.qsRoom) private var room
-    func body(content: Content) -> some View { content.padding(.horizontal, room == .narrow ? 20 : 32).frame(maxWidth: .infinity, alignment: .leading) }
+    func body(content: Content) -> some View { content.padding(.horizontal, room == .narrow ? 16 : 24).frame(maxWidth: .infinity, alignment: .leading) }
 }
 
 extension View {
@@ -74,92 +74,83 @@ struct PressStyle: ButtonStyle {
     }
 }
 
-/// Skærmens ene handling: ordet, flyet og stregen under
+/// Skærmens ene handling: orange flade, ordet og flyet
 struct GoStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
+        let ink = enabled ? QS.bg : QS.dim
         HStack(spacing: 16) {
-            configuration.label.qsText(20, .bold)
+            configuration.label.qsText(16, .bold)
             Spacer(minLength: 0)
-            AircraftMark().fill(enabled ? QS.bone : QS.dim).frame(width: 34, height: 20).offset(x: configuration.isPressed ? 4 : 0).accessibilityHidden(true)
+            AircraftMark().fill(ink).frame(width: 28, height: 16).offset(x: configuration.isPressed ? 4 : 0).accessibilityHidden(true)
         }
-        .foregroundStyle(enabled ? QS.bone : QS.dim)
-        .frame(minHeight: 50)
-        .overlay(alignment: .bottom) { Rectangle().fill(enabled ? QS.bone : QS.rule).frame(height: 1.5) }
+        .foregroundStyle(ink)
+        .padding(.horizontal, 16)
+        .frame(minHeight: 48)
+        .background(enabled ? QS.orange : QS.raised, in: .rect(cornerRadius: QS.corner))
         .contentShape(Rectangle())
-        .opacity(configuration.isPressed ? 0.7 : 1)
+        .opacity(configuration.isPressed ? 0.8 : 1)
         .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
     }
 }
 
-/// Et valg mellem få ord. Det valgte er lyst og understreget.
+/// En knap ved siden af indholdet: kant og tekst
+struct EdgeStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.qsText(13, .semibold).foregroundStyle(enabled ? QS.bone : QS.dim)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 32)
+            .background(configuration.isPressed ? QS.raised : QS.base, in: .rect(cornerRadius: QS.corner))
+            .overlay { RoundedRectangle(cornerRadius: QS.corner).strokeBorder(QS.edge) }
+            .touchTarget()
+    }
+}
+
+extension View {
+    /// Fingeren skal have 44 punkter, også når det, man ser, er lavere
+    @ViewBuilder func touchTarget() -> some View {
+        #if os(iOS)
+        frame(minHeight: 44).contentShape(Rectangle())
+        #else
+        contentShape(Rectangle())
+        #endif
+    }
+}
+
+/// Et valg mellem få ord, i én ramme. Det valgte er løftet og har en orange streg under sig.
 struct Choice<Value: Hashable>: View {
     let name: String
     let options: [(value: Value, title: String)]
     let chosen: Value?
-    var spacing: CGFloat = 20
     let pick: (Value) -> Void
+    #if os(iOS)
+    private let tall: CGFloat = 44, air: CGFloat = 5
+    #else
+    private let tall: CGFloat = 28, air: CGFloat = 0
+    #endif
 
     var body: some View {
-        HStack(spacing: spacing) {
+        HStack(spacing: 0) {
             ForEach(options, id: \.value) { o in
                 let on = o.value == chosen
                 Button { pick(o.value) } label: {
-                    Text(o.title).qsText(17, .semibold)
+                    Text(o.title).qsText(13, .semibold)
                         .foregroundStyle(on ? QS.bone : QS.dim)
-                        .padding(.vertical, 5)
-                        .overlay(alignment: .bottom) { Rectangle().fill(on ? QS.bone : .clear).frame(height: 1.5) }
                         .fixedSize()
-                        .frame(minHeight: 44)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: tall)
+                        .background { if on { QS.raised.overlay(alignment: .bottom) { QS.orange.frame(height: 2) }.padding(.vertical, air) } }
                 }
                 .buttonStyle(PressStyle())
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
+        .background { QS.base.padding(.vertical, air) }
+        .overlay { RoundedRectangle(cornerRadius: QS.corner).strokeBorder(QS.rule).padding(.vertical, air).allowsHitTesting(false) }
+        .clipShape(.rect(cornerRadius: QS.corner))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(name)
-    }
-}
-
-// MARK: Datablad
-
-/// Et tal med sit navn under
-struct Spec: Identifiable {
-    let id: String
-    let value: String
-    init(_ name: String, _ value: String) { id = name; self.value = value }
-}
-
-/// Som databladet på en bilplakat: faste spalter og en tynd streg mellem rækkerne
-struct SpecSheet: View {
-    let items: [Spec]
-    @Environment(\.qsRoom) private var room
-    @Environment(\.dynamicTypeSize) private var type
-
-    var body: some View {
-        let columns = type.isAccessibilitySize ? (room == .narrow ? 1 : 2) : room == .narrow ? 3 : room == .mid ? 4 : 6
-        VStack(spacing: 0) {
-            ForEach(Array(stride(from: 0, to: items.count, by: columns)), id: \.self) { start in
-                Hairline()
-                HStack(alignment: .top, spacing: 12) {
-                    ForEach(0..<columns, id: \.self) { k in
-                        if start + k < items.count { cell(items[start + k]) } else { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
-                    }
-                }
-                .padding(.top, 11)
-                .padding(.bottom, 15)
-            }
-        }
-    }
-
-    private func cell(_ s: Spec) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(s.value).qsText(room == .narrow ? 17 : 20, .semibold).lineLimit(1).minimumScaleFactor(0.7)
-            Text(s.id).qsText(room == .narrow ? 11 : 13, .medium).foregroundStyle(QS.dim).fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(s.id): \(s.value)")
     }
 }
 
@@ -228,7 +219,7 @@ struct PageNote<Action: View>: View {
             Text(text).qsText(16).foregroundStyle(QS.dim)
             action
         }
-        .padding(20)
+        .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(QS.bg)
     }

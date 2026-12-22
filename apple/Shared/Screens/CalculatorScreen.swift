@@ -70,13 +70,11 @@ struct CalculatorScreen: View {
                 ScrollViewReader { scroll in
                     Page { size in
                         if !pinned { answer(size.width).id(Self.top) }
-                        VStack(alignment: .leading, spacing: 26) {
-                            inputs(narrow ? 2 : size.width < 960 ? 3 : 4)
-                            if let r = result { SpecSheet(items: sheet(r)) }
-                            Text("Check the price in MT5 before you order. Swap and commission are not in the risk at the stop.").qsText(13).foregroundStyle(QS.dim).fixedSize(horizontal: false, vertical: true)
+                        Deck {
+                            Panel("Order") { inputs(narrow ? 2 : size.width < 960 ? 3 : 4) }
+                            if let r = result { Panel("Risk") { Telemetry(sheet(r)) } }
+                            Note("Check the price in MT5 before you order. Swap and commission are not in the risk at the stop.")
                         }
-                        .padding(.top, narrow ? 16 : 40)
-                        .qsInset()
                     }
                     #if os(iOS)
                     .scrollDismissesKeyboard(.interactively)
@@ -119,27 +117,27 @@ struct CalculatorScreen: View {
         let small = !wide && focus != nil
         let lots = Verdict(word: r.map { Fmt.lots($0.lots) } ?? "Lots", sentence: "", urgent: r?.status == .breach || r?.status == .tooSmall)
         let word = HStack(alignment: .lastTextBaseline, spacing: 10) {
-            VerdictWord(verdict: lots, size: wide ? min(172, width * 0.115) : width * (small ? 0.14 : 0.24)).opacity(r == nil ? 0.5 : 1)
-            if r != nil { Text("lots").qsText(wide ? 26 : 20, .semibold).fixedSize() }
+            VerdictWord(verdict: lots, size: wide ? 76 : width * (small ? 0.12 : 0.18)).opacity(r == nil ? 0.5 : 1)
+            if r != nil { Text("lots").qsText(17, .semibold).foregroundStyle(QS.dim).fixedSize() }
         }
         .accessibilityElement(children: .combine)
         let text = VStack(alignment: .leading, spacing: 4) {
             if let r {
-                Text("\(Fmt.side(side)) \(sym), stop at \(Fmt.price(r.stopPx, digits: pair.digits)).").qsText(wide ? 20 : 15, .medium)
-                Text(Self.verdict(r.status)).qsText(wide ? 20 : 15, .medium).foregroundStyle(bad ? QS.orange : QS.dim)
+                Text("\(Fmt.side(side)) \(sym), stop at \(Fmt.price(r.stopPx, digits: pair.digits)).").qsText(wide ? 17 : 15, .medium)
+                Text(Self.verdict(r.status)).qsText(wide ? 17 : 15, .medium).foregroundStyle(bad ? QS.orange : QS.dim)
             } else if let missing {
-                Text(missing).qsText(wide ? 20 : 15, .medium).foregroundStyle(QS.orange)
+                Text(missing).qsText(wide ? 17 : 15, .medium).foregroundStyle(QS.orange)
             } else if let wrong {
-                Text(wrong).qsText(wide ? 20 : 15, .medium).foregroundStyle(QS.orange)
+                Text(wrong).qsText(wide ? 17 : 15, .medium).foregroundStyle(QS.orange)
             } else {
-                Text("Fill in every empty field to see how many lots to trade.").qsText(wide ? 20 : 15, .medium)
+                Text("Fill in every empty field to see how many lots to trade.").qsText(wide ? 17 : 15, .medium)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
-        return VStack(alignment: .leading, spacing: wide ? 34 : 14) {
+        return VStack(alignment: .leading, spacing: wide ? 22 : 14) {
             if wide {
-                HStack(alignment: .lastTextBaseline, spacing: 0) {
-                    word.frame(width: width * VerdictView.split - 32, alignment: .leading)
+                HStack(alignment: .center, spacing: 28) {
+                    word.frame(minWidth: 300, alignment: .leading)
                     text.frame(maxWidth: .infinity, alignment: .leading)
                 }
             } else {
@@ -149,13 +147,13 @@ struct CalculatorScreen: View {
             if let r, !small { RoomTape(room: min(r.dayRoom, r.totalRoom), daily: r.dayRoom <= r.totalRoom, risk: r.riskUsd, gap: r.gapLoss) }
         }
         .padding(.top, wide ? 22 : 14)
-        .padding(.horizontal, wide ? 32 : 20)
+        .padding(.horizontal, wide ? 24 : 16)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func sheet(_ r: LotCalc.Result) -> [Spec] {
-        [Spec("Stop price", Fmt.price(r.stopPx, digits: pair.digits)), Spec("Risk at the stop, \(Fmt.pct(r.riskPct, digits: 2))", QS.money(r.riskUsd)), Spec("Value per pip", QS.money(r.pipUsd)),
-         Spec("Loss in a gap, 2.2R", QS.money(r.gapLoss)), Spec("Room today if every stop is hit", QS.money(r.dayRoom)), Spec("Room to the floor if every stop is hit", QS.money(r.totalRoom))]
+    private func sheet(_ r: LotCalc.Result) -> [TelemetryRow] {
+        [TelemetryRow("Stop price", Fmt.price(r.stopPx, digits: pair.digits)), TelemetryRow("Risk at the stop, \(Fmt.pct(r.riskPct, digits: 2))", QS.money(r.riskUsd)), TelemetryRow("Value per pip", QS.money(r.pipUsd)),
+         TelemetryRow("Loss in a gap, 2.2R", QS.money(r.gapLoss)), TelemetryRow("Room today if every stop is hit", QS.money(r.dayRoom)), TelemetryRow("Room to the floor if every stop is hit", QS.money(r.totalRoom))]
     }
 
     // MARK: Felter
@@ -163,21 +161,22 @@ struct CalculatorScreen: View {
     private func inputs(_ columns: Int) -> some View {
         VStack(alignment: .leading, spacing: 22) {
             if let all = model.dashboard?.signals.value, !all.isEmpty {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("Fill in from a signal").qsText(13, .medium).foregroundStyle(QS.dim)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Fill in from a signal").qsText(12, .medium).foregroundStyle(QS.dim)
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 24) { ForEach(all) { signalButton($0) } }
+                        HStack(spacing: 8) { ForEach(all) { signalButton($0) } }
                     }
                 }
             }
             if buffer == nil, let s = model.selectedAccount?.buffer { Missing("Buffer", s) }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 24, alignment: .topLeading), count: type.isAccessibilitySize ? 1 : columns), alignment: .leading, spacing: 20) {
-                labeled("Pair") {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14, alignment: .topLeading), count: type.isAccessibilitySize ? 1 : columns), alignment: .leading, spacing: 20) {
+                labeled("Pair", framed: true) {
                     Menu {
                         Picker("Pair", selection: Binding(get: { sym }, set: pick)) { ForEach(Pairs.all) { Text($0.sym).tag($0.sym) } }.pickerStyle(.inline).labelsHidden()
                     } label: {
                         HStack(spacing: 7) {
-                            Text(sym).qsText(20, .semibold)
+                            Text(sym).qsMono(17, .semibold)
+                            Spacer(minLength: 0)
                             Image(systemName: "chevron.down").qsText(12, .bold).foregroundStyle(QS.dim)
                         }
                         .foregroundStyle(QS.bone)
@@ -244,9 +243,9 @@ struct CalculatorScreen: View {
             entry = Fmt.price(s.entryRef, digits: s.digits)
             pips = Fmt.price(s.dist / s.pip, digits: 1) // samme decimaltegn som kursen
         } label: {
-            Text("\(Text(Fmt.side(s.side)).foregroundStyle(QS.side(s.side))) \(s.sym)").qsText(17, .semibold).frame(minHeight: 44)
+            Text("\(Text(Fmt.side(s.side)).foregroundStyle(QS.side(s.side))) \(s.sym)").qsMono(13, .semibold)
         }
-        .buttonStyle(PressStyle())
+        .buttonStyle(EdgeStyle())
         .accessibilityLabel("Fill in \(Fmt.side(s.side).lowercased()) \(s.sym)")
     }
 
@@ -255,13 +254,14 @@ struct CalculatorScreen: View {
 
     private func bind(_ own: Binding<String?>, _ shown: String) -> Binding<String> { Binding(get: { shown }, set: { if $0 != shown { own.wrappedValue = $0 } }) }
 
-    /// Navnet, værdien og en streg under. Stregen lyser op, når feltet er aktivt.
-    private func labeled(_ title: String, on: Bool = false, hint: String? = nil, reset: (() -> Void)? = nil, @ViewBuilder _ content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(title).qsText(13, .medium).foregroundStyle(QS.dim).lineLimit(1).minimumScaleFactor(0.85)
-            content().frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            Rectangle().fill(on ? QS.bone : QS.rule).frame(height: on ? 1.5 : 1)
-            if let hint { Text(hint).qsText(12).foregroundStyle(QS.dim).fixedSize(horizontal: false, vertical: true).padding(.top, 5) }
+    /// Navnet og værdien i en ramme. Rammen bliver orange, når feltet er aktivt.
+    private func labeled(_ title: String, on: Bool = false, framed: Bool = false, hint: String? = nil, reset: (() -> Void)? = nil, @ViewBuilder _ content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title).qsText(12, .medium).foregroundStyle(QS.dim).lineLimit(1).minimumScaleFactor(0.85)
+            content().padding(.horizontal, framed ? 11 : 0).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .background { if framed { RoundedRectangle(cornerRadius: QS.corner).fill(QS.base) } }
+                .overlay { if framed { RoundedRectangle(cornerRadius: QS.corner).strokeBorder(on ? QS.orange : QS.rule).allowsHitTesting(false) } }
+            if let hint { Text(hint).qsText(12).foregroundStyle(QS.dim).fixedSize(horizontal: false, vertical: true) }
             if let reset {
                 Button(action: reset) { Text("Use server value").qsText(13, .semibold).underline().frame(minHeight: 44).contentShape(Rectangle()) }
                     .buttonStyle(PressStyle())
@@ -272,11 +272,11 @@ struct CalculatorScreen: View {
     }
 
     private func field(_ title: String, _ text: Binding<String>, _ id: Field, hint: String? = nil, reset: (() -> Void)? = nil) -> some View {
-        labeled(title, on: focus == id, hint: hint, reset: reset) {
+        labeled(title, on: focus == id, framed: true, hint: hint, reset: reset) {
             // Et gråt 0 kunne læses som "intet tabt"
             TextField(title, text: text, prompt: Text(id == .lost || id == .balance ? "Missing" : "0").foregroundStyle(QS.dim.opacity(0.8)))
                 .textFieldStyle(.plain)
-                .qsText(20, .semibold)
+                .qsMono(17, .semibold)
                 .focused($focus, equals: id)
                 .onSubmit { next(id) }
                 .submitLabel(.next)
@@ -346,7 +346,7 @@ private struct RoomTape: View {
 
     private func label(_ name: String, _ value: Double?, _ color: Color) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(QS.money(value ?? 0)).qsText(13, .semibold)
+            Text(QS.money(value ?? 0)).qsMono(12, .semibold)
             Text(name).qsText(11, .medium).foregroundStyle(color)
         }
         .fixedSize()

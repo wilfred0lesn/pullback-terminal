@@ -11,31 +11,22 @@ struct VerdictView: View {
     let width: CGFloat
     @Environment(\.openScreen) private var open
 
-    /// Hvor højre spalte begynder på en bred skærm
-    static let split: CGFloat = 0.5
     private var wide: Bool { width >= 620 }
 
     var body: some View {
-        if wide {
-            HStack(alignment: .lastTextBaseline, spacing: 0) {
-                VerdictWord(verdict: verdict, size: min(172, width * 0.115)).frame(width: width * Self.split - 62, alignment: .leading).padding(.trailing, 30)
-                sentences.frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(.top, 22)
-            .qsInset()
-        } else {
-            VStack(alignment: .leading, spacing: 0) {
-                VerdictWord(verdict: verdict, size: width * 0.24)
-                sentences.padding(.top, 16)
-            }
-            .padding(.top, 14)
-            .qsInset()
+        let layout = wide ? AnyLayout(HStackLayout(alignment: .center, spacing: 28)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
+        layout {
+            VerdictWord(verdict: verdict, size: wide ? 62 : min(66, width * 0.165)).fixedSize(horizontal: wide, vertical: false)
+            sentences.frame(maxWidth: .infinity, alignment: .leading)
         }
+        .padding(.top, wide ? 22 : 12)
+        .padding(.bottom, wide ? 8 : 4)
+        .qsInset()
     }
 
     private var sentences: some View {
-        VStack(alignment: .leading, spacing: wide ? 9 : 7) {
-            Text(verdict.sentence).qsText(wide ? 20 : 15, .medium).fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 6) {
+            Text(verdict.sentence).qsText(wide ? 17 : 15, .medium).fixedSize(horizontal: false, vertical: true)
             ForEach(verdict.more) { line($0) }
         }
         .accessibilitySortPriority(1)
@@ -43,7 +34,7 @@ struct VerdictView: View {
 
     @ViewBuilder private func line(_ i: TodoItem) -> some View {
         let text = Text("\(Text("\(i.title).").foregroundStyle(i.needsYou ? QS.orange : QS.bone)) \(Text(i.detail).foregroundStyle(QS.dim))")
-        let label = text.qsText(wide ? 15 : 13, .medium).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+        let label = text.qsText(wide ? 14 : 13, .medium).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
         if let open, let s = i.screen {
             Button { open(s) } label: { label }.buttonStyle(PressStyle()).accessibilityHint("Opens \(s.title)")
         } else { label }

@@ -129,7 +129,7 @@ struct MenuPanel: View {
         let p = h.position
         return Button {
             model.selectedAccountId = h.account.id
-            shell.place = .screen(.overview)
+            shell.place = .overview
             shell.showMain()
         } label: {
             HStack(alignment: .firstTextBaseline, spacing: 7) {

@@ -112,6 +112,7 @@ targets:
       - path: Shared/Core/Fmt.swift
       - path: Shared/Core/Models.swift
       - path: Shared/Core/ServerText.swift
+      - path: Shared/Core/ServerTextDesk.swift
       - path: Shared/Theme/Theme.swift
       - path: Shared/Theme/Aircraft.swift
       - path: Shared/Theme/Altitude.swift

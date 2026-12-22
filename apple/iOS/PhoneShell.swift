@@ -3,12 +3,6 @@ import BackgroundTasks
 import SwiftUI
 import UIKit
 
-enum Place: Hashable {
-    case screen(Screen), web(String), settings
-    /// Listen under "More". Findes ikke på en bred iPad, hvor sidebjælken gør det samme.
-    case more
-}
-
 @MainActor @Observable final class PhoneShell {
     /// Laves først, når den bruges. iOS kan forvarme appen før første oplåsning, hvor Keychain ikke kan læses endnu.
     static let shared = PhoneShell()
@@ -21,7 +15,7 @@ enum Place: Hashable {
 
     let model: AppModel
     let demo: Bool
-    var place: Place = .screen(.overview)
+    var place = Screen.overview
     /// Tæller op, når en notifikation eller knap vil et bestemt sted hen, også hvis `place` allerede står der
     private(set) var jumps = 0
     struct Feedback: Equatable { var count = 0; var ok = true }
@@ -37,7 +31,8 @@ enum Place: Hashable {
         demo = CommandLine.arguments.contains("--demo")
         model = demo ? AppModel.demo() : AppModel()
         alertsOn = !demo && UserDefaults.standard.bool(forKey: Self.alertsKey)
-        if demo { place = Self.demoPlace() }
+        // Kun til skærmbilleder: `--demo --screen signals`. Et ukendt navn viser Overview.
+        if demo { place = DemoData.screen ?? .overview }
         connectAlerts()
         // Demotal må aldrig stå i en rigtig widget. I simulatoren må de gerne, så widgets kan prøves uden server.
         #if targetEnvironment(simulator)
@@ -61,15 +56,6 @@ enum Place: Hashable {
         }
     }
 
-    /// Kun til skærmbilleder: `--demo --screen signals`
-    private static func demoPlace() -> Place {
-        let a = CommandLine.arguments
-        guard let i = a.firstIndex(of: "--screen"), a.indices.contains(i + 1) else { return .screen(.overview) }
-        if a[i + 1] == "settings" { return .settings }
-        if a[i + 1] == "more" { return .more }
-        return Screen(rawValue: a[i + 1]).map { .screen($0) } ?? .screen(.overview)
-    }
-
     // MARK: Takt
 
     func scene(_ phase: ScenePhase) {
@@ -82,10 +68,10 @@ enum Place: Hashable {
     /// Brugeren har selv bedt om nye tal. Kun her mærkes resultatet; den faste opdatering er lydløs.
     func refresh() async {
         guard model.phase == .loggedIn else { return }
-        if case .web = place { return NotificationCenter.default.post(name: .qsReloadWeb, object: nil) }
         let before = model.lastUpdated
+        async let own: Void = model.reload(place)
         await model.refresh()
-        if place == .screen(.news) { await model.refreshNews() }
+        await own
         let ok = model.notice == nil && model.lastUpdated != nil && model.lastUpdated != before
         feedback = Feedback(count: feedback.count + 1, ok: ok)
     }
@@ -114,11 +100,11 @@ enum Place: Hashable {
     }
 
     private func open(alert id: String) {
-        go(.screen(id.hasPrefix("signal-") ? .signals : id.hasPrefix("exit-") ? .accounts : .overview))
+        go(id.hasPrefix("signal-") ? .signals : id.hasPrefix("exit-") ? .accounts : .overview)
     }
 
     /// Gå til en side fra en notifikation, en genvej eller en knap på Overblik
-    func go(_ p: Place) { place = p; jumps += 1 }
+    func go(_ p: Screen) { place = p; jumps += 1 }
 
     // MARK: Baggrund
 

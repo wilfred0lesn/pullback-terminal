@@ -14,22 +14,34 @@ struct SignalsScreen: View {
                     let stop = todo.first { $0.reached && $0.id == Todo.limitID(model.selectedAccount) }
                     VerdictView(verdict: Self.verdict(d.signals, account: model.selectedAccount, stop: stop, doubts: doubts), width: size.width)
                 }
-                VStack(alignment: .leading, spacing: 30) {
+                Deck {
+                    KPIStrip(Self.strip(d, model.selectedAccount))
                     if let all = d.signals.value, !all.isEmpty {
-                        TradeGrid(items: all.ranked(for: model.selectedAccount)) { SignalRow(signal: $0, account: model.selectedAccount, large: true) }
+                        ForEach(all.ranked(for: model.selectedAccount)) { s in
+                            Panel("Signal", meta: s.timeStopDay.map { "Out by \(Fmt.day($0))" }) { SignalRow(signal: s, account: model.selectedAccount, large: true) }
+                        }
                     }
                     VStack(alignment: .leading, spacing: 5) {
                         CheckedLine()
-                        if d.signals.value?.isEmpty == false { Text("Prices are from the last close. Check them in MT5 before you trade.").qsText(13).foregroundStyle(QS.dim).fixedSize(horizontal: false, vertical: true) }
+                        if d.signals.value?.isEmpty == false { Note("Prices are from the last close. Check them in MT5 before you trade.") }
                     }
+                    .padding(.top, 4)
                 }
-                .padding(.top, size.width < 620 ? 34 : 48)
-                .qsInset()
             } else {
                 NoData(loading: model.loading, notice: model.notice, width: size.width) { Task { await model.refresh() } }
             }
         }
         .qsScreen(Screen.signals.title)
+    }
+
+    private static func strip(_ d: Dashboard, _ a: DashboardAccount?) -> [KPI] {
+        let all = d.signals.value, b = a?.buffer.value, take = all.map { $0.filter { a?.canTake($0) ?? false }.count }
+        return [
+            KPI("New signals", all.map { "\($0.count)" } ?? (d.signals.isError ? Fmt.missing : "0"), d.freshness.value.map { "Close \(Fmt.day($0.lastClosed))" }),
+            KPI("To take", take.map(String.init) ?? (d.signals.isError ? Fmt.missing : "0"), a?.name, tone: (take ?? 0) > 0 ? .act : .plain),
+            KPI("Risk per trade", QS.money(b?.riskPerNewTradeUsd), b.map { Fmt.pct($0.riskPerNewTradeUsd / max(1, $0.acctSize) * 100, digits: 2) }, tone: b == nil ? .quiet : .plain),
+            KPI("Trades open", b.map { "\($0.slotsUsed) of \($0.maxOpen)" } ?? Fmt.missing, b.map { "Risk \(QS.money($0.openRiskUsd))" }, tone: b == nil ? .quiet : .plain),
+        ]
     }
 
     /// Take, Skip eller None. Stop når en tabsgrænse er nået. Check når serveren ikke har et svar, eller tallene er gamle.

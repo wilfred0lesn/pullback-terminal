@@ -168,11 +168,12 @@ private struct Plan: Equatable {
         self.wide = wide
         self.unit = unit
         let big = (compact ? 12 : wide ? 17 : 14) * unit
-        let widest = [a.now, a.floor, a.target ?? a.start, a.dayLimit].compactMap { $0 }.map { Self.width(QS.money($0), big) }.max() ?? 0
-        // Faste cifre er lidt bredere end dem, der måles her
-        column = max((compact ? 78 : wide ? 150 : 104) * unit, (Self.labelX(compact: compact, wide: wide) + widest * 1.05 + (compact ? 2 : 14)).rounded(.up))
+        let widest = [a.now, a.floor, a.target ?? a.start, a.dayLimit].compactMap { $0 }.map { CGFloat(QS.money($0).count) * big * Self.monoWidth }.max() ?? 0
+        column = max((compact ? 78 : wide ? 150 : 104) * unit, (Self.labelX(compact: compact, wide: wide) + widest + (compact ? 2 : 14)).rounded(.up))
     }
 
+    /// SF Mono: alle tegn er lige brede, godt 0,62 af størrelsen
+    static let monoWidth: CGFloat = 0.625
     /// Fra skalaen til beløbene
     static func labelX(compact: Bool, wide: Bool) -> CGFloat { compact ? 10 : wide ? 32 : 28 }
 
@@ -182,7 +183,7 @@ private struct Plan: Equatable {
         return CTLineGetTypographicBounds(line, nil, nil, nil)
     }
 
-    var inset: CGFloat { compact ? 0 : wide ? 32 : 20 }
+    var inset: CGFloat { compact ? 0 : wide ? 24 : 14 }
     var end: CGFloat { size.width - column }
     var planeX: CGFloat { (size.width * (wide ? 0.32 : 0.30)).rounded() }
     var topY: CGFloat { compact ? 12 : wide ? 44 : (chance.count > 1 ? 50 : 34) * unit }
@@ -238,7 +239,7 @@ private struct Plan: Equatable {
             let mark = AircraftMark.path(at: plane.at, size: plan.compact ? 5 : plan.wide ? 9.5 : 7.5, angle: plane.angle)
             let ink = orange ? QS.orange : QS.bone
             if old {
-                c.fill(mark, with: .color(.black))
+                c.fill(mark, with: .color(QS.base))
                 c.stroke(mark, with: .color(ink), lineWidth: 1.3)
             } else {
                 c.fill(mark, with: .color(ink))
@@ -350,7 +351,7 @@ private struct Plan: Equatable {
                 c.stroke(p, with: .color(m.color.opacity(0.8)), lineWidth: 0.8)
             }
             let shown = m.name == "Now" || m.name == "Last seen" || m.name == "Balance" ? a.now : m.v
-            c.draw(Text(QS.money(shown)).font(.system(size: big, weight: .semibold)).monospacedDigit().foregroundStyle(m.color), at: CGPoint(x: x, y: spot - small / 2 - 0.5), anchor: .leading)
+            c.draw(Text(QS.money(shown)).font(.system(size: big, weight: .semibold, design: .monospaced)).foregroundStyle(m.color), at: CGPoint(x: x, y: spot - small / 2 - 0.5), anchor: .leading)
             c.draw(Text(m.name).font(.system(size: small, weight: .medium)).foregroundStyle(m.color == QS.bone ? QS.dim : m.color), at: CGPoint(x: x, y: spot + big / 2 + 0.5), anchor: .leading)
         }
 
@@ -393,7 +394,7 @@ private struct Plan: Equatable {
         }
         let u = plan.unit
         func amount(_ size: CGFloat) -> GraphicsContext.ResolvedText {
-            c.resolve(Text(QS.money(abs(room))).font(.system(size: size * u, weight: .bold)).monospacedDigit().foregroundStyle(ink))
+            c.resolve(Text(QS.money(abs(room))).font(.system(size: size * u, weight: .bold, design: .monospaced)).foregroundStyle(ink))
         }
         var number = amount(plan.compact ? 15 : plan.wide ? 34 : 20)
         let name = c.resolve(Text(text).font(.system(size: (plan.compact ? 10 : plan.wide ? 14 : 11) * u, weight: .medium)).foregroundStyle(room <= 0 ? QS.orange : QS.dim))

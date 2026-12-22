@@ -18,7 +18,7 @@ import SwiftUI
                 .environment(shell)
                 .environment(shell.model)
                 .preferredColorScheme(.dark)
-                .tint(QS.bone)
+                .tint(QS.orange)
         }
         .defaultSize(width: 1240, height: 820)
         .windowToolbarStyle(.unified)
@@ -72,20 +72,19 @@ struct ShellCommands: Commands {
             Button("Open terminal") { openWindow(id: Shell.mainWindowID); shell.showMain() }.keyboardShortcut("0")
         }
         CommandMenu("Go") {
-            ForEach(Array(Screen.allCases.enumerated()), id: \.element) { i, s in
-                Button(s.title) { go(.screen(s)) }.keyboardShortcut(KeyEquivalent(Character(String(i + 1))))
+            ForEach(ScreenGroup.allCases) { g in
+                SwiftUI.Section(g.rawValue) {
+                    // Settings har systemets egen plads i menuen, ⌘,
+                    ForEach(Screen.visible(g.screens, owner: model.isOwner).filter { $0 != .settings }) { s in
+                        if let k = s.shortcut { Button(s.title) { go(s) }.keyboardShortcut(KeyEquivalent(k)) } else { Button(s.title) { go(s) } }
+                    }
+                }
             }
-            Divider()
-            ForEach(TerminalPage.visible(owner: model.isOwner)) { p in Button(p.title) { go(.web(p.id)) } }
             Divider()
             Button("Refresh") { shell.refresh() }.keyboardShortcut("r").disabled(model.phase != .loggedIn)
         }
         CommandGroup(replacing: .help) {}
     }
 
-    private func go(_ p: Place) { shell.place = p; openWindow(id: Shell.mainWindowID); shell.showMain() }
-}
-
-extension TerminalPage {
-    static func visible(owner: Bool) -> [TerminalPage] { all.filter { owner || !$0.ownerOnly } }
+    private func go(_ p: Screen) { shell.place = p; openWindow(id: Shell.mainWindowID); shell.showMain() }
 }

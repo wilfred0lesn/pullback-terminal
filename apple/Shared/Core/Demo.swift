@@ -14,6 +14,18 @@ struct DemoAPI: TerminalAPI {
         return DemoData.mt5(now: Date())
     }
     func news() async throws -> NewsData { DemoData.news(now: Date()) }
+
+    private func guardOld() throws { if DemoData.state == .old { throw APIError.offline } }
+    private var none: Bool { DemoData.state == .empty }
+    func equitySnapshot() async throws -> EqSnapshot? { try guardOld(); return none ? nil : DemoDesk.snapshot(now: Date()) }
+    func equityWatchlist() async throws -> EqWatchlist { try guardOld(); return DemoDesk.watchlist() }
+    func equityAnalysis(_ sym: String) async throws -> EqAnalysis { try guardOld(); return DemoDesk.analysis(sym, now: Date()) }
+    func equityBars(_ sym: String) async throws -> [EqBar] { try guardOld(); return DemoDesk.bars(sym, now: Date()) }
+    func usdRates() async throws -> UsdRates { try guardOld(); return DemoDesk.rates(now: Date()) }
+    func solPrices(days _: [String]) async throws -> SolPrices { try guardOld(); return DemoDesk.sol(now: Date()) }
+    func solWallet(_: String, before _: String?) async throws -> SolPage { try guardOld(); return DemoDesk.wallet(now: Date()) }
+    func personal() async throws -> Personal { try guardOld(); return none ? DemoDesk.noTrades() : DemoDesk.personal(now: Date()) }
+    func tokenUsage() async throws -> TokenUsage? { try guardOld(); return none ? nil : DemoDesk.tokens(now: Date()) }
 }
 
 enum DemoData {
@@ -26,11 +38,21 @@ enum DemoData {
         case old        // serveren svarer ikke, og tallene er 23 minutter gamle
         case funded     // funded konto uden mål
         case sell, wait, close
+        case empty      // intet importeret eller bygget endnu på de nye skærme
         case server, login
     }
     static let state = option("--state").flatMap(State.init(rawValue:)) ?? .normal
     /// `--account demo-2`
     static let account = option("--account")
+    /// `--screen stocks`
+    static let screen = option("--screen").flatMap(Screen.init(rawValue:))
+    /// `--stock AAPL` åbner aktien på Stocks
+    static let stock = option("--stock")
+    /// `--size 1480x940`: vinduets størrelse på Mac
+    static let size: (width: Double, height: Double)? = option("--size").flatMap {
+        let n = $0.split(separator: "x").compactMap { Double($0) }
+        return n.count == 2 ? (n[0], n[1]) : nil
+    }
     /// Hvor gamle tallene er ved start
     static var age: TimeInterval { state == .old ? 23 * 60 : 0 }
 

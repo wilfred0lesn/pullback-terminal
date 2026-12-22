@@ -167,22 +167,62 @@ final class LiveAPI: SessionAPI, @unchecked Sendable {
         return try await Self.decode(Body.self, get("/api/news")).news
     }
 
+    // MARK: Markeder og analyse
+
+    func equitySnapshot() async throws -> EqSnapshot? {
+        struct Body: Decodable { let snapshot: EqSnapshot? }
+        guard let s = try await Self.decode(Body.self, get("/api/equity/snapshot")).snapshot else { return nil }
+        guard s.v == 1 else { throw APIError.server("The server is newer than the app. Update the app.") }
+        return s
+    }
+
+    func equityWatchlist() async throws -> EqWatchlist { try await Self.decode(EqWatchlist.self, get("/api/equity/watchlist")) }
+    func equityAnalysis(_ sym: String) async throws -> EqAnalysis {
+        // Første gang regner serveren modellerne igennem
+        try await Self.decode(EqAnalysis.self, get("/api/equity/analysis", [.init(name: "sym", value: sym)], timeout: 40))
+    }
+    func equityBars(_ sym: String) async throws -> [EqBar] {
+        struct Body: Decodable { let bars: Lossy<EqBar> }
+        return try await Self.decode(Body.self, get("/api/equity/bars", [.init(name: "sym", value: sym)])).bars.items
+    }
+    func usdRates() async throws -> UsdRates { try await Self.decode(UsdRates.self, get("/api/crypto/rates")) }
+    func solPrices(days: [String]) async throws -> SolPrices {
+        try await Self.decode(SolPrices.self, get("/api/crypto/sol-price", [.init(name: "days", value: days.joined(separator: ","))]))
+    }
+    func solWallet(_ address: String, before: String?) async throws -> SolPage {
+        // Serveren læser op til 15 transaktioner én ad gangen
+        try await Self.decode(SolPage.self, get("/api/crypto/solana", [.init(name: "address", value: address)] + (before.map { [.init(name: "before", value: $0)] } ?? []), timeout: 44))
+    }
+    func personal() async throws -> Personal { try await Self.decode(Personal.self, get("/api/personal")) }
+
+    /// Siden /tokens har ingen API: serveren lægger tallene ind i selve siden. Den hentes med samme session og læses som tekst; intet på den køres.
+    func tokenUsage() async throws -> TokenUsage? {
+        try await TokenPage.read(get("/tokens", accept: "text/html"))
+    }
+
     // MARK: Transport
 
-    private func request(_ base: URL, _ path: String, _ session: Session? = nil) -> URLRequest {
-        var r = URLRequest(url: base.appendingPathComponent(path), cachePolicy: .reloadIgnoringLocalAndRemoteCacheData, timeoutInterval: 20)
+    private func request(_ base: URL, _ path: String, _ session: Session? = nil, query: [URLQueryItem] = [], timeout: TimeInterval = 20, accept: String = "application/json") -> URLRequest {
+        var url = base.appendingPathComponent(path)
+        if !query.isEmpty { url.append(queryItems: query) }
+        var r = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData, timeoutInterval: timeout)
         r.httpShouldHandleCookies = false
-        r.setValue("application/json", forHTTPHeaderField: "Accept")
+        r.setValue(accept, forHTTPHeaderField: "Accept")
         if let session { r.setValue("\(Self.cookieName)=\(session.token)", forHTTPHeaderField: "Cookie") }
         return r
     }
 
-    private func get(_ path: String) async throws -> Data {
+    private func get(_ path: String, _ query: [URLQueryItem] = [], timeout: TimeInterval = 20, accept: String = "application/json") async throws -> Data {
         let s = snapshot()
         guard let base = s.url, let session = s.session else { throw APIError.notLoggedIn }
-        let (data, res) = try await send(request(base, path, session))
+        let (data, res) = try await send(request(base, path, session, query: query, timeout: timeout, accept: accept))
         if res.statusCode == 200 { return data }
-        if res.statusCode == 401 { forget(session) }
+        // En side svarer med en omdirigering til login, hvor API'et svarer 401. Den følges ikke.
+        let toLogin = accept == "text/html" && (300..<400).contains(res.statusCode)
+            && WebRules.sameOrigin(res.value(forHTTPHeaderField: "Location").flatMap { URL(string: $0, relativeTo: base)?.absoluteURL }, base)
+            && res.value(forHTTPHeaderField: "Location").flatMap { URL(string: $0, relativeTo: base) }.map(WebRules.isLogin) == true
+        if res.statusCode == 401 || toLogin { forget(session) }
+        if toLogin { throw APIError.notLoggedIn }
         throw Self.failure(res, data)
     }
 

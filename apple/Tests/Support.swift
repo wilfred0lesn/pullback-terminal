@@ -122,6 +122,8 @@ final class FakeAPI: SessionAPI, @unchecked Sendable {
     let onDashboard = Box<@Sendable () throws -> Dashboard>({ DemoData.dashboard(now: Date()) })
     let onMt5 = Box<@Sendable () throws -> Mt5Watch?>({ DemoData.mt5(now: Date()) })
     let onNews = Box<@Sendable () throws -> NewsData>({ DemoData.news(now: Date()) })
+    /// Kaldes før hvert svar til de nye skærme, så testen kan lade dem fejle
+    let onDesk = Box<@Sendable () throws -> Void>({})
     let onLogin = Box<@Sendable () throws -> Void>({})
 
     init(url: URL? = URL(string: "https://terminal.test"), token: String? = "t") { self.url = url; self.token = token }
@@ -145,4 +147,15 @@ final class FakeAPI: SessionAPI, @unchecked Sendable {
     func dashboard() async throws -> Dashboard { try await call("dashboard", onDashboard.value) }
     func mt5() async throws -> Mt5Watch? { try await call("mt5", onMt5.value) }
     func news() async throws -> NewsData { try await call("news", onNews.value) }
+
+    private func desk<V>(_ name: String, _ v: V) async throws -> V { try await call(name) { try onDesk.value(); return v } }
+    func equitySnapshot() async throws -> EqSnapshot? { try await desk("snapshot", DemoDesk.snapshot(now: Date())) }
+    func equityWatchlist() async throws -> EqWatchlist { try await desk("watchlist", DemoDesk.watchlist()) }
+    func equityAnalysis(_ sym: String) async throws -> EqAnalysis { try await desk("analysis", DemoDesk.analysis(sym, now: Date())) }
+    func equityBars(_ sym: String) async throws -> [EqBar] { try await desk("bars", DemoDesk.bars(sym, now: Date())) }
+    func usdRates() async throws -> UsdRates { try await desk("rates", DemoDesk.rates(now: Date())) }
+    func solPrices(days _: [String]) async throws -> SolPrices { try await desk("sol", DemoDesk.sol(now: Date())) }
+    func solWallet(_: String, before _: String?) async throws -> SolPage { try await desk("wallet", DemoDesk.wallet(now: Date())) }
+    func personal() async throws -> Personal { try await desk("personal", DemoDesk.personal(now: Date())) }
+    func tokenUsage() async throws -> TokenUsage? { try await desk("tokens", DemoDesk.tokens(now: Date())) }
 }

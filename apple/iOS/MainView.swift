@@ -1,4 +1,4 @@
-// Navigation: faneblade på iPhone og i smalle iPad-vinduer, sidebjælke på iPad.
+// Navigation: fem faneblade på iPhone og i smalle iPad-vinduer, grupperet sidebjælke på iPad.
 // Linjerne er systemets egne uden baggrund, så de får glas af sig selv.
 import SwiftUI
 import UIKit
@@ -12,76 +12,87 @@ struct MainView: View {
             // Store iPhones er også "regular" på tværs, men skal beholde fanebladene
             if UIDevice.current.userInterfaceIdiom == .pad, width == .regular { SidebarView() } else { TabsView() }
         }
-        .environment(\.openScreen) { [shell] s in shell.go(.screen(s)) }
+        .environment(\.openScreen) { [shell] s in shell.go(s) }
     }
 }
 
 // MARK: Faneblade
 
 struct TabsView: View {
-    private enum Tab: Hashable { case screen(Screen), more }
-    private static let screens: [Screen] = [.overview, .signals, .accounts, .calculator]
-
     @Environment(PhoneShell.self) private var shell
     @Environment(AppModel.self) private var model
-    @State private var tab: Tab = .screen(.overview)
-    /// Siden i "Mere" huskes, når man skifter fane og tilbage
-    @State private var more: [Place] = []
+    @State private var tab = Hub.overview
+    /// Den valgte skærm i hvert faneblad huskes, når man skifter frem og tilbage
+    @State private var chosen: [Hub: Screen] = [:]
+    @State private var settings = false
 
     var body: some View {
         let todo = Todo.items(model, now: model.now)
         TabView(selection: $tab) {
-            ForEach(Self.screens) { s in
-                SwiftUI.Tab(s == .calculator ? "Calculator" : s.title, systemImage: s.symbol, value: Tab.screen(s)) {
-                    NavigationStack { PlaceView(place: .screen(s), strip: true) }
+            ForEach(Hub.allCases) { h in
+                SwiftUI.Tab(h.title, systemImage: h.symbol, value: h) {
+                    HubView(hub: h, screen: Binding { screen(h) } set: { chosen[h] = $0 }, settings: Binding { settings && tab == h } set: { settings = $0 })
                 }
-                .badge(Self.count(todo, s))
-            }
-            SwiftUI.Tab("More", systemImage: "ellipsis", value: Tab.more) {
-                NavigationStack(path: $more) {
-                    MoreView().navigationDestination(for: Place.self) { PlaceView(place: $0, strip: true) }
-                }
+                .badge(Self.count(todo, h))
             }
         }
         .tabViewBottomAccessory { StatusStrip() }
         .tabBarMinimizeBehavior(.onScrollDown)
         // Linjen laver sine punkter efter denne runde
-        .task(id: Self.screens.map { Self.count(todo, $0) }) {
+        .task(id: Hub.allCases.map { Self.count(todo, $0) }) {
             TabBadges.paint()
             try? await Task.sleep(for: .milliseconds(50))
             TabBadges.paint()
         }
         .onAppear { show(shell.place) }
         .onChange(of: shell.jumps) { _, _ in show(shell.place) }
-        .onChange(of: tab) { _, _ in remember() }
-        .onChange(of: more) { _, _ in remember() }
+        .onChange(of: tab) { _, _ in settings = false; remember() }
+        .onChange(of: chosen) { _, _ in remember() }
+        .onChange(of: settings) { _, _ in remember() }
     }
 
-    /// Kun det, der skal handles på nu
-    private static func count(_ todo: [TodoItem], _ s: Screen) -> Int {
-        todo.filter {
-            switch $0.kind {
-            case .signal: s == .signals
-            case .close, .limit: s == .overview
-            default: false
-            }
-        }.count
+    private static func count(_ todo: [TodoItem], _ h: Hub) -> Int { h.screens.reduce(0) { $0 + Todo.count(todo, $1) } }
+
+    /// Den valgte skærm, eller fanebladets første, som brugeren må se
+    private func screen(_ h: Hub) -> Screen {
+        let all = Screen.visible(h.screens, owner: model.isOwner)
+        return chosen[h].flatMap { all.contains($0) ? $0 : nil } ?? all.first ?? .overview
     }
 
-    private func show(_ p: Place) {
-        if case .screen(let s) = p, Self.screens.contains(s) {
-            tab = .screen(s)
-        } else {
-            more = p == .more ? [] : [p]
-            tab = .more
-        }
+    private func show(_ s: Screen) {
+        guard let h = Hub.containing(s) else { settings = true; return }
+        settings = false
+        chosen[h] = s
+        tab = h
     }
 
     /// Skallen skal vide, hvad der er fremme, så siden følger med, når et iPad-vindue skifter bredde
-    private func remember() {
-        switch tab {
-        case .screen(let s): shell.place = .screen(s)
-        case .more: shell.place = more.last ?? .more
+    private func remember() { shell.place = settings ? .settings : screen(tab) }
+}
+
+/// Ét faneblad. Har det flere skærme, vælges de med knapperne midt i systemets linje, så der aldrig er to menuer oven på hinanden.
+private struct HubView: View {
+    let hub: Hub
+    @Binding var screen: Screen
+    @Binding var settings: Bool
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let all = Screen.visible(hub.screens, owner: model.isOwner), many = hub.screens.count > 1
+        NavigationStack {
+            // Ny stak ville miste fanebladets plads; kun skærmen skiftes
+            PlaceView(screen: screen, strip: true, bar: many, settings: $settings)
+                .id(screen)
+                .toolbar(many ? .visible : .hidden, for: .navigationBar)
+                .toolbar {
+                    if many {
+                        ToolbarItem(placement: .principal) {
+                            Picker("Screen", selection: $screen) { ForEach(all) { Text($0.short).tag($0) } }.pickerStyle(.segmented).fixedSize()
+                        }
+                        ToolbarItem(placement: .topBarTrailing) { Button("Settings", systemImage: Screen.settings.symbol) { settings = true }.tint(QS.bone) }
+                    }
+                }
+                .navigationDestination(isPresented: $settings) { SettingsScreen().toolbar(.visible, for: .navigationBar) }
         }
     }
 }
@@ -92,77 +103,40 @@ struct SidebarView: View {
     @Environment(PhoneShell.self) private var shell
     @Environment(AppModel.self) private var model
 
-    private var shown: Place { shell.place == .more ? .screen(.overview) : shell.place }
-    private var selection: Binding<Place?> {
-        Binding { shown } set: { if let p = $0 { shell.place = p } }
-    }
+    private var shown: Screen { shell.place.ownerOnly && !model.isOwner ? .overview : shell.place }
+    private var selection: Binding<Screen?> { Binding { shown } set: { if let p = $0 { shell.place = p } } }
 
     var body: some View {
+        let todo = Todo.items(model, now: model.now)
         NavigationSplitView {
             List(selection: selection) {
-                ForEach(Screen.allCases) { s in Text(s.title).tag(Place.screen(s)) }
-                SwiftUI.Section("Web pages") {
-                    ForEach(TerminalPage.visible(owner: model.isOwner)) { p in Text(p.title).tag(Place.web(p.id)) }
-                }
-                SwiftUI.Section {
-                    Text("Settings").tag(Place.settings)
+                ForEach(ScreenGroup.allCases) { g in
+                    SwiftUI.Section {
+                        ForEach(Screen.visible(g.screens, owner: model.isOwner)) { s in SidebarRow(screen: s, count: Todo.count(todo, s), on: s == shown).tag(s) }
+                    } header: { Text(g.rawValue).qsLabel(10).foregroundStyle(QS.dim) }
                 }
             }
-            // Markeringen er tonen. Med ren bone bliver den hvide skrift ulæselig.
-            .tint(QS.bone.opacity(0.18))
-            .foregroundStyle(QS.bone)
-            .navigationTitle("Pullback")
+            // Markeringen er tonen
+            .tint(QS.raised)
+            .safeAreaInset(edge: .top, spacing: 0) { BrandHeader().padding(.horizontal, 20).padding(.vertical, 8) }
+            .toolbar(removing: .title)
             .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 320)
         } detail: {
-            NavigationStack { PlaceView(place: shown) }
+            NavigationStack { PlaceView(screen: shown, bar: true) }.id(shown)
         }
     }
 }
 
 // MARK: Indhold
 
+/// En skærm med kontolinjen eller alarmen over sig
 struct PlaceView: View {
-    let place: Place
+    let screen: Screen
     /// StatusStrip står under siden
     var strip = false
-    @Environment(PhoneShell.self) private var shell
-    @Environment(AppModel.self) private var model
-
-    /// Den valgte webside, hvis brugeren må se den
-    private var page: TerminalPage? {
-        guard case .web(let id) = place else { return nil }
-        return TerminalPage.visible(owner: model.isOwner).first { $0.id == id }
-    }
-
-    var body: some View {
-        switch place {
-        case .screen(let s): NativePlace(screen: s, strip: strip)
-        case .web:
-            Group {
-                if let page {
-                    if shell.demo {
-                        PageNote(title: "Not in the demo", text: "Web pages need a login on a real server.") { EmptyView() }
-                    } else {
-                        TerminalWebView(path: page.path)
-                    }
-                } else {
-                    PageNote(title: "Owner only", text: "This page needs the owner's login.") { EmptyView() }
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(QS.bg)
-            .navigationTitle(page?.title ?? "Web page")
-            .navigationBarTitleDisplayMode(.inline)
-        case .settings: SettingsScreen()
-        case .more: MoreView()
-        }
-    }
-}
-
-/// En fælles skærm med linjen over sig. Skærmen begynder selv med dommen, så den har ingen titel.
-private struct NativePlace: View {
-    let screen: Screen
-    let strip: Bool
+    /// Systemets linje er fremme
+    var bar = false
+    var settings: Binding<Bool>?
     @Environment(PhoneShell.self) private var shell
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var width
@@ -171,28 +145,29 @@ private struct NativePlace: View {
     @State private var now = Date()
     @State private var showStatus = false
 
-    /// Nyheder ligger under "More" og har systemets tilbageknap og titel
-    private var pushed: Bool { screen == .news && width != .regular }
-
     var body: some View {
+        if screen == .settings { SettingsScreen() } else { page }
+    }
+
+    private var page: some View {
         let status = PhoneStatus.read(model, now: max(now, model.lastUpdated ?? now))
-        ScreenView(screen: screen)
+        return ScreenView(screen: screen)
             .refreshable { await shell.refresh() }
             .safeAreaBar(edge: .top, spacing: 0) {
-                Group {
-                    if pushed {
-                        AlarmLine(status: status, showStatus: $showStatus).padding(.horizontal, 20)
-                            .popover(isPresented: $showStatus) { StatusDetail() }
-                    } else {
-                        HeaderLine(status: status, judged: [.overview, .signals].contains(screen) || (status.empty && screen == .accounts), showsTime: !strip, showStatus: $showStatus)
-                            // Linjen er 44 punkter høj for fingeren, men skriften må gerne stå tæt på Dynamic Island
-                            .padding(.top, width == .compact && height == .regular ? -8 : 0)
-                    }
+                // Skærme uden konto har deres egne tal og siger selv, når noget mangler
+                if screen.usesAccount {
+                    HeaderLine(status: status, judged: [.overview, .signals].contains(screen) || (status.empty && screen == .accounts), showsTime: !strip, showStatus: $showStatus, settings: bar ? nil : settings)
+                        // Linjen er 44 punkter høj for fingeren, men skriften må gerne stå tæt på Dynamic Island
+                        .padding(.top, !bar && width == .compact && height == .regular ? -8 : 0)
                 }
             }
-            .navigationTitle(screen.title)
             .navigationBarTitleDisplayMode(.inline)
-            .modifier(Bar(pushed: pushed, wide: width == .regular, loading: model.loading) { Task { await shell.refresh() } })
+            .toolbar {
+                if width == .regular, !strip {
+                    // Med mus eller tastatur er der ingen, der trækker ned
+                    ToolbarItem(placement: .topBarTrailing) { Button("Refresh", systemImage: "arrow.clockwise") { Task { await shell.refresh() } }.disabled(model.loading) }
+                }
+            }
             .task(id: phase) {
                 // Uret går kun, mens appen er fremme
                 now = Date()
@@ -203,26 +178,6 @@ private struct NativePlace: View {
             }
             // Et åbent ark ligger over dækket i appskifteren
             .onChange(of: phase) { _, new in if new == .background { showStatus = false } }
-    }
-}
-
-/// iPhone: ingen navigationslinje. iPad: systemets, men uden titel, for den har knappen til sidebjælken.
-private struct Bar: ViewModifier {
-    let pushed: Bool
-    let wide: Bool
-    let loading: Bool
-    let refresh: () -> Void
-
-    func body(content: Content) -> some View {
-        if wide {
-            content.toolbar {
-                ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
-                // Med mus eller tastatur er der ingen, der trækker ned
-                ToolbarItem(placement: .topBarTrailing) { Button("Refresh", action: refresh).disabled(loading) }
-            }
-        } else {
-            content.toolbar(pushed ? .visible : .hidden, for: .navigationBar)
-        }
     }
 }
 

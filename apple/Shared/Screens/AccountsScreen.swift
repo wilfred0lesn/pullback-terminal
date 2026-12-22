@@ -1,4 +1,4 @@
-// Konti: figuren i fuld højde og alle tallene bag som et datablad.
+// Konti: nøgletal, figuren og alle tallene bag, delt i kapital, risiko og tabsgrænser.
 import SwiftUI
 
 struct AccountsScreen: View {
@@ -7,18 +7,20 @@ struct AccountsScreen: View {
     var body: some View {
         Page { size in
             if let d = model.dashboard {
-                TimelineView(.periodic(from: .now, by: 15)) { t in
-                    AccountFigure(accounts: d.accounts, account: model.selectedAccount, old: model.lastUpdated.map { t.date.timeIntervalSince($0) > Todo.staleSeconds } ?? true,
-                                  height: size.width < 620 ? max(400, min(520, size.height * 0.72)) : max(420, min(620, size.height * 0.66)))
-                }
-                .padding(.top, 8)
-                if let a = model.selectedAccount {
-                    VStack(alignment: .leading, spacing: 26) {
-                        SpecSheet(items: Self.sheet(a))
+                Deck {
+                    if let a = model.selectedAccount { KPIStrip(AccountNumbers.strip(a)) }
+                    TimelineView(.periodic(from: .now, by: 15)) { t in
+                        let old = model.lastUpdated.map { t.date.timeIntervalSince($0) > Todo.staleSeconds } ?? true
+                        Panel("Altitude", meta: old ? "Old numbers" : model.selectedAccount.map { [$0.phase, $0.accType].filter { !$0.isEmpty }.joined(separator: ", ") }, padded: false) {
+                            AccountFigure(accounts: d.accounts, account: model.selectedAccount, old: old, height: size.width < 620 ? 380 : max(400, min(540, size.height * 0.6)))
+                        }
+                    }
+                    if let a = model.selectedAccount {
+                        Columns {
+                            ForEach(Self.sheets(a), id: \.title) { s in Panel(s.title) { Telemetry(s.rows) } }
+                        }
                         AccountNotes(account: a)
                     }
-                    .padding(.top, 10)
-                    .qsInset()
                 }
             } else {
                 NoData(loading: model.loading, notice: model.notice, width: size.width) { Task { await model.refresh() } }
@@ -28,24 +30,27 @@ struct AccountsScreen: View {
     }
 
     /// Alle beløb er serverens
-    static func sheet(_ a: DashboardAccount) -> [Spec] {
-        var s: [Spec] = []
-        let b = a.buffer.value, l = a.limits.value
-        if let b {
-            s += [Spec("Balance", QS.money(b.balanceUsd)), Spec("In open trades now", QS.money(b.floatingUsd, plus: true)), Spec("Account size", QS.money(b.acctSize))]
-            if let n = b.needToTargetUsd { s.append(Spec("Left to the target", QS.money(n))) }
-            s += [Spec("Risk per new trade", QS.money(b.riskPerNewTradeUsd)), Spec("Trades open", "\(b.slotsUsed) of \(b.maxOpen)"), Spec("Risk in open trades", QS.money(b.openRiskUsd))]
+    static func sheets(_ a: DashboardAccount) -> [(title: String, rows: [TelemetryRow])] {
+        var out: [(title: String, rows: [TelemetryRow])] = []
+        if let b = a.buffer.value {
+            out.append(("Capital", [
+                TelemetryRow("Balance", QS.money(b.balanceUsd)), TelemetryRow("In open trades now", QS.money(b.floatingUsd, plus: true), tone: .sign(b.floatingUsd)), TelemetryRow("Account size", QS.money(b.acctSize)),
+            ] + (b.needToTargetUsd.map { [TelemetryRow("Left to the target", QS.money($0))] } ?? [])))
+            out.append(("Risk", [
+                TelemetryRow("Risk per new trade", QS.money(b.riskPerNewTradeUsd)), TelemetryRow("Risk in open trades", QS.money(b.openRiskUsd)), TelemetryRow("Trades open", "\(b.slotsUsed) of \(b.maxOpen)"),
+                TelemetryRow("The terminal's own floor", QS.money(b.softFloorUsd)), TelemetryRow("Buffer above that floor", QS.money(b.cushionUsd)), TelemetryRow("Room for a large gap", b.stressRoomUsd.map { QS.money($0) } ?? "Off"),
+            ]))
         }
-        if let l {
-            s += [Spec("Room today", QS.money(l.dailyLossRoomUsd)), Spec("Room today if every stop is hit", QS.money(l.dailyLossRoomAtStopsUsd)), Spec("Daily loss limit", QS.money(l.dailyLossLimitUsd)),
-                  Spec("Room to the floor", QS.money(l.maxLossRoomUsd)), Spec("Room to the floor if every stop is hit", QS.money(l.maxLossRoomAtStopsUsd)),
-                  Spec("Day start, \(ServerText.english(l.dayStartDk))", QS.money(l.dayStartBalanceUsd))]
-            if !l.includesFloating { s.append(Spec("Closed balance now", QS.money(l.currentValueUsd))) }
+        if let l = a.limits.value {
+            func room(_ x: Double) -> Tone { x <= 0 ? .down : .plain }
+            out.append(("Loss limits", [
+                TelemetryRow("Room today", QS.money(l.dailyLossRoomUsd), tone: room(l.dailyLossRoomUsd)), TelemetryRow("Room today if every stop is hit", QS.money(l.dailyLossRoomAtStopsUsd), tone: room(l.dailyLossRoomAtStopsUsd)),
+                TelemetryRow("Daily loss limit", QS.money(l.dailyLossLimitUsd)), TelemetryRow("Room to the floor", QS.money(l.maxLossRoomUsd), tone: room(l.maxLossRoomUsd)),
+                TelemetryRow("Room to the floor if every stop is hit", QS.money(l.maxLossRoomAtStopsUsd), tone: room(l.maxLossRoomAtStopsUsd)),
+                TelemetryRow("Day start, \(ServerText.english(l.dayStartDk))", QS.money(l.dayStartBalanceUsd)),
+            ] + (l.includesFloating ? [] : [TelemetryRow("Closed balance now", QS.money(l.currentValueUsd))])))
         }
-        if let b {
-            s += [Spec("Buffer above \(QS.money(b.softFloorUsd)), the terminal's own floor", QS.money(b.cushionUsd)), Spec("Room for a large gap", b.stressRoomUsd.map { QS.money($0) } ?? "Off")]
-        }
-        return s
+        return out
     }
 }
 
@@ -61,7 +66,7 @@ private struct AccountNotes: View {
 
     var body: some View {
         let layout = room == .narrow ? AnyLayout(VStackLayout(alignment: .leading, spacing: 18)) : AnyLayout(HStackLayout(alignment: .top, spacing: 40))
-        layout {
+        Panel("Notes") { layout {
             if !held.isEmpty { Captions(title: "About the risk", lines: held) }
             if let l = account.limits.value {
                 // Efter en god dag er der mere plads end selve grænsen. Det skal kunne forstås.
@@ -69,7 +74,7 @@ private struct AccountNotes: View {
                 Captions(title: "About loss room", lines: (up ? ["You are up today, so the room is more than the \(QS.money(l.dailyLossLimitUsd)) limit."] : []) + l.allCaptions)
             }
             if let p = account.pass.value { Captions(title: "About the chance", lines: p.captions + ["The lines in the figure show this probability. They are not forecasts."]) }
-        }
+        } }
     }
 }
 

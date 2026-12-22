@@ -6,7 +6,15 @@ SDK="${SDK:-$(xcrun --sdk macosx --show-sdk-path)}"
 mkdir -p "$ROOT/build"
 # Er serverens tekster ændret, skal de også oversættes i appen (springes over uden node_modules)
 TSX="$ROOT/../node_modules/.bin/tsx"
-if [ -x "$TSX" ]; then (cd "$ROOT/.." && "$TSX" apple/Tests/gen-server-texts.ts --check); fi
+if [ -x "$TSX" ]; then
+  # De to tjek er uafhængige og kører samtidig med hinanden
+  (cd "$ROOT/.." && "$TSX" apple/Tests/gen-server-texts.ts --check) & A=$!
+  (cd "$ROOT/.." && "$TSX" apple/Tests/gen-desk.ts --check) & B=$!
+  FAILED=0
+  wait $A || FAILED=1
+  wait $B || FAILED=1
+  [ "$FAILED" = 0 ] || exit 1
+fi
 # Notifier hører til skallerne og er ikke en del af kernen
 SOURCES=()
 while IFS= read -r -d '' f; do SOURCES+=("$f"); done < <(find "$ROOT/Shared/Core" "$ROOT/Tests" -name '*.swift' ! -name 'Notifier.swift' -print0 | sort -z)

@@ -1,5 +1,4 @@
-// Hovedvinduet: systemets sidebjælke og værktøjslinje (Liquid Glass).
-// Sort fra kant til kant. Indholdet ruller ind under værktøjslinjen, og systemet toner det blødt ud dér.
+// Hovedvinduet: grupperet sidebjælke, og én skærm ved siden af. Skærmene har aldrig deres egen menu.
 import SwiftUI
 
 struct MainWindow: View {
@@ -11,15 +10,18 @@ struct MainWindow: View {
             NavigationSplitView {
                 Sidebar()
             } detail: {
-                detail
-                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
-                    .modifier(DataWarning())
-                    .background { QS.bg.ignoresSafeArea() }
-                    // Knapperne på Overview, der åbner et signal eller en position
-                    .environment(\.openScreen) { shell.place = .screen($0) }
-                    .navigationTitle(title)
-                    .modifier(FreshnessSubtitle())
-                    .toolbar { MainToolbar(shell: shell, model: model) }
+                // Ny stak for hver skærm, så en åben aktie ikke følger med over på Signals
+                NavigationStack {
+                    ScreenView(screen: screen)
+                        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+                        .modifier(DataWarning(shown: screen.usesAccount || model.notice != nil))
+                        .background { QS.bg.ignoresSafeArea() }
+                        .modifier(FreshnessSubtitle(screen: screen))
+                        .toolbar { MainToolbar(shell: shell, model: model, screen: screen) }
+                }
+                .id(screen)
+                // Knapperne på Overview, der åbner et signal eller en position
+                .environment(\.openScreen) { shell.place = $0 }
             }
         } else {
             RootLoginView()
@@ -29,24 +31,10 @@ struct MainWindow: View {
         }
     }
 
-    /// Den valgte webside, hvis brugeren må se den
-    private var page: TerminalPage? {
-        guard case .web(let id) = shell.place else { return nil }
-        return TerminalPage.visible(owner: model.isOwner).first { $0.id == id }
-    }
-    private var screen: Screen { if case .screen(let s) = shell.place { s } else { .overview } }
-    private var title: String { page?.title ?? screen.title }
-
-    @ViewBuilder private var detail: some View {
-        if let page {
-            if shell.demo {
-                PageNote(title: "Not in the demo", text: "Web pages need a login on a real server.") { EmptyView() }
-            } else {
-                TerminalWebView(path: page.path)
-            }
-        } else {
-            ScreenView(screen: screen)
-        }
+    /// En gemt skærm, brugeren ikke må se, bliver til Overview
+    private var screen: Screen {
+        let s = shell.place ?? .overview
+        return s.ownerOnly && !model.isOwner ? .overview : s
     }
 }
 
@@ -60,29 +48,18 @@ private struct Sidebar: View {
         @Bindable var shell = shell
         let todo = Todo.items(model, now: model.now)
         List(selection: $shell.place) {
-            SwiftUI.Section {
-                ForEach(Screen.allCases) { s in
-                    Text(s.title).badge(count(s, todo)).tag(Place.screen(s))
-                }
-            }
-            // De samme sider som på nettet, i indbygget webvisning
-            SwiftUI.Section("Web pages") {
-                ForEach(TerminalPage.visible(owner: model.isOwner)) { p in Text(p.title).tag(Place.web(p.id)) }
+            ForEach(ScreenGroup.allCases) { g in
+                SwiftUI.Section {
+                    ForEach(Screen.visible(g.screens, owner: model.isOwner)) { s in
+                        SidebarRow(screen: s, count: Todo.count(todo, s), on: shell.place == s).tag(s)
+                    }
+                } header: { Text(g.rawValue).qsLabel(10).foregroundStyle(QS.dim) }
             }
         }
         .listStyle(.sidebar)
-        .navigationSplitViewColumnWidth(min: 190, ideal: 215, max: 280)
-    }
-
-    /// Antal ting at gøre på skærmen. 0 viser intet mærke.
-    private func count(_ s: Screen, _ todo: [TodoItem]) -> Int {
-        todo.filter { item in
-            switch item.kind {
-            case .signal: s == .signals
-            case .close, .limit: s == .overview
-            default: false
-            }
-        }.count
+        .tint(QS.orange)
+        .safeAreaInset(edge: .top, spacing: 0) { BrandHeader().padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 10) }
+        .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 280)
     }
 }
 
@@ -91,6 +68,7 @@ private struct Sidebar: View {
 private struct MainToolbar: ToolbarContent {
     let shell: Shell
     let model: AppModel
+    let screen: Screen
 
     var body: some ToolbarContent {
         // MT5-status er kun for ejeren
@@ -98,8 +76,8 @@ private struct MainToolbar: ToolbarContent {
             // Ren tekst, ikke en pille
             ToolbarItem(placement: .primaryAction) { Mt5Button(model: model) }.sharedBackgroundVisibility(.hidden)
         }
-        // Kontovælgeren står kun her på Mac. Nyheder og websider handler ikke om én konto.
-        if case .screen(let s) = shell.place ?? .screen(.overview), s != .news, let accounts = model.dashboard?.accounts.value, accounts.count > 1 {
+        // Kontovælgeren står kun her på Mac, og kun hvor skærmen handler om én konto
+        if screen.usesAccount, let accounts = model.dashboard?.accounts.value, accounts.count > 1 {
             ToolbarItem(placement: .primaryAction) {
                 Picker("Account", selection: Binding(get: { model.selectedAccount?.id ?? "" }, set: { model.selectedAccountId = $0 })) {
                     ForEach(accounts) { Text($0.name).tag($0.id) }
@@ -124,8 +102,8 @@ struct Mt5State {
     var wrong = false
 
     @MainActor init(_ model: AppModel, now: Date) {
-        if model.mt5CheckedAt == nil {
-            (text, detail) = ("MT5 unknown", "Status has not been loaded yet.")
+        if !model.mt5Known(now) {
+            (text, detail) = ("MT5 unknown", model.mt5CheckedAt == nil ? "Status has not been loaded yet." : "The last status is too old to trust.")
         } else if let p = mt5Problem(model.mt5, now: now) {
             (text, detail, wrong) = (p.short, p.fix, true)
         } else if model.mt5?.algo == nil || model.mt5?.ea == nil {
@@ -165,10 +143,24 @@ private struct Mt5Button: View {
 // MARK: - Friskhed
 
 private struct FreshnessSubtitle: ViewModifier {
+    let screen: Screen
     @Environment(AppModel.self) private var model
 
     func body(content: Content) -> some View {
-        TimelineView(.periodic(from: .now, by: 10)) { t in content.navigationSubtitle(text(t.date)) }
+        TimelineView(.periodic(from: .now, by: 10)) { t in content.navigationSubtitle(screen.usesAccount ? text(t.date) : other(t.date)) }
+    }
+
+    /// De andre skærme har deres egne tal og deres egen alder
+    private func other(_ now: Date) -> String {
+        let at = switch screen {
+        case .stocks: model.desk.snapshot.fetchedAt
+        case .crypto: model.desk.sol.fetchedAt
+        case .edge: model.desk.personal.fetchedAt
+        case .tokens: model.desk.tokens.fetchedAt
+        case .news: model.news.map { Date(timeIntervalSince1970: $0.asof / 1000) }
+        default: Date?.none
+        }
+        return at.map { "Loaded \(Fmt.age($0, now: now))" } ?? ""
     }
 
     private func text(_ now: Date) -> String {
@@ -178,8 +170,9 @@ private struct FreshnessSubtitle: ViewModifier {
     }
 }
 
-/// Gamle eller fejlede tal må ikke kunne overses: en orange linje øverst på alle sider, indtil det er løst
+/// Gamle eller fejlede tal må ikke kunne overses: en orange linje øverst på alle skærme om kontoen, indtil det er løst
 private struct DataWarning: ViewModifier {
+    let shown: Bool
     @Environment(Shell.self) private var shell
     @Environment(AppModel.self) private var model
 
@@ -187,7 +180,7 @@ private struct DataWarning: ViewModifier {
         // En linje i systemets kant og ikke en række over siden: så når siden helt op og kan tones ud under værktøjslinjen
         content.safeAreaBar(edge: .top, spacing: 0) {
             TimelineView(.periodic(from: .now, by: 10)) { t in
-                if let text = warning(t.date) {
+                if shown, let text = warning(t.date) {
                     VStack(spacing: 0) {
                         HStack(alignment: .firstTextBaseline, spacing: 16) {
                             // Ikke fixedSize: så blev vinduets mindste højde regnet af teksten i en meget smal spalte, og alt skred op
@@ -195,10 +188,10 @@ private struct DataWarning: ViewModifier {
                             Spacer(minLength: 0)
                             Button("Try again") { shell.refresh() }.buttonStyle(.plain).underline().disabled(model.loading)
                         }
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(QS.orange)
-                        .padding(.horizontal, 28)
-                        .padding(.vertical, 11)
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 9)
                         Rectangle().fill(QS.orange).frame(height: 1)
                     }
                 }

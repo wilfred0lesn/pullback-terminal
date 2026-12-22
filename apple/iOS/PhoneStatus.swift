@@ -66,6 +66,8 @@ struct HeaderLine: View {
     /// Falsk, når StatusStrip allerede viser alderen
     var showsTime = true
     @Binding var showStatus: Bool
+    /// Tandhjulet, når systemets linje ikke er der til at bære det
+    var settings: Binding<Bool>?
     @State private var width: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var type
 
@@ -74,26 +76,37 @@ struct HeaderLine: View {
             // Med meget stor skrift er der ikke plads til begge på én linje
             if type.isAccessibilitySize {
                 AccountMenu()
-                state
+                HStack { state; Spacer(minLength: 0); gear }
             } else {
                 HStack(spacing: 16) {
                     AccountMenu()
                     Spacer(minLength: 0)
                     state
+                    gear
                 }
             }
             if !judged || (status.failed && !status.empty) { AlarmLine(status: status, showStatus: $showStatus) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         // Samme kant som skærmen under linjen (qsInset)
-        .padding(.horizontal, width >= 620 ? 32 : 20)
+        .padding(.horizontal, width >= 620 ? 24 : 16)
         .background(GeometryReader { g in Color.clear.onAppear { width = g.size.width }.onChange(of: g.size.width) { _, w in width = w } })
+    }
+
+    @ViewBuilder private var gear: some View {
+        if let settings {
+            Button { settings.wrappedValue = true } label: {
+                Image(systemName: Screen.settings.symbol).font(.system(size: 16, weight: .medium)).foregroundStyle(QS.dim).frame(width: 32, height: 44, alignment: .trailing).contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Settings")
+        }
     }
 
     private var state: some View {
         Button { showStatus = true } label: {
             HStack(spacing: 8) {
-                if !status.word.isEmpty { Text(status.word).foregroundStyle(status.wordAlarm ? QS.orange : QS.dim) }
+                if !status.word.isEmpty { Pip(tone: status.wordAlarm ? .act : status.word == "MT5 ready" ? .up : .quiet).padding(.trailing, -5); Text(status.word).foregroundStyle(status.wordAlarm ? QS.orange : QS.dim) }
                 if showsTime { Text(status.time).fontWeight(.semibold).foregroundStyle(status.timeAlarm ? QS.orange : QS.bone) }
             }
             .qsText(14, .medium).monospacedDigit().lineLimit(1).fixedSize()
@@ -236,7 +249,7 @@ struct StatusDetail: View {
         .frame(minWidth: 340, minHeight: 440)
         .presentationDetents([.medium, .large])
         .presentationBackground(QS.bg)
-        .tint(QS.bone)
+        .tint(QS.orange)
         .preferredColorScheme(.dark)
     }
 
@@ -255,7 +268,7 @@ struct StatusDetail: View {
 
     private func row(_ name: String, _ value: String) -> some View {
         LabeledContent {
-            Text(value).fontWeight(.semibold).foregroundStyle(QS.bone).monospacedDigit()
+            Text(value).qsMono(14, .semibold).foregroundStyle(QS.bone)
         } label: { Text(name).foregroundStyle(QS.dim) }
         .plainRow()
     }

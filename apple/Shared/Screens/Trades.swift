@@ -10,11 +10,11 @@ struct PositionRow: View {
     var body: some View {
         let p = position, wide = room != .narrow
         VStack(alignment: .leading, spacing: 8) {
-            TradeHead(sym: p.sym, size: wide ? 26 : 20, account: account) {
+            TradeHead(sym: p.sym, size: 20, account: account) {
                 Text("\(p.side >= 0 ? "Bought" : "Sold") \(Fmt.lots(p.lots))").qsText(wide ? 15 : 13, .medium).foregroundStyle(QS.side(p.side))
             } value: {
                 if let pnl = p.pnlUsd {
-                    Text(QS.money(pnl, plus: true)).qsText(wide ? 26 : 20, .bold).fixedSize()
+                    Text(QS.money(pnl, plus: true)).qsMono(wide ? 20 : 18, .bold).foregroundStyle(QS.sign(pnl)).fixedSize()
                 } else {
                     Text("No price now").qsText(13, .medium).foregroundStyle(QS.dim).fixedSize()
                 }
@@ -45,18 +45,18 @@ struct SignalRow: View {
         let s = signal, m = mine, wide = room != .narrow
         let usable = account?.canTake(s) ?? false
         VStack(alignment: .leading, spacing: 8) {
-            TradeHead(sym: s.sym, size: large ? (wide ? 34 : 26) : wide ? 26 : 20, account: named ? account?.name : nil) {
+            TradeHead(sym: s.sym, size: large ? 26 : 20, account: named ? account?.name : nil) {
                 Text(Fmt.side(s.side)).qsText(large || wide ? 15 : 13, .medium).foregroundStyle(QS.side(s.side))
             } value: {
                 if let m, m.sizingOk {
-                    Text(Fmt.lots(m.lots)).qsText(large && usable ? (wide ? 52 : 40) : wide ? 26 : 20, .bold).foregroundStyle(usable ? QS.bone : QS.dim).fixedSize()
+                    Text(Fmt.lots(m.lots)).qsMono(large && usable ? 34 : 20, .bold).foregroundStyle(usable ? QS.bone : QS.dim).fixedSize()
                     Text("lots").qsText(13, .medium).foregroundStyle(QS.dim).fixedSize()
                 } else {
                     Text("No lots").qsText(13, .medium).foregroundStyle(QS.dim).fixedSize()
                 }
             }
             TradeTape(side: s.side, digits: s.digits, stop: s.stop, entry: s.entryRef, exit: s.tpZone, held: false)
-            if large { Text(sentence(m)).qsText(wide ? 17 : 15, .medium).foregroundStyle(usable ? QS.bone : QS.dim).fixedSize(horizontal: false, vertical: true) }
+            if large { Text(sentence(m)).qsText(wide ? 15 : 14, .medium).foregroundStyle(usable ? QS.bone : QS.dim).fixedSize(horizontal: false, vertical: true) }
         }
         .accessibilityElement(children: .combine)
     }
@@ -119,26 +119,6 @@ extension [SignalToday] {
     }
 }
 
-/// Handlerne ved siden af hinanden, når der er plads, ellers under hinanden
-struct TradeGrid<Item: Identifiable, Row: View>: View {
-    let items: [Item]
-    @ViewBuilder let row: (Item) -> Row
-    @Environment(\.qsRoom) private var room
-
-    var body: some View {
-        let columns = room == .wide && items.count > 1 ? 2 : 1
-        VStack(alignment: .leading, spacing: 26) {
-            ForEach(Array(stride(from: 0, to: items.count, by: columns)), id: \.self) { i in
-                // To lige halvdele, så højre spalte flugter med dommens sætning
-                HStack(alignment: .firstTextBaseline, spacing: 0) {
-                    row(items[i]).padding(.trailing, columns == 2 ? 56 : 0).frame(maxWidth: .infinity, alignment: .leading)
-                    if columns == 2 { if i + 1 < items.count { row(items[i + 1]).frame(maxWidth: .infinity, alignment: .leading) } else { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) } }
-                }
-            }
-        }
-    }
-}
-
 /// Hvad signalerne bygger på, og hvornår serveren ser efter igen
 struct CheckedLine: View {
     @Environment(AppModel.self) private var model
@@ -152,10 +132,10 @@ struct CheckedLine: View {
     }
 
     /// Klokkeslæt alene, når det er i dag
-    private static func when(_ d: Date) -> String { Fmt.isoDay(d) == Fmt.isoDay(Date()) ? Fmt.clock(d) : Fmt.stamp(d) }
+    static func when(_ d: Date) -> String { Fmt.isoDay(d) == Fmt.isoDay(Date()) ? Fmt.clock(d) : Fmt.stamp(d) }
 
     /// "Friday's close"; ældre end en uge skrives datoen, så ugedagen ikke kan misforstås
-    private static func close(_ iso: String) -> String {
+    static func close(_ iso: String) -> String {
         let recent = (0...6).contains { Fmt.isoDay(Date(timeIntervalSinceNow: -86_400 * Double($0))) == iso }
         let days = ["Mon": "Monday", "Tue": "Tuesday", "Wed": "Wednesday", "Thu": "Thursday", "Fri": "Friday", "Sat": "Saturday", "Sun": "Sunday"]
         return recent ? days[String(Fmt.day(iso).prefix(3))].map { "\($0)'s close" } ?? "the close of \(Fmt.day(iso))" : "the close of \(Fmt.day(iso))"

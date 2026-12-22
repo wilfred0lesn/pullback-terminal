@@ -13,7 +13,7 @@ import UIKit
                 .environment(shell)
                 .environment(shell.model)
                 .preferredColorScheme(.dark)
-                .tint(QS.bone)
+                .tint(QS.orange)
         }
         .commands { PhoneCommands(shell: shell, model: shell.model) }
         .backgroundTask(.appRefresh(PhoneShell.refreshTask)) {
@@ -27,7 +27,7 @@ final class PhoneDelegate: NSObject, UIApplicationDelegate {
         Notifier.shared.start()
         // Genveje kan starte appen i baggrunden. Skallen laves først, når en af dem spørger.
         Door.model = { PhoneShell.shared.model }
-        Door.show = { PhoneShell.shared.go(.screen($0)) }
+        Door.show = { PhoneShell.shared.go($0) }
         PullbackShortcuts.updateAppShortcutParameters()
         // Systemets røde er ikke en af appens farver. Kun mærket sættes: en UITabBarAppearance ville tage glasset fra linjen.
         UITabBarItem.appearance().badgeColor = UIColor(QS.orange)
@@ -74,6 +74,7 @@ struct RootView: View {
             lock.scene(new)
             shell.scene(new)
         }
+        // Ældre udgaver viste websider i appen. Deres cookie slettes stadig ved log ud og 401.
         .onAppear { TerminalWebStore.shared.follow(model) }
     }
 }
@@ -89,11 +90,9 @@ struct PhoneCommands: Commands {
             Button("Settings") { shell.go(.settings) }.keyboardShortcut(",").disabled(off)
         }
         CommandMenu("Go to") {
-            ForEach(Array(Screen.allCases.enumerated()), id: \.element) { i, s in
-                Button(s.title) { shell.go(.screen(s)) }.keyboardShortcut(KeyEquivalent(Character(String(i + 1)))).disabled(off)
+            ForEach(Screen.visible(Screen.allCases, owner: model.isOwner).filter { $0 != .settings }) { s in
+                if let k = s.shortcut { Button(s.title) { shell.go(s) }.keyboardShortcut(KeyEquivalent(k)).disabled(off) } else { Button(s.title) { shell.go(s) }.disabled(off) }
             }
-            Divider()
-            ForEach(TerminalPage.visible(owner: model.isOwner)) { p in Button(p.title) { shell.go(.web(p.id)) }.disabled(off) }
             Divider()
             Button("Refresh") { Task { await shell.refresh() } }.keyboardShortcut("r").disabled(off)
         }

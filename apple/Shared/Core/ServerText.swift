@@ -14,7 +14,11 @@ enum ServerText {
         for (re, template) in patterns where re.firstMatch(in: key, range: all) != nil {
             return re.stringByReplacingMatches(in: key, range: all, withTemplate: template)
         }
-        return text
+        if let t = desk[key] { return t }
+        // Lange noter: hver kendt sætning for sig
+        var out = key
+        for (re, template) in deskSentences { out = re.stringByReplacingMatches(in: out, range: NSRange(out.startIndex..., in: out), withTemplate: template) }
+        return out == key ? text : out
     }
 
     private static let exact: [String: String] = [

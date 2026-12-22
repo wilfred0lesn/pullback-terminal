@@ -4,25 +4,6 @@ import Combine
 import Security
 import SwiftUI
 
-/// Valgt punkt i sidebjælken. Gemmes som tekst, fx "skærm.overview" eller "web.kant".
-enum Place: Hashable {
-    case screen(Screen), web(String)
-
-    var key: String {
-        switch self {
-        case .screen(let s): "skærm.\(s.rawValue)"
-        case .web(let id): "web.\(id)"
-        }
-    }
-    init?(key: String) {
-        let parts = key.split(separator: ".", maxSplits: 1).map(String.init)
-        guard parts.count == 2 else { return nil }
-        if parts[0] == "skærm", let s = Screen(rawValue: parts[1]) { self = .screen(s) }
-        else if parts[0] == "web", TerminalPage.all.contains(where: { $0.id == parts[1] }) { self = .web(parts[1]) }
-        else { return nil }
-    }
-}
-
 /// Login-nøgleringen har ingen nyere vej til at slå spørgsmålet fra. Kaldet er forældet, men virker, og går gennem en protokol,
 /// så netop den ene advarsel ikke skjuler andre.
 private protocol KeychainPrompts { static func turnOff() }
@@ -37,8 +18,9 @@ private enum LoginKeychain: KeychainPrompts {
 
     let model: AppModel
     let demo: Bool
-    var place: Place? {
-        didSet { if let place { UserDefaults.standard.set(place.key, forKey: Self.placeKey) } }
+    /// Den valgte skærm. Demoen husker den ikke: den deler indstillinger med den rigtige app.
+    var place: Screen? {
+        didSet { if let place, !demo { UserDefaults.standard.set(place.saved, forKey: Self.placeKey) } }
     }
     /// Sættes af SwiftUI, så Dock-ikon, menulinje og notifikationer kan åbne vinduet igen
     @ObservationIgnored var openMain: (() -> Void)?
@@ -56,7 +38,7 @@ private enum LoginKeychain: KeychainPrompts {
         // I stedet læses den gamle session bare ikke, og brugeren logger ind igen, hvorefter den gemmes på ny.
         (LoginKeychain.self as any KeychainPrompts.Type).turnOff()
         model = demo ? AppModel.demo() : AppModel()
-        place = UserDefaults.standard.string(forKey: Self.placeKey).flatMap(Place.init(key:)) ?? .screen(.overview)
+        place = (demo ? DemoData.screen : UserDefaults.standard.string(forKey: Self.placeKey).flatMap(Screen.init(saved:))) ?? .overview
         watchAlerts()
         // Demotal må aldrig stå i en rigtig widget
         if !demo {
@@ -68,7 +50,7 @@ private enum LoginKeychain: KeychainPrompts {
         // Genveje, Siri og Spotlight
         Door.model = { [weak self] in self?.model }
         Door.show = { [weak self] s in
-            self?.place = .screen(s)
+            self?.place = s
             self?.showMain()
         }
         PullbackShortcuts.updateAppShortcutParameters()
@@ -85,14 +67,21 @@ private enum LoginKeychain: KeychainPrompts {
             nc.publisher(for: name).receive(on: DispatchQueue.main).sink { [weak self] _ in self?.updatePace() }.store(in: &bag)
         }
         Notifier.shared.onOpen = { [weak self] in self?.showMain() }
-        // Webvisningens cookie slettes ved log ud og 401, også hvis ingen webside har været åbnet
+        // Ældre udgaver viste websider i appen. Deres cookie slettes stadig ved log ud og 401.
         if !demo { TerminalWebStore.shared.follow(model) }
         updatePace()
         // Blev appen sidst afsluttet med lukket vindue, åbner SwiftUI det ikke selv igen
         Task {
             for _ in 0..<20 {
                 try? await Task.sleep(for: .milliseconds(250))
-                if mainWindow != nil { return }
+                if let w = mainWindow {
+                    if demo, let s = DemoData.size {
+                        // Demoen deler indstillinger med den rigtige app og må ikke gemme sin størrelse dér
+                        w.setFrameAutosaveName("")
+                        w.setContentSize(NSSize(width: s.width, height: s.height))
+                    }
+                    return
+                }
                 if openMain != nil { return showMain() }
             }
         }
@@ -105,10 +94,10 @@ private enum LoginKeychain: KeychainPrompts {
     }
 
     func refresh() {
-        if case .web = place { NotificationCenter.default.post(name: .qsReloadWeb, object: nil) }
         Task {
+            async let own: Void = model.reload(place)
             await model.refresh()
-            if place == .screen(.news) { await model.refreshNews() }
+            await own
         }
     }
 

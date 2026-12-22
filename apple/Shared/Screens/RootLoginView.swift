@@ -20,7 +20,7 @@ struct RootLoginView: View {
 
     var body: some View {
         GeometryReader { g in
-            let wide = g.size.width >= 820, big = wide ? min(120, g.size.width * 0.085) : min(78, g.size.width * 0.145)
+            let wide = g.size.width >= 820, big = wide ? min(84, g.size.width * 0.066) : min(56, g.size.width * 0.12)
             let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 0)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 26))
             ScrollView {
                 VStack(spacing: 0) {
@@ -29,7 +29,7 @@ struct RootLoginView: View {
                             VerdictWord(verdict: Verdict(word: "Pullback", sentence: ""), size: big)
                             VerdictWord(verdict: Verdict(word: "Terminal", sentence: ""), size: big)
                         }
-                        .frame(width: wide ? g.size.width * VerdictView.split - 32 : nil, alignment: .leading)
+                        .frame(width: wide ? g.size.width * 0.5 - 32 : nil, alignment: .leading)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel("Pullback Terminal")
                         .accessibilityAddTraits(.isHeader)
@@ -48,7 +48,7 @@ struct RootLoginView: View {
         }
         .background(QS.bg.ignoresSafeArea())
         .foregroundStyle(QS.bone)
-        .tint(QS.bone)
+        .tint(QS.orange)
         .onAppear { focus = askServer ? .server : owner ? .passcode : .username }
     }
 
@@ -118,10 +118,11 @@ struct RootLoginView: View {
     private func prompt(_ s: String) -> Text { Text(s).foregroundStyle(QS.dim) }
 
     private func labeled(_ title: String, _ id: Field, @ViewBuilder _ content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(title).qsText(13, .medium).foregroundStyle(QS.dim).accessibilityHidden(true)
-            content().textFieldStyle(.plain).qsText(20, .semibold).frame(minHeight: 44)
-            Rectangle().fill(focus == id ? QS.bone : QS.rule).frame(height: focus == id ? 1.5 : 1)
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title).qsText(12, .medium).foregroundStyle(QS.dim).accessibilityHidden(true)
+            content().textFieldStyle(.plain).qsText(17, .medium).padding(.horizontal, 11).frame(minHeight: 44)
+                .background(QS.panel, in: .rect(cornerRadius: QS.corner))
+                .overlay { RoundedRectangle(cornerRadius: QS.corner).strokeBorder(focus == id ? QS.orange : QS.rule).allowsHitTesting(false) }
         }
         .contentShape(Rectangle())
         .onTapGesture { focus = id }

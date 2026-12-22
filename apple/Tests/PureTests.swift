@@ -145,15 +145,16 @@ func fixture(_ name: String) throws -> Dashboard {
     }
     await T.run("kernen har ingen dansk brugertekst") {
         let core = fixtures.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Shared/Core")
-        for f in try FileManager.default.contentsOfDirectory(atPath: core.path) where f.hasSuffix(".swift") && !["ServerText.swift", "Notifier.swift", "Models.swift"].contains(f) {
+        for f in try FileManager.default.contentsOfDirectory(atPath: core.path) where f.hasSuffix(".swift") && !["ServerText.swift", "ServerTextDesk.swift", "DemoDesk.swift", "Notifier.swift", "Models.swift"].contains(f) {
             for line in try String(contentsOf: core.appendingPathComponent(f), encoding: .utf8).split(separator: "\n") {
                 let code = line.replacingOccurrences(of: #"(^|\s)//.*$"#, with: "", options: .regularExpression)
                 for part in code.split(separator: "\"", omittingEmptySubsequences: false).enumerated().filter({ $0.offset % 2 == 1 }).map({ String($0.element) }) {
-                    T.check(!looksDanish(part), "\(f): \(part)")
+                    // Nøglen, valget af skærm gemmes under, vises aldrig
+                    T.check(!looksDanish(part) || part.hasPrefix("skærm"), "\(f): \(part)")
                 }
             }
         }
-        T.equal(Screen.allCases.map(\.title), ["Overview", "Signals", "Accounts", "Lot calculator", "News"])
+        T.equal(Screen.allCases.map(\.title), ["Overview", "Signals", "Accounts", "Lot Calculator", "Stocks", "Crypto", "News", "My Edge", "Lab", "Simulators", "Token Usage", "Settings"])
     }
 }
 

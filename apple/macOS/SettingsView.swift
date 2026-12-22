@@ -3,6 +3,8 @@ import ServiceManagement
 import SwiftUI
 
 struct SettingsView: View {
+    /// I hovedvinduet fylder siden hele bredden, så værktøjslinjens tone gør det samme
+    var embedded = false
     @Environment(Shell.self) private var shell
     @Environment(AppModel.self) private var model
     @AppStorage(Shell.alertsKey) private var alerts = false
@@ -35,8 +37,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 460)
-        .fixedSize(horizontal: false, vertical: true)
+        .modifier(SettingsFrame(embedded: embedded))
         .onAppear {
             server = model.serverURL?.absoluteString ?? ""
             loginItem = SMAppService.mainApp.status == .enabled
@@ -60,5 +61,18 @@ struct SettingsView: View {
         let status = SMAppService.mainApp.status
         loginItem = status == .enabled
         if status == .requiresApproval { loginNote = "Allow the app in System Settings under Login Items." }
+    }
+}
+
+private struct SettingsFrame: ViewModifier {
+    let embedded: Bool
+    func body(content: Content) -> some View {
+        if embedded {
+            GeometryReader { g in
+                content.contentMargins(.trailing, max(0, g.size.width - 640), for: .scrollContent).scrollContentBackground(.hidden).frame(width: g.size.width, height: g.size.height)
+            }
+        } else {
+            content.frame(width: 460).fixedSize(horizontal: false, vertical: true)
+        }
     }
 }

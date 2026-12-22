@@ -34,7 +34,7 @@ struct TradeTape: View {
                     if let now, let n { price(now, "Now").layoutValue(key: Spot.self, value: Self.at(n)) }
                     if let exit, let e { price(exit, "Expected exit").layoutValue(key: Spot.self, value: Self.at(e)) }
                     if let n {
-                        Text(Self.left(n)).qsText(13, .semibold).foregroundStyle(n <= -1 ? QS.orange : QS.bone).fixedSize().layoutValue(key: Spot.self, value: 1)
+                        Text(Self.left(n)).qsMono(12, .semibold).foregroundStyle(n <= -1 ? QS.orange : QS.bone).fixedSize().layoutValue(key: Spot.self, value: 1)
                     }
                 }
             }
@@ -56,7 +56,7 @@ struct TradeTape: View {
 
     private func price(_ v: Double, _ name: String, _ color: Color = QS.dim) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(Fmt.price(v, digits: digits)).qsText(13, .semibold)
+            Text(Fmt.price(v, digits: digits)).qsMono(12, .semibold)
             Text(name).qsText(11, .medium).foregroundStyle(color)
         }
         .fixedSize()

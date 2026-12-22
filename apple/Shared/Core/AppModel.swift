@@ -69,6 +69,9 @@ protocol SessionAPI: TerminalAPI {
         }
     }
 
+    /// Markeder, egne handler og tokenforbrug
+    @ObservationIgnored private(set) lazy var desk = Desk(api: api, defaults: defaults) { [weak self] in self?.expire() }
+
     private let api: TerminalAPI
     private var sessionAPI: SessionAPI? { api as? SessionAPI }
     private let defaults: UserDefaults?
@@ -125,6 +128,7 @@ protocol SessionAPI: TerminalAPI {
         m.lastUpdated = now
         m.mt5CheckedAt = now
         m.selectedAccountId = DemoData.account
+        if DemoData.state != .empty { m.desk.fill(now: now) }
         m.phase = .loggedIn
         return m
     }
@@ -193,6 +197,7 @@ protocol SessionAPI: TerminalAPI {
         selectedAccountId = nil
         mt5Denied = false
         isOwner = true
+        desk.clear()
         phase = new
         // Den gamle brugers tal må ikke blive stående uden for appen, heller ikke når en ny logger ind med det samme
         glances?.clear()
@@ -320,9 +325,7 @@ protocol SessionAPI: TerminalAPI {
         }
         switch failure as? APIError {
         case .notLoggedIn:
-            reset(to: .loggedOut)
-            notice = "You have been signed out. Sign in again."
-            return
+            return expire()
         case .forbidden where feed == .mt5:
             // En inviteret bruger: MT5-status er kun for ejeren
             mt5Denied = true
@@ -336,6 +339,13 @@ protocol SessionAPI: TerminalAPI {
             if let t = Self.text(failure) { problems[feed] = t }
         }
         updateNotice()
+    }
+
+    /// Serveren kender ikke sessionen længere
+    private func expire() {
+        guard phase == .loggedIn else { return }
+        reset(to: .loggedOut)
+        notice = "You have been signed out. Sign in again."
     }
 
     private func updateNotice() {
