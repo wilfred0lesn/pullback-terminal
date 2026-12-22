@@ -48,7 +48,7 @@ struct RootLoginView: View {
         }
         .background(QS.bg.ignoresSafeArea())
         .foregroundStyle(QS.bone)
-        .tint(QS.orange)
+        .tint(QS.bone)
         .onAppear { focus = askServer ? .server : owner ? .passcode : .username }
     }
 
@@ -58,7 +58,7 @@ struct RootLoginView: View {
             if askServer { serverField }
             if !owner { usernameField }
             passcodeField
-            if let text = error ?? model.notice { Text(text).qsText(15, .medium).foregroundStyle(QS.orange).fixedSize(horizontal: false, vertical: true) }
+            if let text = error ?? model.notice { Text(text).qsText(15, .medium).foregroundStyle(QS.amber).fixedSize(horizontal: false, vertical: true) }
             Button(busy ? "Logging in" : "Log in", action: submit)
                 .buttonStyle(GoStyle())
                 .keyboardShortcut(.defaultAction)
@@ -122,7 +122,7 @@ struct RootLoginView: View {
             Text(title).qsText(12, .medium).foregroundStyle(QS.dim).accessibilityHidden(true)
             content().textFieldStyle(.plain).qsText(17, .medium).padding(.horizontal, 11).frame(minHeight: 44)
                 .background(QS.panel, in: .rect(cornerRadius: QS.corner))
-                .overlay { RoundedRectangle(cornerRadius: QS.corner).strokeBorder(focus == id ? QS.orange : QS.rule).allowsHitTesting(false) }
+                .overlay { RoundedRectangle(cornerRadius: QS.corner).strokeBorder(focus == id ? QS.bone : QS.rule).allowsHitTesting(false) }
         }
         .contentShape(Rectangle())
         .onTapGesture { focus = id }

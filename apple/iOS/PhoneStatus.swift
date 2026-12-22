@@ -1,5 +1,5 @@
 // Linjen øverst på hver skærm: konto til venstre, MT5 og tidspunkt til højre. Kun tekst.
-// Orange betyder, at noget kræver dig. Så står der også en hel sætning under linjen.
+// Gult betyder, at noget kræver dig. Så står der også en hel sætning under linjen.
 import SwiftUI
 
 struct PhoneStatus: Equatable {
@@ -106,8 +106,8 @@ struct HeaderLine: View {
     private var state: some View {
         Button { showStatus = true } label: {
             HStack(spacing: 8) {
-                if !status.word.isEmpty { Pip(tone: status.wordAlarm ? .act : status.word == "MT5 ready" ? .up : .quiet).padding(.trailing, -5); Text(status.word).foregroundStyle(status.wordAlarm ? QS.orange : QS.dim) }
-                if showsTime { Text(status.time).fontWeight(.semibold).foregroundStyle(status.timeAlarm ? QS.orange : QS.bone) }
+                if !status.word.isEmpty { Pip(tone: status.wordAlarm ? .warn : status.word == "MT5 ready" ? .up : .quiet).padding(.trailing, -5); Text(status.word).foregroundStyle(status.wordAlarm ? QS.amber : QS.dim) }
+                if showsTime { Text(status.time).fontWeight(.semibold).foregroundStyle(status.timeAlarm ? QS.amber : QS.bone) }
             }
             .qsText(14, .medium).monospacedDigit().lineLimit(1).fixedSize()
             .frame(minHeight: 44).contentShape(.rect)
@@ -119,7 +119,7 @@ struct HeaderLine: View {
     }
 }
 
-/// Én orange sætning. Den bliver stående, til problemet er væk.
+/// Én gul sætning. Den bliver stående, til problemet er væk.
 struct AlarmLine: View {
     let status: PhoneStatus
     @Binding var showStatus: Bool
@@ -127,7 +127,7 @@ struct AlarmLine: View {
     var body: some View {
         if let t = status.sentence {
             Button { showStatus = true } label: {
-                Text(t).qsText(16, .semibold).foregroundStyle(QS.orange).multilineTextAlignment(.leading)
+                Text(t).qsText(16, .semibold).foregroundStyle(QS.amber).multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.bottom, 10)
@@ -197,7 +197,7 @@ struct StatusStrip: View {
                     Spacer(minLength: 0)
                     // Trukket sammen ved siden af fanebladet er der kun plads til selve alderen
                     Text(age.map { placement == .inline ? $0 : "Updated \($0)" } ?? status.time).qsText(14, .medium).monospacedDigit()
-                        .foregroundStyle(status.timeAlarm ? QS.orange : QS.dim)
+                        .foregroundStyle(status.timeAlarm ? QS.amber : QS.dim)
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
@@ -226,12 +226,12 @@ struct StatusDetail: View {
         NavigationStack {
             TimelineView(.periodic(from: .now, by: 10)) { t in
                 List {
-                    if let n = PhoneStatus.read(model, now: t.date).sentence { Text(n).fontWeight(.semibold).foregroundStyle(QS.orange).plainRow() }
+                    if let n = PhoneStatus.read(model, now: t.date).sentence { Text(n).fontWeight(.semibold).foregroundStyle(QS.amber).plainRow() }
                     row("Updated", model.lastUpdated.map { Fmt.age($0, now: t.date) } ?? "Not yet")
                     if let f = model.dashboard?.freshness.value {
                         row("Signals from", Fmt.day(f.lastClosed))
                         if !f.dataFinal { Text("Today's numbers are not final yet.").plainRow() }
-                        if let e = f.lastError { Text("The last server update failed: \(ServerText.english(e))").foregroundStyle(QS.orange).plainRow() }
+                        if let e = f.lastError { Text("The last server update failed: \(ServerText.english(e))").foregroundStyle(QS.amber).plainRow() }
                     } else if let m = model.dashboard?.freshness.text {
                         Text(m).plainRow()
                     }
@@ -249,7 +249,7 @@ struct StatusDetail: View {
         .frame(minWidth: 340, minHeight: 440)
         .presentationDetents([.medium, .large])
         .presentationBackground(QS.bg)
-        .tint(QS.orange)
+        .tint(QS.bone)
         .preferredColorScheme(.dark)
     }
 

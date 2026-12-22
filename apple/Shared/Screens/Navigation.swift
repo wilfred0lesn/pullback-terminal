@@ -29,7 +29,7 @@ struct BrandHeader: View {
         TimelineView(.periodic(from: .now, by: 10)) { t in
             let link = LinkState(model, now: t.date)
             HStack(spacing: 10) {
-                AircraftMark().fill(QS.orange).frame(width: 22, height: 13).rotationEffect(.degrees(-23))
+                AircraftMark().fill(QS.bone).frame(width: 22, height: 13).rotationEffect(.degrees(-23))
                     .frame(width: 32, height: 32)
                     .background(QS.bg, in: .rect(cornerRadius: QS.corner))
                     .overlay { RoundedRectangle(cornerRadius: QS.corner).strokeBorder(QS.edge) }
@@ -54,10 +54,10 @@ struct SidebarRow: View {
     let on: Bool
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: screen.symbol).font(.system(size: 12, weight: .medium)).foregroundStyle(on ? QS.orange : QS.dim).frame(width: 18).accessibilityHidden(true)
-            Text(screen.title).qsText(13, on ? .semibold : .medium).foregroundStyle(QS.bone).lineLimit(1)
+            Image(systemName: screen.symbol).font(.system(size: 12, weight: .medium)).foregroundStyle(on ? QS.bone : QS.dim).frame(width: 18).accessibilityHidden(true)
+            Text(screen.title).qsText(13, on ? .semibold : .medium).foregroundStyle(on ? QS.bone : QS.dim).lineLimit(1)
             Spacer(minLength: 0)
-            if count > 0 { Text("\(count)").qsMono(10, .bold).foregroundStyle(QS.bg).padding(.horizontal, 5).padding(.vertical, 1).background(QS.orange, in: .rect(cornerRadius: 3)).accessibilityLabel("\(count) to act on") }
+            if count > 0 { Text("\(count)").qsMono(10, .bold).foregroundStyle(QS.bg).padding(.horizontal, 5).padding(.vertical, 1).background(QS.bone, in: .rect(cornerRadius: 3)).accessibilityLabel("\(count) to act on") }
         }
         .padding(.vertical, 2)
     }

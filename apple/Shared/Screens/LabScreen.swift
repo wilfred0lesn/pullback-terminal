@@ -108,7 +108,7 @@ private struct CandidateTable: View {
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
         .background(on ? QS.raised : .clear)
-        .overlay(alignment: .leading) { if on { QS.orange.frame(width: 2) } }
+        .overlay(alignment: .leading) { if on { QS.bone.frame(width: 2) } }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
@@ -162,7 +162,7 @@ private struct CandidateChart: View {
                 Readout(time: Fmt.longDay(Fmt.isoDay(on.date.addingTimeInterval(43_200))), values: [(name, Fmt.number(on.v)), (b == nil ? "Needs" : "Limits", limits.map { Fmt.number($0) }.joined(separator: " and "))])
                 Chart {
                     RuleMark(y: .value("Zero", 0)).foregroundStyle(QS.edge).lineStyle(StrokeStyle(lineWidth: 1))
-                    ForEach(limits, id: \.self) { RuleMark(y: .value("Limit", $0)).foregroundStyle(QS.orange).lineStyle(StrokeStyle(lineWidth: 1, dash: [6, 4])) }
+                    ForEach(limits, id: \.self) { RuleMark(y: .value("Limit", $0)).foregroundStyle(QS.dim).lineStyle(StrokeStyle(lineWidth: 1, dash: [6, 4])) }
                     ForEach(points) { LineMark(x: .value("Day", $0.date), y: .value(name, $0.v)).foregroundStyle(QS.series[1]).lineStyle(StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round)) }
                     PointMark(x: .value("Day", on.date), y: .value(name, on.v)).foregroundStyle(QS.series[1]).symbolSize(44)
                 }

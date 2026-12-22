@@ -23,7 +23,7 @@ struct SettingsScreen: View {
             security.disabled(shell.demo)
             server.disabled(shell.demo)
             Block(note: "Logs out this device only. Other devices stay logged in.") {
-                Button("Log out") { askLogout = true }
+                Button("Log out") { askLogout = true }.fontWeight(.semibold)
                     .confirmationDialog("Log out?", isPresented: $askLogout, titleVisibility: .visible) {
                         Button("Log out", role: .destructive) { Task { await model.logout() } }
                         Button("Cancel", role: .cancel) {}
@@ -54,12 +54,13 @@ struct SettingsScreen: View {
                 run { await shell.setAlerts(on) }
             })
             .disabled(busy)
+            .tint(QS.dim)
             if shell.alertsBlocked {
-                Text("Notifications are turned off in this device's Settings.").foregroundStyle(QS.orange)
-                Button("Open Settings") { if let u = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(u) } }
+                Text("Notifications are turned off in this device's Settings.").foregroundStyle(QS.amber)
+                Button("Open Settings") { if let u = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(u) } }.fontWeight(.semibold)
             }
             if shell.alertsOn, backgroundOff {
-                Text("Background App Refresh is off, so alerts only arrive while the app is open.").foregroundStyle(QS.orange)
+                Text("Background App Refresh is off, so alerts only arrive while the app is open.").foregroundStyle(QS.amber)
             }
         }
     }
@@ -72,7 +73,8 @@ struct SettingsScreen: View {
                 run { await lock.setEnabled(on) }
             })
             .disabled(busy)
-            if let p = lock.problem { Text(p).foregroundStyle(QS.orange) }
+            .tint(QS.dim)
+            if let p = lock.problem { Text(p).foregroundStyle(QS.amber) }
         }
     }
 
@@ -85,8 +87,8 @@ struct SettingsScreen: View {
                 .textContentType(.URL)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-            if let addressError { Text(addressError).foregroundStyle(QS.orange) }
-            Button("Change server") { askServer = true }
+            if let addressError { Text(addressError).foregroundStyle(QS.amber) }
+            Button("Change server") { askServer = true }.fontWeight(.semibold)
                 .disabled(address.isEmpty || address == model.serverURL?.absoluteString)
                 .confirmationDialog("Change server?", isPresented: $askServer, titleVisibility: .visible) {
                     Button("Change server", role: .destructive) {

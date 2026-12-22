@@ -119,7 +119,7 @@ private struct PricePanel: View {
                         }
                     }
                     ForEach(shown) { b in
-                        if let y = b.s200 { LineMark(x: .value("Day", b.date), y: .value("Price", y), series: .value("Line", "200")).foregroundStyle(QS.series[2]).lineStyle(StrokeStyle(lineWidth: 1.3)) }
+                        if let y = b.s200 { LineMark(x: .value("Day", b.date), y: .value("Price", y), series: .value("Line", "200")).foregroundStyle(QS.series[2]).lineStyle(StrokeStyle(lineWidth: 1.3, dash: QS.thirdDash)) }
                         if let y = b.s50 { LineMark(x: .value("Day", b.date), y: .value("Price", y), series: .value("Line", "50")).foregroundStyle(QS.series[1]).lineStyle(StrokeStyle(lineWidth: 1.3)) }
                         LineMark(x: .value("Day", b.date), y: .value("Price", b.bar.c), series: .value("Line", "Close")).foregroundStyle(QS.series[0]).lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
                     }
@@ -249,7 +249,7 @@ private struct AnalysisBody: View {
                     .annotation(position: .top, alignment: .leading, spacing: 2) { Text(ServerText.english(r.label)).qsText(10).foregroundStyle(QS.dim) }
             }
             ForEach(series.enumerated().flatMap { Self.dots(x, $1.v, $0) }) { p in
-                LineMark(x: .value("Day", p.x), y: .value("Value", p.v), series: .value("Series", "\(p.color).\(p.run)")).foregroundStyle(QS.series[p.color]).lineStyle(StrokeStyle(lineWidth: 1.6, lineJoin: .round))
+                LineMark(x: .value("Day", p.x), y: .value("Value", p.v), series: .value("Series", "\(p.color).\(p.run)")).foregroundStyle(QS.series[p.color]).lineStyle(StrokeStyle(lineWidth: 1.6, lineJoin: .round, dash: p.color == 2 ? QS.thirdDash : []))
             }
         }
         .chartYScale(domain: .automatic(includesZero: false))
@@ -326,7 +326,7 @@ private struct Matrix: View {
                         ForEach(labels.indices, id: \.self) { j in
                             let v = i < m.count && j < m[i].count ? m[i][j] : .nan
                             Text(v.isFinite ? Fmt.fixed(v, 2) : Fmt.missing).qsMono(11).foregroundStyle(QS.bone).frame(width: 46, height: 26)
-                                .background((v < 0 ? QS.series[0] : QS.series[1]).opacity(v.isFinite ? min(1, abs(v)) * 0.55 : 0))
+                                .background((v < 0 ? QS.loss : QS.series[1]).opacity(v.isFinite ? min(1, abs(v)) * 0.55 : 0))
                         }
                     }
                 }

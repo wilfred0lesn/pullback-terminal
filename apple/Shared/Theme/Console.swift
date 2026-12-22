@@ -74,7 +74,7 @@ struct Columns<Content: View>: View {
 // MARK: Nøgletal
 
 enum Tone {
-    case plain, quiet, up, down, warn, act
+    case plain, quiet, up, down, warn
     var color: Color {
         switch self {
         case .plain: QS.bone
@@ -82,7 +82,6 @@ enum Tone {
         case .up: QS.up
         case .down: QS.down
         case .warn: QS.amber
-        case .act: QS.orange
         }
     }
     static func sign(_ x: Double?) -> Tone { x.map { $0 > 0 ? .up : $0 < 0 ? .down : .plain } ?? .quiet }
@@ -277,8 +276,8 @@ struct Trouble: View {
     let retry: () -> Void
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
-            Pip(tone: .act)
-            Text(text).qsText(13, .medium).foregroundStyle(QS.orange).fixedSize(horizontal: false, vertical: true)
+            Pip(tone: .warn)
+            Text(text).qsText(13, .medium).foregroundStyle(QS.amber).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             Button(busy ? "Trying" : "Try again", action: retry).buttonStyle(EdgeStyle()).disabled(busy)
         }
@@ -324,7 +323,10 @@ struct Legend: View {
         HStack(spacing: 16) {
             ForEach(items, id: \.name) { i in
                 HStack(spacing: 6) {
-                    Rectangle().fill(i.color).frame(width: 12, height: 2)
+                    // Den tredje serie er stiplet i diagrammet, og så er den det også her
+                    HStack(spacing: 2) {
+                        if i.color == QS.series[2] { ForEach(0..<2, id: \.self) { _ in Rectangle().fill(i.color).frame(width: 5, height: 2) } } else { Rectangle().fill(i.color).frame(width: 12, height: 2) }
+                    }
                     Text(i.name).qsText(11, .medium).foregroundStyle(QS.dim)
                 }
             }

@@ -115,7 +115,7 @@ struct CalculatorScreen: View {
         let r = result, wide = width >= 620, bad = r.map { $0.status != .ok } ?? false
         // Mens tastaturet er fremme på iPhone, fylder svaret mindre
         let small = !wide && focus != nil
-        let lots = Verdict(word: r.map { Fmt.lots($0.lots) } ?? "Lots", sentence: "", urgent: r?.status == .breach || r?.status == .tooSmall)
+        let lots = Verdict(word: r.map { Fmt.lots($0.lots) } ?? "Lots", sentence: "", urgent: r?.status == .breach || r?.status == .tooSmall, breach: r?.status == .breach)
         let word = HStack(alignment: .lastTextBaseline, spacing: 10) {
             VerdictWord(verdict: lots, size: wide ? 76 : width * (small ? 0.12 : 0.18)).opacity(r == nil ? 0.5 : 1)
             if r != nil { Text("lots").qsText(17, .semibold).foregroundStyle(QS.dim).fixedSize() }
@@ -124,11 +124,11 @@ struct CalculatorScreen: View {
         let text = VStack(alignment: .leading, spacing: 4) {
             if let r {
                 Text("\(Fmt.side(side)) \(sym), stop at \(Fmt.price(r.stopPx, digits: pair.digits)).").qsText(wide ? 17 : 15, .medium)
-                Text(Self.verdict(r.status)).qsText(wide ? 17 : 15, .medium).foregroundStyle(bad ? QS.orange : QS.dim)
+                Text(Self.verdict(r.status)).qsText(wide ? 17 : 15, .medium).foregroundStyle(r.status == .breach ? QS.down : bad ? QS.amber : QS.dim)
             } else if let missing {
-                Text(missing).qsText(wide ? 17 : 15, .medium).foregroundStyle(QS.orange)
+                Text(missing).qsText(wide ? 17 : 15, .medium).foregroundStyle(QS.amber)
             } else if let wrong {
-                Text(wrong).qsText(wide ? 17 : 15, .medium).foregroundStyle(QS.orange)
+                Text(wrong).qsText(wide ? 17 : 15, .medium).foregroundStyle(QS.amber)
             } else {
                 Text("Fill in every empty field to see how many lots to trade.").qsText(wide ? 17 : 15, .medium)
             }
@@ -254,13 +254,13 @@ struct CalculatorScreen: View {
 
     private func bind(_ own: Binding<String?>, _ shown: String) -> Binding<String> { Binding(get: { shown }, set: { if $0 != shown { own.wrappedValue = $0 } }) }
 
-    /// Navnet og værdien i en ramme. Rammen bliver orange, når feltet er aktivt.
+    /// Navnet og værdien i en ramme. Rammen bliver lys, når feltet er aktivt.
     private func labeled(_ title: String, on: Bool = false, framed: Bool = false, hint: String? = nil, reset: (() -> Void)? = nil, @ViewBuilder _ content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title).qsText(12, .medium).foregroundStyle(QS.dim).lineLimit(1).minimumScaleFactor(0.85)
             content().padding(.horizontal, framed ? 11 : 0).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .background { if framed { RoundedRectangle(cornerRadius: QS.corner).fill(QS.base) } }
-                .overlay { if framed { RoundedRectangle(cornerRadius: QS.corner).strokeBorder(on ? QS.orange : QS.rule).allowsHitTesting(false) } }
+                .overlay { if framed { RoundedRectangle(cornerRadius: QS.corner).strokeBorder(on ? QS.bone : QS.rule).allowsHitTesting(false) } }
             if let hint { Text(hint).qsText(12).foregroundStyle(QS.dim).fixedSize(horizontal: false, vertical: true) }
             if let reset {
                 Button(action: reset) { Text("Use server value").qsText(13, .semibold).underline().frame(minHeight: 44).contentShape(Rectangle()) }
@@ -324,20 +324,20 @@ private struct RoomTape: View {
                     for k in 1...80 {
                         let v = Double(k) * step, h: CGFloat = k % 10 == 0 ? 9 : 4.5
                         guard x(v) < plane - AircraftMark.tail * size - 4 else { break }
-                        c.fill(Path(CGRect(x: x(v) - 0.5, y: mid - h, width: 1, height: h * 2)), with: .color(QS.bone.opacity(v <= room - risk ? 0.34 : 0.9)))
+                        c.fill(Path(CGRect(x: x(v) - 0.5, y: mid - h, width: 1, height: h * 2)), with: .color(v <= room - risk ? QS.faint : QS.bone.opacity(0.9)))
                     }
                 }
-                c.fill(Path(CGRect(x: 0, y: mid - 12, width: 3, height: 24)), with: .color(QS.orange))
+                c.fill(Path(CGRect(x: 0, y: mid - 12, width: 3, height: 24)), with: .color(QS.down))
                 if room > gap { c.fill(Path(CGRect(x: x(room - gap) - 0.75, y: mid - 12, width: 1.5, height: 24)), with: .color(QS.bone)) }
                 if room > risk { c.fill(Path(CGRect(x: x(room - risk) - 1.5, y: mid - 12, width: 3, height: 24)), with: .color(QS.bone)) }
-                c.fill(AircraftMark.path(at: CGPoint(x: plane, y: mid), size: size), with: .color(room > 0 ? QS.bone : QS.orange))
+                c.fill(AircraftMark.path(at: CGPoint(x: plane, y: mid), size: size), with: .color(room > 0 ? QS.bone : QS.down))
             }
             .frame(height: 26)
             TapeLabels {
-                label(daily ? "Day limit" : "Floor", nil, QS.orange).layoutValue(key: Spot.self, value: 0)
-                label("After a gap", room - gap, room > gap ? QS.dim : QS.orange).layoutValue(key: Spot.self, value: Self.at(room - gap, of: room))
-                label("After the stop", room - risk, room > risk ? QS.dim : QS.orange).layoutValue(key: Spot.self, value: Self.at(room - risk, of: room))
-                label("Room left", room, room > 0 ? QS.dim : QS.orange).layoutValue(key: Spot.self, value: 1)
+                label(daily ? "Day limit" : "Floor", nil, QS.down).layoutValue(key: Spot.self, value: 0)
+                label("After a gap", room - gap, room > gap ? QS.dim : QS.down).layoutValue(key: Spot.self, value: Self.at(room - gap, of: room))
+                label("After the stop", room - risk, room > risk ? QS.dim : QS.down).layoutValue(key: Spot.self, value: Self.at(room - risk, of: room))
+                label("Room left", room, room > 0 ? QS.dim : QS.down).layoutValue(key: Spot.self, value: 1)
             }
         }
         .accessibilityElement(children: .ignore)

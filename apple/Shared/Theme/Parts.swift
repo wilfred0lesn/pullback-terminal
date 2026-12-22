@@ -74,7 +74,7 @@ struct PressStyle: ButtonStyle {
     }
 }
 
-/// Skærmens ene handling: orange flade, ordet og flyet
+/// Skærmens ene handling: lys flade med sort tekst, ordet og flyet
 struct GoStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
@@ -87,7 +87,7 @@ struct GoStyle: ButtonStyle {
         .foregroundStyle(ink)
         .padding(.horizontal, 16)
         .frame(minHeight: 48)
-        .background(enabled ? QS.orange : QS.raised, in: .rect(cornerRadius: QS.corner))
+        .background(enabled ? QS.bone : QS.raised, in: .rect(cornerRadius: QS.corner))
         .contentShape(Rectangle())
         .opacity(configuration.isPressed ? 0.8 : 1)
         .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
@@ -118,7 +118,7 @@ extension View {
     }
 }
 
-/// Et valg mellem få ord, i én ramme. Det valgte er løftet og har en orange streg under sig.
+/// Et valg mellem få ord, i én ramme. Det valgte er løftet og har en lys streg under sig.
 struct Choice<Value: Hashable>: View {
     let name: String
     let options: [(value: Value, title: String)]
@@ -140,7 +140,7 @@ struct Choice<Value: Hashable>: View {
                         .fixedSize()
                         .padding(.horizontal, 12)
                         .frame(minHeight: tall)
-                        .background { if on { QS.raised.overlay(alignment: .bottom) { QS.orange.frame(height: 2) }.padding(.vertical, air) } }
+                        .background { if on { QS.raised.overlay(alignment: .bottom) { QS.bone.frame(height: 2) }.padding(.vertical, air) } }
                 }
                 .buttonStyle(PressStyle())
                 .accessibilityAddTraits(on ? .isSelected : [])
@@ -164,7 +164,7 @@ struct Missing: View {
     init<T>(_ title: String, _ section: Section<T>) { self.title = title; text = section.text ?? ""; isError = section.isError }
 
     var body: some View {
-        Text("\(Text("\(title).").foregroundStyle(isError ? QS.orange : QS.bone)) \(Text(text).foregroundStyle(QS.dim))")
+        Text("\(Text("\(title).").foregroundStyle(isError ? QS.amber : QS.bone)) \(Text(text).foregroundStyle(QS.dim))")
             .qsText(15, .medium)
             .fixedSize(horizontal: false, vertical: true)
     }

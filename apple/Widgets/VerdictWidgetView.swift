@@ -27,7 +27,7 @@ struct VerdictWidgetView: View {
 
 // MARK: Fælles dele
 
-/// Dommen. Orange kun, når noget kræver dig.
+/// Dommen. Farvet kun, når noget kræver dig.
 private struct Word: View {
     let entry: GlanceEntry
     let size: CGFloat
@@ -35,7 +35,7 @@ private struct Word: View {
         Text(entry.word)
             .font(.system(size: size, weight: .black)).fontWidth(.expanded).tracking(size * -0.035)
             .lineLimit(1).minimumScaleFactor(0.6)
-            .foregroundStyle(entry.urgent ? QS.orange : entry.word == Fmt.side(-1) ? QS.ice : QS.bone)
+            .foregroundStyle(QS.verdict(entry.word, urgent: entry.urgent))
             .widgetAccentable(entry.urgent)
             .accessibilityAddTraits(.isHeader)
     }
@@ -50,8 +50,8 @@ private struct RoomFigure: View {
         let broken = (account.room ?? 1) <= 0
         VStack(alignment: .leading, spacing: 0) {
             Text(account.roomText).font(.system(size: size, weight: .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-                .foregroundStyle(broken ? QS.orange : old ? QS.dim : QS.bone)
-            Text(account.roomName).font(.system(size: 12, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(broken ? QS.orange : QS.dim)
+                .foregroundStyle(broken ? QS.down : old ? QS.dim : QS.bone)
+            Text(account.roomName).font(.system(size: 12, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(broken ? QS.down : QS.dim)
         }
         .privacySensitive()
         .accessibilityElement(children: .combine)
@@ -91,10 +91,10 @@ struct SmallView: View {
                 RoomFigure(account: a, old: entry.old, size: 26)
                 RoomLine(account: a, old: entry.old).frame(height: 16).padding(.top, 6).padding(.bottom, 7)
                 Text(a.name).small(QS.bone).lineLimit(1).privacySensitive()
-                Text(entry.age).small(entry.old ? QS.orange : QS.dim).lineLimit(1)
+                Text(entry.age).small(entry.old ? QS.amber : QS.dim).lineLimit(1)
             } else {
                 Text(entry.gap).font(.system(size: 13, weight: .medium)).foregroundStyle(QS.dim).minimumScaleFactor(0.8)
-                if entry.glance != nil { Text(entry.age).small(entry.old ? QS.orange : QS.dim).lineLimit(1).padding(.top, 4) }
+                if entry.glance != nil { Text(entry.age).small(entry.old ? QS.amber : QS.dim).lineLimit(1).padding(.top, 4) }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -122,7 +122,7 @@ struct MediumView: View {
                     } else {
                         Text(entry.gap).font(.system(size: 13, weight: .medium)).foregroundStyle(QS.dim).minimumScaleFactor(0.8)
                     }
-                    if entry.glance != nil { Text(entry.age).small(entry.old ? QS.orange : QS.dim).lineLimit(1) }
+                    if entry.glance != nil { Text(entry.age).small(entry.old ? QS.amber : QS.dim).lineLimit(1) }
                 }
                 .padding(.leading, 16).padding(.trailing, 10).padding(.vertical, 16)
                 .frame(width: g.size.width - size.width - Self.side, height: g.size.height, alignment: .leading)

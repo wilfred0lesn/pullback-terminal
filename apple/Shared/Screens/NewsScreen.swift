@@ -44,7 +44,7 @@ struct NewsScreen: View {
                 }
                 if items.isEmpty { Text(ccy.isEmpty ? "No headlines right now." : "No headlines about \(ccy) right now.").qsText(14).foregroundStyle(QS.dim).padding(14) }
             }
-            if !news.failed.isEmpty { Note("Did not answer: \(news.failed.joined(separator: ", ")).", .act) }
+            if !news.failed.isEmpty { Note("Did not answer: \(news.failed.joined(separator: ", ")).", .warn) }
         }
     }
 }

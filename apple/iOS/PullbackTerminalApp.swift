@@ -13,7 +13,7 @@ import UIKit
                 .environment(shell)
                 .environment(shell.model)
                 .preferredColorScheme(.dark)
-                .tint(QS.orange)
+                .tint(QS.bone)
         }
         .commands { PhoneCommands(shell: shell, model: shell.model) }
         .backgroundTask(.appRefresh(PhoneShell.refreshTask)) {
@@ -30,7 +30,7 @@ final class PhoneDelegate: NSObject, UIApplicationDelegate {
         Door.show = { PhoneShell.shared.go($0) }
         PullbackShortcuts.updateAppShortcutParameters()
         // Systemets røde er ikke en af appens farver. Kun mærket sættes: en UITabBarAppearance ville tage glasset fra linjen.
-        UITabBarItem.appearance().badgeColor = UIColor(QS.orange)
+        TabBadges.style(UITabBarItem.appearance())
         return true
     }
 }

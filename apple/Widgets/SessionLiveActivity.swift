@@ -26,12 +26,12 @@ struct SessionLiveActivity: Widget {
                 }
             } compactLeading: {
                 Text(s.roomShort ?? s.word).font(.system(size: 15, weight: .bold)).monospacedDigit()
-                    .foregroundStyle(s.broken ? QS.orange : c.isStale ? QS.dim : QS.bone).privacySensitive()
+                    .foregroundStyle(s.broken ? QS.down : c.isStale ? QS.dim : QS.bone).privacySensitive()
             } compactTrailing: {
                 LiveLights(close: close, count: 10, threshold: false).frame(width: 44, height: 16)
             } minimal: {
                 Text(s.roomShort ?? s.word).font(.system(size: 12, weight: .bold)).monospacedDigit().minimumScaleFactor(0.5)
-                    .foregroundStyle(s.broken ? QS.orange : c.isStale ? QS.dim : QS.bone).privacySensitive()
+                    .foregroundStyle(s.broken ? QS.down : c.isStale ? QS.dim : QS.bone).privacySensitive()
             }
             .keylineTint(QS.bone)
         }
@@ -68,7 +68,7 @@ private struct Judgement: View {
     var body: some View {
         let word = stale ? "Check" : s.word, urgent = stale || s.urgent
         Text(word).font(.system(size: size, weight: .black)).fontWidth(.expanded).tracking(size * -0.035).lineLimit(1).minimumScaleFactor(0.6)
-            .foregroundStyle(urgent ? QS.orange : word == Fmt.side(-1) ? QS.ice : QS.bone)
+            .foregroundStyle(QS.verdict(word, urgent: urgent))
     }
 }
 
@@ -77,10 +77,10 @@ private struct RoomSentence: View {
     let stale: Bool
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            if let room = s.room { Text(room).font(.system(size: 17, weight: .bold)).foregroundStyle(s.broken ? QS.orange : stale ? QS.dim : QS.bone) }
-            Text(s.roomName + (s.account.map { ", \($0)" } ?? "")).font(.system(size: 14, weight: .medium)).foregroundStyle(s.broken ? QS.orange : QS.dim)
+            if let room = s.room { Text(room).font(.system(size: 17, weight: .bold)).foregroundStyle(s.broken ? QS.down : stale ? QS.dim : QS.bone) }
+            Text(s.roomName + (s.account.map { ", \($0)" } ?? "")).font(.system(size: 14, weight: .medium)).foregroundStyle(s.broken ? QS.down : QS.dim)
             Spacer(minLength: 8)
-            Text(stale ? "From \(Fmt.clock(s.taken))" : "Updated \(Fmt.clock(s.taken))").font(.system(size: 13, weight: .medium)).foregroundStyle(stale ? QS.orange : QS.dim)
+            Text(stale ? "From \(Fmt.clock(s.taken))" : "Updated \(Fmt.clock(s.taken))").font(.system(size: 13, weight: .medium)).foregroundStyle(stale ? QS.amber : QS.dim)
         }
         .monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
         .privacySensitive()
@@ -91,9 +91,9 @@ private struct Countdown: View {
     let close: Date
     let size: CGFloat
     var body: some View {
-        // Orange den sidste time. Den lyse udgave ligger over og forsvinder af sig selv.
+        // Gul den sidste time. Den lyse udgave ligger over og forsvinder af sig selv.
         ZStack(alignment: .trailing) {
-            clock.foregroundStyle(QS.orange)
+            clock.foregroundStyle(QS.amber)
             clock.foregroundStyle(QS.bone).background(QS.bg).mask { Until(date: close.addingTimeInterval(-RunwayPlan.lastHour)) }
         }
         .accessibilityElement(children: .ignore)
@@ -149,7 +149,7 @@ private struct LiveLights: View {
             let remaining = Bar(range: close.addingTimeInterval(-RunwayPlan.day)...close).frame(width: s.width - 44)
             ZStack(alignment: .topLeading) {
                 lights.fill(QS.bone.opacity(0.24))
-                lights.fill(QS.orange).mask(alignment: .leading) { remaining }
+                lights.fill(QS.amber).mask(alignment: .leading) { remaining }
                 lights.fill(QS.bone).mask(alignment: .leading) { remaining }.mask { Until(date: close.addingTimeInterval(-RunwayPlan.lastHour)) }
                 if threshold { RunwayPlan.threshold(in: s).fill(QS.bone) }
             }

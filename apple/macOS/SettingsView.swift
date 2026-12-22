@@ -25,11 +25,11 @@ struct SettingsView: View {
                 note(serverNote)
             }
             SwiftUI.Section("Notifications") {
-                Toggle("Notify me about new signals, positions to close and MT5", isOn: Binding(get: { alerts }, set: setAlerts)).disabled(shell.demo)
+                Toggle("Notify me about new signals, positions to close and MT5", isOn: Binding(get: { alerts }, set: setAlerts)).tint(QS.dim).disabled(shell.demo)
                 note(alertNote ?? "Works while the app is running, also with the window closed.")
             }
             SwiftUI.Section("Startup") {
-                Toggle("Open when I log in to this Mac", isOn: Binding(get: { loginItem }, set: setLoginItem)).disabled(shell.demo)
+                Toggle("Open when I log in to this Mac", isOn: Binding(get: { loginItem }, set: setLoginItem)).tint(QS.dim).disabled(shell.demo)
                 note(loginNote)
             }
             SwiftUI.Section("Account") {

@@ -149,7 +149,7 @@ private struct StartGrid: View {
             Text(r.end.mark).qsMono(12, .bold).foregroundStyle(r.end == .open || r.end == .cut ? QS.dim : QS.bone)
                 .frame(maxWidth: .infinity, minHeight: 24)
                 .background(ink.opacity(r.end == .cut ? 0.06 : !full ? 0.22 : r.end == .open ? 0.18 : 0.5))
-                .overlay { if on { Rectangle().strokeBorder(QS.orange, lineWidth: 2) } }
+                .overlay { if on { Rectangle().strokeBorder(QS.bone, lineWidth: 2) } }
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())

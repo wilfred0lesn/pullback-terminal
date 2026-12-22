@@ -53,7 +53,7 @@ struct SurfacePanel: View {
                             c.fill(Path(CGRect(x: x0, y: y0, width: max(1, x1 - x0), height: y1 - y0 - 1)), with: .color(Self.color(v)))
                         }
                     }
-                    c.stroke(Path(CGRect(x: 0.5, y: (CGFloat(i) * h).rounded(.down) - 0.5, width: size.width - 1, height: h)), with: .color(QS.orange), lineWidth: 1)
+                    c.stroke(Path(CGRect(x: 0.5, y: (CGFloat(i) * h).rounded(.down) - 0.5, width: size.width - 1, height: h)), with: .color(QS.bone), lineWidth: 1)
                     c.fill(Path(CGRect(x: ((CGFloat(j) + 0.5) * w).rounded(), y: 0, width: 1, height: size.height)), with: .color(QS.bone.opacity(0.6)))
                 }
                 .frame(height: rowHeight * CGFloat(count))
@@ -183,7 +183,7 @@ struct Round4Panel: View {
         .qsMono(12).lineLimit(1)
         .padding(.horizontal, 14).padding(.vertical, 8)
         .background(on ? QS.raised : .clear)
-        .overlay(alignment: .leading) { if on { QS.orange.frame(width: 2) } }
+        .overlay(alignment: .leading) { if on { QS.bone.frame(width: 2) } }
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(r.id) \(r.label): Sharpe \(Fmt.number(r.sharpe)), luck p \(Fmt.number(r.rwP)), \(marks.filter { $0 }.count) of 3 limits passed")
@@ -210,7 +210,7 @@ struct DecisionPanel: View {
                                 let y = Lab.years(edge: e, perYear: n)
                                 Text(Lab.yearsText(y)).qsMono(12, .semibold).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 27)
                                     .background(QS.series[1].opacity(max(0.04, 0.62 - 0.2 * log(max(1, y)))))
-                                    .overlay { if e == Lab.Monitor.edge, n == Lab.Monitor.perYear { Rectangle().strokeBorder(QS.orange) } }
+                                    .overlay { if e == Lab.Monitor.edge, n == Lab.Monitor.perYear { Rectangle().strokeBorder(QS.bone) } }
                             }
                         }
                         .accessibilityElement(children: .combine)

@@ -57,7 +57,8 @@ private struct Sidebar: View {
             }
         }
         .listStyle(.sidebar)
-        .tint(QS.orange)
+        // Markeringen er tonen, som på iPad. En lys flade ville skjule den lyse tekst.
+        .tint(QS.raised)
         .safeAreaInset(edge: .top, spacing: 0) { BrandHeader().padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 10) }
         .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 280)
     }
@@ -95,7 +96,7 @@ private struct MainToolbar: ToolbarContent {
     }
 }
 
-/// MT5 med ord. `wrong` = noget kræver handling eller kan ikke bekræftes, og så skrives det med orange.
+/// MT5 med ord. `wrong` = noget kræver handling eller kan ikke bekræftes, og så skrives det med gult.
 struct Mt5State {
     let text: String
     let detail: String
@@ -123,13 +124,13 @@ private struct Mt5Button: View {
         TimelineView(.periodic(from: .now, by: 15)) { t in
             let s = Mt5State(model, now: t.date)
             Button { open.toggle() } label: {
-                Text(s.text).fontWeight(.medium).foregroundStyle(s.wrong ? QS.orange : QS.dim).padding(.horizontal, 8).contentShape(Rectangle())
+                Text(s.text).fontWeight(.medium).foregroundStyle(s.wrong ? QS.amber : QS.dim).padding(.horizontal, 8).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help(s.detail)
             .popover(isPresented: $open, arrowEdge: .bottom) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(s.text).font(.headline).foregroundStyle(s.wrong ? QS.orange : QS.bone)
+                    Text(s.text).font(.headline).foregroundStyle(s.wrong ? QS.amber : QS.bone)
                     Text(s.detail).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     if let w = model.mt5 { Text("The Mac last reported at \(Fmt.clock(Date(timeIntervalSince1970: w.at / 1000))).").font(.callout).foregroundStyle(.secondary) }
                 }
@@ -172,7 +173,7 @@ private struct FreshnessSubtitle: ViewModifier {
     }
 }
 
-/// Gamle eller fejlede tal må ikke kunne overses: en orange linje øverst på alle skærme om kontoen, indtil det er løst
+/// Gamle eller fejlede tal må ikke kunne overses: en gul linje øverst på alle skærme om kontoen, indtil det er løst
 private struct DataWarning: ViewModifier {
     let shown: Bool
     @Environment(Shell.self) private var shell
@@ -191,10 +192,10 @@ private struct DataWarning: ViewModifier {
                             Button("Try again") { shell.refresh() }.buttonStyle(.plain).underline().disabled(model.loading)
                         }
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(QS.orange)
+                        .foregroundStyle(QS.amber)
                         .padding(.horizontal, 24)
                         .padding(.vertical, 9)
-                        Rectangle().fill(QS.orange).frame(height: 1)
+                        Rectangle().fill(QS.amber).frame(height: 1)
                     }
                 }
             }

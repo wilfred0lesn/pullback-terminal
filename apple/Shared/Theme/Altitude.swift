@@ -224,7 +224,6 @@ private struct Plan: Equatable {
     nonisolated static func == (a: Flight, b: Flight) -> Bool { a.plan == b.plan && a.old == b.old && a.fly == b.fly && a.now == b.now }
 
     private var a: Altitude { plan.a }
-    private var orange: Bool { a.broken }
 
     var body: some View {
         Canvas { c, _ in
@@ -237,7 +236,7 @@ private struct Plan: Equatable {
             draw(trailIn: c, from, home, arrive)
             if arrive >= 1 { room(c, home, from) }
             let mark = AircraftMark.path(at: plane.at, size: plan.compact ? 5 : plan.wide ? 9.5 : 7.5, angle: plane.angle)
-            let ink = orange ? QS.orange : QS.bone
+            let ink = a.broken ? QS.down : QS.bone
             if old {
                 c.fill(mark, with: .color(QS.base))
                 c.stroke(mark, with: .color(ink), lineWidth: 1.3)
@@ -317,7 +316,7 @@ private struct Plan: Equatable {
         }
         if let t = a.target { rule(t, QS.bone, 1) }
         rule(a.floor, QS.bone.opacity(0.8), 1)
-        if let d = a.dayLimit { rule(d, QS.orange, 1.2, dash: [5, 4]) }
+        if let d = a.dayLimit { rule(d, QS.down, 1.2, dash: [5, 4]) }
 
         if !plan.compact {
             var minor = Path(), major = Path()
@@ -328,13 +327,13 @@ private struct Plan: Equatable {
                 let line = Path { $0.move(to: CGPoint(x: end + 9, y: yy)); $0.addLine(to: CGPoint(x: end + (long ? 19 : 14), y: yy)) }
                 if long { major.addPath(line) } else { minor.addPath(line) }
             }
-            c.stroke(minor, with: .color(QS.bone.opacity(0.36)), lineWidth: 0.8)
+            c.stroke(minor, with: .color(QS.faint), lineWidth: 0.8)
             c.stroke(major, with: .color(QS.bone.opacity(0.9)), lineWidth: 0.8)
         }
 
-        var marks: [(v: Double, name: String, color: Color)] = [(now, a.isBalance ? "Balance" : old ? "Last seen" : "Now", orange ? QS.orange : QS.bone), (a.floor, "Floor", QS.bone)]
+        var marks: [(v: Double, name: String, color: Color)] = [(now, a.isBalance ? "Balance" : old ? "Last seen" : "Now", a.broken ? QS.down : QS.bone), (a.floor, "Floor", QS.bone)]
         if let t = a.target { marks.append((t, "Target", QS.bone)) } else if let s = a.start { marks.append((s, "Start", QS.bone)) }
-        if let d = a.dayLimit { marks.append((d, "Day limit", QS.orange)) }
+        if let d = a.dayLimit { marks.append((d, "Day limit", QS.down)) }
         marks.sort { $0.v > $1.v }
         let u = plan.unit, big = (plan.compact ? 12 : plan.wide ? 17 : 14) * u, small = (plan.compact ? 10 : plan.wide ? 12.5 : 11) * u
         let tall = big + small + (plan.compact ? 5 : 7)
@@ -384,7 +383,7 @@ private struct Plan: Equatable {
 
     private func room(_ c: GraphicsContext, _ jet: CGPoint, _ from: CGPoint) {
         guard let room = a.room, let text = a.roomText else { return }
-        let limit = plan.y(a.roomIsDaily ? a.dayLimit ?? a.floor : a.floor), below = limit > jet.y, ink = room <= 0 ? QS.orange : old ? QS.dim : QS.bone
+        let limit = plan.y(a.roomIsDaily ? a.dayLimit ?? a.floor : a.floor), below = limit > jet.y, ink = room <= 0 ? QS.down : old ? QS.dim : QS.bone
         let clear: CGFloat = plan.compact ? 9 : plan.wide ? 17 : 14
         if abs(limit - jet.y) > clear {
             var p = Path()
@@ -397,7 +396,7 @@ private struct Plan: Equatable {
             c.resolve(Text(QS.money(abs(room))).font(.system(size: size * u, weight: .bold, design: .monospaced)).foregroundStyle(ink))
         }
         var number = amount(plan.compact ? 15 : plan.wide ? 34 : 20)
-        let name = c.resolve(Text(text).font(.system(size: (plan.compact ? 10 : plan.wide ? 14 : 11) * u, weight: .medium)).foregroundStyle(room <= 0 ? QS.orange : QS.dim))
+        let name = c.resolve(Text(text).font(.system(size: (plan.compact ? 10 : plan.wide ? 14 : 11) * u, weight: .medium)).foregroundStyle(room <= 0 ? QS.down : QS.dim))
         let ts = name.measure(in: plan.size)
         // Teksten står midt på stregen. Er stregen for kort, står den lige over flyet, fri af sporet og vejene.
         let low = max(jet.y, from.y) + 8, high = limit - 4

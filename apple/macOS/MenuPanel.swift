@@ -101,11 +101,11 @@ struct MenuPanel: View {
             VerdictWord(verdict: v, size: 58)
             Text(v.sentence).qsText(13, .medium).fixedSize(horizontal: false, vertical: true)
             ForEach(v.more.filter(\.needsYou).prefix(3)) { i in
-                Text("\(i.title).").qsText(13, .medium).foregroundStyle(QS.orange).fixedSize(horizontal: false, vertical: true).help(i.detail)
+                Text("\(i.title).").qsText(13, .medium).foregroundStyle(QS.amber).fixedSize(horizontal: false, vertical: true).help(i.detail)
             }
             // En fejlet hentning skal kunne ses, også før tallene bliver for gamle
             if let n = model.notice, model.dashboard != nil, n != v.sentence {
-                Text(n).qsText(13, .medium).foregroundStyle(QS.orange).fixedSize(horizontal: false, vertical: true)
+                Text(n).qsText(13, .medium).foregroundStyle(QS.amber).fixedSize(horizontal: false, vertical: true)
             }
         }
     }

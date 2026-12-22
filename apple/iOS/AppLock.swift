@@ -121,7 +121,7 @@ struct CoverView: View {
 
     private var door: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let p = lock.problem { Text(p).qsText(15, .medium).foregroundStyle(QS.orange).fixedSize(horizontal: false, vertical: true) }
+            if let p = lock.problem { Text(p).qsText(15, .medium).foregroundStyle(QS.amber).fixedSize(horizontal: false, vertical: true) }
             Button(lock.stuck ? "Log out" : "Unlock with \(lock.method)") {
                 if lock.stuck { asking = true } else { Task { await lock.unlock() } }
             }

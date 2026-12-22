@@ -185,8 +185,13 @@ struct PlaceView: View {
 @MainActor enum TabBadges {
     static func paint() {
         for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
-            for w in scene.windows { bar(in: w)?.items?.forEach { $0.badgeColor = UIColor(QS.orange) } }
+            for w in scene.windows { bar(in: w)?.items?.forEach(style) }
         }
+    }
+    /// Lys flade med sort tal. Systemets hvide tal ville forsvinde.
+    static func style(_ i: UITabBarItem) {
+        i.badgeColor = UIColor(QS.bone)
+        for s in [UIControl.State.normal, .selected] { i.setBadgeTextAttributes([.foregroundColor: UIColor(QS.bg), .font: UIFont.monospacedDigitSystemFont(ofSize: 12, weight: .bold)], for: s) }
     }
     private static func bar(in v: UIView) -> UITabBar? {
         if let b = v as? UITabBar { return b }

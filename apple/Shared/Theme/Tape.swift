@@ -29,12 +29,12 @@ struct TradeTape: View {
             VStack(spacing: 5) {
                 Ruler(now: n, exit: e, held: held).equatable().frame(height: 26)
                 TapeLabels {
-                    price(stop, "Stop", QS.orange).layoutValue(key: Spot.self, value: 0)
+                    price(stop, "Stop", QS.down).layoutValue(key: Spot.self, value: 0)
                     price(entry, held ? "Entry" : "Signal").layoutValue(key: Spot.self, value: Self.at(0))
                     if let now, let n { price(now, "Now").layoutValue(key: Spot.self, value: Self.at(n)) }
                     if let exit, let e { price(exit, "Expected exit").layoutValue(key: Spot.self, value: Self.at(e)) }
                     if let n {
-                        Text(Self.left(n)).qsMono(12, .semibold).foregroundStyle(n <= -1 ? QS.orange : QS.bone).fixedSize().layoutValue(key: Spot.self, value: 1)
+                        Text(Self.left(n)).qsMono(12, .semibold).foregroundStyle(n <= -1 ? QS.down : QS.bone).fixedSize().layoutValue(key: Spot.self, value: 1)
                     }
                 }
             }
@@ -44,7 +44,7 @@ struct TradeTape: View {
         } else {
             // Kan ikke tegnes i forhold. Tallene står stadig.
             HStack(alignment: .top, spacing: 24) {
-                price(stop, "Stop", QS.orange)
+                price(stop, "Stop", QS.down)
                 price(entry, held ? "Entry" : "Signal")
                 if let now { price(now, "Now") }
                 if let exit { price(exit, "Expected exit") }
@@ -87,15 +87,15 @@ struct TradeTape: View {
                     let r = -1 + Double(k) / 10, whole = k % 10 == 0, xx = x(r)
                     if let free, free.contains(xx) { continue }
                     let h: CGFloat = whole ? 9 : 4.5
-                    c.fill(Path(CGRect(x: xx - 0.5, y: mid - h, width: 1, height: h * 2)), with: .color(QS.bone.opacity(r <= reached ? 0.9 : 0.34)))
+                    c.fill(Path(CGRect(x: xx - 0.5, y: mid - h, width: 1, height: h * 2)), with: .color(r <= reached ? QS.bone.opacity(0.9) : QS.faint))
                 }
-                c.fill(Path(CGRect(x: 0, y: mid - 12, width: 3, height: 24)), with: .color(QS.orange))
+                c.fill(Path(CGRect(x: 0, y: mid - 12, width: 3, height: 24)), with: .color(QS.down))
                 if let exit {
                     c.fill(Path(CGRect(x: x(exit) - 1.5, y: mid - 12, width: 3, height: 24)), with: .color(QS.bone))
                 }
                 if let plane, let spot {
                     let p = AircraftMark.path(at: CGPoint(x: plane, y: mid), size: size)
-                    if now == nil { c.stroke(p, with: .color(QS.bone), lineWidth: 1.2) } else { c.fill(p, with: .color(spot <= -1 ? QS.orange : QS.bone)) }
+                    if now == nil { c.stroke(p, with: .color(QS.bone), lineWidth: 1.2) } else { c.fill(p, with: .color(spot <= -1 ? QS.down : QS.bone)) }
                 }
             }
         }

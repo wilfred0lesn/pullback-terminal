@@ -2,7 +2,7 @@
 import SwiftUI
 
 extension Verdict {
-    var color: Color { urgent ? QS.orange : word == Fmt.side(-1) ? QS.ice : QS.bone }
+    var color: Color { breach ? QS.down : QS.verdict(word, urgent: urgent) }
 }
 
 /// Ordet, sætningen og resten. På en bred skærm står sætningen ved siden af ordet.
@@ -33,7 +33,7 @@ struct VerdictView: View {
     }
 
     @ViewBuilder private func line(_ i: TodoItem) -> some View {
-        let text = Text("\(Text("\(i.title).").foregroundStyle(i.needsYou ? QS.orange : QS.bone)) \(Text(i.detail).foregroundStyle(QS.dim))")
+        let text = Text("\(Text("\(i.title).").foregroundStyle(i.needsYou ? QS.amber : QS.bone)) \(Text(i.detail).foregroundStyle(QS.dim))")
         let label = text.qsText(wide ? 14 : 13, .medium).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
         if let open, let s = i.screen {
             Button { open(s) } label: { label }.buttonStyle(PressStyle()).accessibilityHint("Opens \(s.title)")

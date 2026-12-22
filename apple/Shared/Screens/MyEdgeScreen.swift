@@ -185,7 +185,7 @@ private struct PassPanel: View {
                             let c = grid.cell(e, risk), chosen = grid.chosen.map { $0.edgeFrac == e && $0.riskPct == risk } ?? false
                             Text(Fmt.share(c?.pPass)).qsMono(12, .semibold).frame(maxWidth: .infinity, minHeight: 26)
                                 .background(QS.series[1].opacity((c?.pPass ?? 0) * 0.6))
-                                .overlay { if chosen { Rectangle().strokeBorder(QS.orange) } }
+                                .overlay { if chosen { Rectangle().strokeBorder(QS.bone) } }
                         }
                     }
                     .accessibilityElement(children: .combine)

@@ -23,7 +23,7 @@ import Foundation
         let g = Glance(taken: now, word: "Hold", sentence: "x", urgent: false, accounts: [], signals: [], openTrades: 0, held: [:])
         T.equal(g.word(at: now.addingTimeInterval(299)), "Hold")
         T.equal(g.word(at: now.addingTimeInterval(301)), "Check")
-        T.check(g.urgent(at: now.addingTimeInterval(301)) && !g.urgent(at: now), "orange, når de er gamle")
+        T.check(g.urgent(at: now.addingTimeInterval(301)) && !g.urgent(at: now), "kræver dig, når de er gamle")
         T.check(g.closest == nil, "ingen konto må gættes")
     }
     await T.run("kontoen tættest på grænsen måles mod sin egen grænse") {

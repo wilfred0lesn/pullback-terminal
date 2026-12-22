@@ -85,7 +85,7 @@ struct AccountChart: View {
                 ForEach(goals) { g in
                     RuleMark(xStart: .value("From", g.from), xEnd: .value("To", g.to), y: .value("Target", g.y)).foregroundStyle(QS.up).lineStyle(StrokeStyle(lineWidth: 1, dash: [6, 4]))
                 }
-                RuleMark(y: .value("Loss floor", floor)).foregroundStyle(QS.orange).lineStyle(StrokeStyle(lineWidth: 1, dash: [6, 4]))
+                RuleMark(y: .value("Loss floor", floor)).foregroundStyle(QS.down).lineStyle(StrokeStyle(lineWidth: 1, dash: [6, 4]))
                 ForEach(marks) { m in
                     LineMark(x: .value("Day", DayNo.date(m.day)), y: .value("Balance", m.balance), series: .value("Phase", m.phase))
                         .interpolationMethod(.stepEnd).foregroundStyle(QS.bone).lineStyle(StrokeStyle(lineWidth: 1.6, lineJoin: .round))
@@ -102,7 +102,7 @@ struct AccountChart: View {
             HStack(spacing: 16) {
                 line("Balance", QS.bone)
                 if !goals.isEmpty { line("Target", QS.up) }
-                line("Loss floor", QS.orange)
+                line("Loss floor", QS.down)
             }
             Text("Drawdown from the highest balance, % of the account").qsText(11, .medium).foregroundStyle(QS.dim).padding(.top, 6)
             Chart(marks) { m in

@@ -143,7 +143,7 @@ private struct WalletPanel: View {
                     }
                     Note("Only the public address, never a seed phrase or a private key. It stays on this device and is sent to your own server.")
                 }
-                if let p = wrong ?? desk.walletProblem { Note(p, .act) }
+                if let p = wrong ?? desk.walletProblem { Note(p, .warn) }
             }
             .padding(14)
             ForEach(desk.walletEntries) { e in

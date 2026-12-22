@@ -8,39 +8,42 @@ extension Color {
 }
 
 enum QS {
-    // Flader, mørkest først
-    static let bg = Color(hex: 0x07080A)
-    static let base = Color(hex: 0x0B0D10)
-    static let panel = Color(hex: 0x101318)
-    static let raised = Color(hex: 0x181C23)
-    static let rule = Color.white.opacity(0.10)
-    static let edge = Color.white.opacity(0.18)
+    // Flader: mat sort og mørkt metal
+    static let bg = Color(hex: 0x030405)
+    static let base = Color(hex: 0x06080B)
+    static let panel = Color(hex: 0x0A0C10)
+    static let raised = Color(hex: 0x141820)
+    static let rule = Color.white.opacity(0.08)
+    static let edge = Color.white.opacity(0.15)
 
-    // Tekst
-    static let bone = Color(hex: 0xEFEAE0)
-    static let dim = Color(hex: 0x929AA6)
+    // Tekst: kold wolfram og stål. `bone` er også alt, der er valgt, og skærmens ene handling.
+    static let bone = Color(hex: 0xF0F3F7)
+    static let dim = Color(hex: 0x7C8594)
+    /// Kun streger og ticks, der ikke er nået. For mørk til tekst, der skal læses.
+    static let faint = Color(hex: 0x525B68)
 
-    /// Det aktive valg, skærmens ene handling, og en grænse eller noget, der kræver dig nu. Aldrig pynt.
-    static let orange = Color(hex: 0xFF5A1F)
     /// Positivt, tændt og i orden
-    static let up = Color(hex: 0x3ECF9A)
-    /// Tab og fald
-    static let down = Color(hex: 0xF25F6B)
-    /// Usikkert, få data eller gammelt
-    static let amber = Color(hex: 0xF2B33D)
+    static let up = Color(hex: 0x2BB884)
+    /// Tab, fald, og en tabsgrænse: stregen selv, og når den er nået
+    static let down = Color(hex: 0xD94B57)
+    /// Se efter: usikkert, få data, gammelt, eller noget der venter på dig. Aldrig på knapper, faner eller valg.
+    static let amber = Color(hex: 0xC89232)
     /// Ordene Sell og Sold, og oplysninger uden god eller dårlig side
-    static let ice = Color(hex: 0x6FC3DC)
+    static let ice = Color(hex: 0x6B93B8)
 
-    // Serier i diagrammer, altid i den rækkefølge. Prøvet mod panelets farve for farveblindhed og kontrast.
-    static let series = [Color(hex: 0xF0592B), Color(hex: 0x2E9DBD), Color(hex: 0xB08D2E)]
+    // Serier i diagrammer, altid i den rækkefølge. Den anden og tredje er lige lyse, så den tredje er altid stiplet (`thirdDash`).
+    static let series = [Color(hex: 0xE4E9F0), Color(hex: 0x6B93B8), Color(hex: 0x8A94A6)]
+    static let thirdDash: [CGFloat] = [5, 3]
     /// Søjler over og under nul. Fortegnet står altid også som tekst eller retning.
-    static let gain = Color(hex: 0x22B07D), loss = Color(hex: 0xE5484D)
+    static let gain = Color(hex: 0x2BB884), loss = Color(hex: 0xD94B57)
 
     /// Hjørner: 4 på mærker og knapper, 6 på paneler
     static let corner: CGFloat = 4, panelCorner: CGFloat = 6
 
     /// Farven til et tal med fortegn
     static func sign(_ x: Double?) -> Color { x.map { $0 > 0 ? up : $0 < 0 ? down : bone } ?? dim }
+    /// Dommens ord. Rødt kun, når en tabsgrænse er nået.
+    static func verdict(_ word: String, urgent: Bool) -> Color { urgent ? (word == "Stop" ? down : amber) : word == Fmt.side(-1) ? ice : bone }
     static func side(_ s: Int) -> Color { s >= 0 ? bone : ice }
 
     static func money(_ x: Double?, plus: Bool = false) -> String { Fmt.money(x, plus: plus) }
@@ -94,6 +97,6 @@ extension View {
 
     /// Ens bund til alle native skærme
     func qsScreen(_ title: String) -> some View {
-        self.scrollContentBackground(.hidden).background(QS.bg).foregroundStyle(QS.bone).tint(QS.orange).navigationTitle(title)
+        self.scrollContentBackground(.hidden).background(QS.bg).foregroundStyle(QS.bone).tint(QS.bone).navigationTitle(title)
     }
 }

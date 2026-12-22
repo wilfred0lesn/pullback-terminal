@@ -4,12 +4,12 @@ A dark command console for one trader. It is calm when nothing is wrong and impo
 One idea carries it: **the account is an aircraft, and the loss floor is the ground.** Height is money.
 
 The look belongs to a family of serious operations software: near-black surfaces, thin lines, small tracked labels, precise numbers.
-It is our own design. Never copy another company's logo, brand, names or page layouts.
+Matte black, machined edges, cold white: an instrument, not a shop front. It is our own design. Never copy another company's logo, brand, names or page layouts.
 
 ## The rules
 1. **Answer first.** The screens about the account start with one word (the verdict) and one sentence. Every other screen starts with a strip of key numbers.
 2. **Panels hold data, never decoration.** A panel is a flat surface with a hairline and a title. No shadows, gradients, glow or textures.
-3. **Colour means something.** See the table. If a colour has no meaning in a place, use bone or steel.
+3. **Colour means something.** See the table. If a colour has no meaning in a place, use bone or steel. What is chosen, active or pressable is shown with light and dark, never with a colour.
 4. **Numbers are monospaced.** Prices, amounts, percentages, R, times and readings. Words are not.
 5. **Every mark is data.** If a line, dot or tick does not encode a value, delete it. The terrain is the only scenery, and its summit is the exact floor.
 6. **Say what is not known.** Old, missing or uncertain numbers are shown as that. A range belongs to its number, not to a footnote.
@@ -17,24 +17,25 @@ It is our own design. Never copy another company's logo, brand, names or page la
 ## Surfaces and ink (`Theme.swift`, `QS`)
 | Name | Value | Use |
 |---|---|---|
-| `bg` | `07080A` | the canvas |
-| `base` | `0B0D10` | input fields and choices, sunk into a panel |
-| `panel` | `101318` | panels |
-| `raised` | `181C23` | the chosen item, a row under the pointer |
-| `rule`, `edge` | white 10 %, 18 % | hairlines, the edge of a button |
-| `bone` | `EFEAE0` | primary text |
-| `dim` | `929AA6` | names, units, secondary text |
+| `bg` | `030405` | the canvas |
+| `base` | `06080B` | input fields and choices, sunk into a panel |
+| `panel` | `0A0C10` | panels |
+| `raised` | `141820` | the chosen item, a row under the pointer |
+| `rule`, `edge` | white 8 %, 15 % | hairlines, the edge of a button |
+| `bone` | `F0F3F7` | cold tungsten white: primary text, the active choice, the main button, counts on tabs |
+| `dim` | `7C8594` | steel: names, units, secondary text, inactive icons, the track of a switch |
+| `faint` | `525B68` | ticks not reached yet. Too dark for text |
 
 | Colour | Value | Means |
 |---|---|---|
-| `orange` | `FF5A1F` | the active choice, the screen's one action, a limit, or something that needs you now |
-| `up` | `3ECF9A` | positive, on, online |
-| `down` | `F25F6B` | a loss, a fall, a broken limit |
-| `amber` | `F2B33D` | uncertain, few data, not final |
-| `ice` | `6FC3DC` | the words Sell and Sold |
+| `up` | `2BB884` | positive, on, online, passed |
+| `down` | `D94B57` | a loss, a fall, a stop, a loss limit (the line itself, and when it is reached) |
+| `amber` | `C89232` | look here: uncertain, old, failed, few data, or something waiting for you. Never on a button, tab or choice |
+| `ice` | `6B93B8` | the words Sell and Sold |
 
+There is no orange and no accent colour. On a calm day the only colours on screen are results, the limit lines and the small dots that say a link is up.
 Green and red never stand alone: the sign, the word or the direction says the same.
-Charts use `series` in order (`F0592B`, `2E9DBD`, `B08D2E`), at most three. They are checked against the panel colour for contrast and colour blindness. Bars above and below zero use `gain` and `loss`.
+Charts use `series` in order (`E4E9F0`, `6B93B8`, `8A94A6`), at most three. All have at least 6:1 contrast on a panel. The second and third are equally light, so the third is always dashed, in the chart and in the legend. Bars above and below zero use `gain` and `loss`, the same values as `up` and `down`. A threshold that is not a loss limit is a dashed steel line.
 A heat map is blue (`series[1]`) above zero and `loss` below, stronger further away, always with its scale. Blue and red stay apart for colour-blind eyes; green and red do not.
 Candles are bone when the day closed up and steel when it closed down. Direction there is a shape, not good or bad news.
 
@@ -53,13 +54,13 @@ All four follow the user's text size.
 - **`Panel`**: title on the left, source, count or a choice on the right.
 - **`Telemetry`**: name on the left, reading on the right, a hairline between rows.
 - **`Pip`**: a six-point dot. Solid when the state is known. It pulses only while something is loading, and never with Reduce Motion.
-- **`Choice`**: a few words in one frame. The chosen one is raised with an orange line under it.
+- **`Choice`**: a few words in one frame. The chosen one is raised with a white line under it.
 - **`ChangeBadge`, `Tag`**: a signed percentage; a short descriptive mark. Tags describe, they are never signals.
 - **`Feed`**: loading, failed, old or present data. A failed refresh keeps the old numbers and says how old they are.
-- **`GoStyle`, `EdgeStyle`**: the one main action; every other button.
+- **`GoStyle`, `EdgeStyle`**: the one main action, white with black text; every other button, dark with a thin edge.
 - **`Columns`**: panels side by side are equally tall. On a narrow screen they stack.
 - **`ShareBar`**: parts of a whole as one bar, with every share written under it.
-- **`AccountChart`**: balance after each closed trade against target (green) and floor (orange), and the drawdown under it on the same days. Used in Lab and Time Machine.
+- **`AccountChart`**: balance after each closed trade against target (green) and floor (red), and the drawdown under it on the same days. Used in Lab and Time Machine.
 - **`TimeChart`**: one line, a light wash, hairline grid, values on the right, a crosshair, and a readout above that follows it. Never two scales in one chart.
 
 Liquid Glass exists only in the system's own bars: tab bar, its accessory, toolbar and sidebar. Never over data.
@@ -70,25 +71,26 @@ One place for everything, never two menus on top of each other. Nothing opens as
 - **iPhone tabs:** Overview, Signals, Markets, Research, Accounts. A tab with more screens has one segmented control in the system bar. Settings is the gear, top right. Everything is one or two taps away.
 
 ## The figure
-- Linear money scale. Target at the top, floor at the summit, the day limit as an orange dashed line, now = the aircraft. Labels on the right, never overlapping; if two values are close, move the label and keep the line true.
+- Linear money scale. Target at the top, floor at the summit, the day limit as a red dashed line, now = the aircraft. Labels on the right, never overlapping; if two values are close, move the label and keep the line true.
 - The drop line from the aircraft to the day limit carries the most important number: room today.
 - Paths ahead: exactly 100. Up to `lo` reach the target in full bone, from `lo` to `p` slightly thinner, from `p` to `hi` as fine dotted lines, the rest fade out without hitting anything.
   Text: "24 in 100 reach the target, range 9 to 46". They illustrate the server's probability; they are not forecasts, and the help text says so.
 - The terrain is seeded by the account id, so every account has its own landscape. Drawn once, cached as an image.
 - Funded account without target: no target line, and the text describes staying above the floor. Missing section: leave that part out and print the server's message in its place. Never draw a guessed value.
-- Below the day limit or the floor: the aircraft is orange and drawn where it is.
+- Below the day limit or the floor: the aircraft is red and drawn where it is.
 - Old data: the aircraft becomes an outline, the paths disappear, and the verdict is "Check".
 
 ## The verdict
 One word, taken from the same logic as the to-do list: Stop (the daily limit or the floor is reached), Close, Sell, Buy, Hold (trades open, nothing to do), Wait (no trades, nothing to do), Check (data or MT5 needs a look).
-One sentence says exactly what and why. More actions follow as plain sentences, most urgent first.
+One sentence says exactly what and why. The word is white. Only Stop is red, Sell is steel blue, and Check and Close are amber.
+More actions follow as plain sentences, most urgent first.
 Anything that needs action counts for every account and names it. With nothing to do, the sentence is about the selected account and mentions open trades on the others; those trades are shown too.
 
 ## The lights
-A runway of lights shows the trading day. Passed lights are dim, the remaining ones are lit, and the threshold is the close. They turn orange in the last hour. One light goes out at a time.
+A runway of lights shows the trading day. Passed lights are dim, the remaining ones are lit, and the threshold is the close. They turn amber in the last hour. One light goes out at a time.
 
 ## The tape
-Each trade is a tape with ticks at 0.1R, the same scale for every trade, stop at the left in orange. The aircraft mark is the price now; signals show an open mark at entry and a tick at the expected exit.
+Each trade is a tape with ticks at 0.1R, the same scale for every trade, stop at the left in red. The aircraft mark is the price now; signals show an open mark at entry and a tick at the expected exit.
 Labels are the real prices. The distance to the stop is written in words.
 
 ## Screens
@@ -109,7 +111,7 @@ Labels are the real prices. The distance to the stop is written in words.
 - **Login:** the name, framed fields and the terrain.
 - **Menu bar panel:** verdict, a small figure without paths, lights, trades.
 - **Widgets:** the verdict, room today on the account closest to its limit, and the age of the numbers. Small: the room as a tape. Medium: the figure without paths, on the account's own terrain. Lock Screen: type and the tape.
-- **Live Activity:** the verdict, room today, the countdown and the lights, on the Lock Screen and in the Dynamic Island. The lights go out and turn orange by themselves, also when the app is asleep.
+- **Live Activity:** the verdict, room today, the countdown and the lights, on the Lock Screen and in the Dynamic Island. The lights go out and turn amber by themselves, also when the app is asleep.
 
 ## Motion
 On launch the aircraft flies in along its trail once (0.9 s, no bounce) and the paths open. After that only real changes move. Reduce Motion: none of it.

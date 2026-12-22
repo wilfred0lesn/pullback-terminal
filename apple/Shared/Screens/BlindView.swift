@@ -69,7 +69,7 @@ private struct BlindSingle: View {
         return Panel(done == nil ? "Hidden signal" : "\(s.sym), \(DayNo.text(s.day))") {
             if done == nil {
                 Button { mayFlip.toggle(); next() } label: {
-                    HStack(spacing: 6) { Image(systemName: mayFlip ? "checkmark.square.fill" : "square").foregroundStyle(mayFlip ? QS.orange : QS.dim); Text("Random flip").qsText(12, .medium).foregroundStyle(QS.dim) }.touchTarget()
+                    HStack(spacing: 6) { Image(systemName: mayFlip ? "checkmark.square.fill" : "square").foregroundStyle(mayFlip ? QS.bone : QS.dim); Text("Random flip").qsText(12, .medium).foregroundStyle(QS.dim) }.touchTarget()
                 }
                 .buttonStyle(PressStyle()).accessibilityAddTraits(mayFlip ? .isSelected : []).help("Half the charts are turned upside down, so you cannot recognise them")
             } else if flipped {
@@ -156,7 +156,7 @@ private struct BlindRound: View {
         let i = r.taken.count, flip: Double = r.deck[i].mirror ? -1 : 1
         return Panel("Chart \(i + 1) of \(r.deck.count)") {
             VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 3) { ForEach(r.deck.indices, id: \.self) { Rectangle().fill($0 < i ? QS.dim : $0 == i ? QS.orange : QS.edge).frame(height: 3) } }.accessibilityHidden(true)
+                HStack(spacing: 3) { ForEach(r.deck.indices, id: \.self) { Rectangle().fill($0 < i ? QS.dim : $0 == i ? QS.bone : QS.edge).frame(height: 3) } }.accessibilityHidden(true)
                 Ask(side: Int(flip) * s.q.side)
                 CandleChart(q: s.q, flip: flip, out: nil).id(i)
                 Answers { yes in
@@ -187,7 +187,7 @@ private struct BlindRound: View {
                                 Text(x.r.map { Fmt.r($0) } ?? "Open").foregroundStyle(QS.sign(x.r))
                             }
                             .qsMono(12).lineLimit(1).padding(.horizontal, 14).padding(.vertical, 11).background(x.id == on.id ? QS.raised : .clear)
-                            .overlay(alignment: .leading) { if x.id == on.id { QS.orange.frame(width: 2) } }.contentShape(Rectangle())
+                            .overlay(alignment: .leading) { if x.id == on.id { QS.bone.frame(width: 2) } }.contentShape(Rectangle())
                         }
                         .buttonStyle(RowStyle()).accessibilityAddTraits(x.id == on.id ? .isSelected : [])
                     }
@@ -291,8 +291,8 @@ struct CandleChart: View {
         VStack(alignment: .leading, spacing: 10) {
             Chart {
                 RectangleMark(xStart: .value("From", 0.5), xEnd: .value("To", Double(Self.ahead) + 0.5), yStart: .value("Low", low - pad), yEnd: .value("High", high + pad)).foregroundStyle(QS.base)
-                RuleMark(xStart: .value("From", 0), xEnd: .value("To", Double(Self.ahead) + 0.5), y: .value("Stop", stop)).foregroundStyle(QS.orange).lineStyle(StrokeStyle(lineWidth: 1, dash: [6, 4]))
-                    .annotation(position: stop < 0 ? .top : .bottom, alignment: .trailing, spacing: 3) { Text("Stop").qsMono(10).foregroundStyle(QS.orange) }
+                RuleMark(xStart: .value("From", 0), xEnd: .value("To", Double(Self.ahead) + 0.5), y: .value("Stop", stop)).foregroundStyle(QS.down).lineStyle(StrokeStyle(lineWidth: 1, dash: [6, 4]))
+                    .annotation(position: stop < 0 ? .top : .bottom, alignment: .trailing, spacing: 3) { Text("Stop").qsMono(10).foregroundStyle(QS.down) }
                 RuleMark(x: .value("Signal", 0.5)).foregroundStyle(QS.edge).lineStyle(StrokeStyle(lineWidth: 1))
                 ForEach(mean) { LineMark(x: .value("Day", $0.x), y: .value("Average", $0.y)).foregroundStyle(QS.series[1]).lineStyle(StrokeStyle(lineWidth: 1.4, lineJoin: .round)) }
                 ForEach(all) { c in

@@ -24,7 +24,7 @@ struct RunwayLights: View {
                         .frame(height: compact ? 18 : wide ? 40 : 26)
                 }
                 if let advice = advice(left) {
-                    Text(advice).qsText(compact ? 11 : 15, .medium).foregroundStyle(QS.orange).fixedSize(horizontal: false, vertical: true)
+                    Text(advice).qsText(compact ? 11 : 15, .medium).foregroundStyle(QS.amber).fixedSize(horizontal: false, vertical: true)
                 }
             }
             .accessibilityElement(children: .ignore)
@@ -63,7 +63,7 @@ enum RunwayPlan {
     static func threshold(in s: CGSize) -> Path {
         Path { p in for k in 0..<6 { p.addRect(CGRect(x: s.width - 33 + CGFloat(k) * 6, y: s.height * 0.06, width: 3, height: s.height * 0.88)) } }
     }
-    /// Dagens lys er et døgn frem til lukketid. I den sidste time er de orange.
+    /// Dagens lys er et døgn frem til lukketid. I den sidste time er de gule.
     static let day: TimeInterval = 86_400, lastHour: TimeInterval = 3600
 }
 
@@ -78,9 +78,9 @@ struct Runway: View, Equatable {
         Canvas { c, s in
             let on = Int(ceil(lit * Double(count)))
             for i in 0..<count {
-                c.fill(RunwayPlan.path(RunwayPlan.light(i, of: count, in: s)), with: .color(count - i > on ? QS.bone.opacity(0.24) : alert ? QS.orange : QS.bone))
+                c.fill(RunwayPlan.path(RunwayPlan.light(i, of: count, in: s)), with: .color(count - i > on ? QS.bone.opacity(0.24) : alert ? QS.amber : QS.bone))
             }
-            c.fill(RunwayPlan.threshold(in: s), with: .color(alert && lit == 0 ? QS.orange : QS.bone))
+            c.fill(RunwayPlan.threshold(in: s), with: .color(alert && lit == 0 ? QS.amber : QS.bone))
         }
         .accessibilityHidden(true)
     }

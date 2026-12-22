@@ -9,6 +9,8 @@ struct Verdict: Equatable {
     var urgent = false
     /// Det øvrige, vigtigste først
     var more: [TodoItem] = []
+    /// En tabsgrænse er nået eller ville blive brudt
+    var breach = false
 
     /// nil = der er ikke hentet tal endnu
     @MainActor static func now(_ model: AppModel, now: Date) -> Verdict? {

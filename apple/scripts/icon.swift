@@ -1,4 +1,4 @@
-// Tegner lagene til app-ikonet: flyet i knoglehvid, gulvet i orange og én skarp kam på sort. Afstanden mellem dem er ideen (se DESIGN.md).
+// Tegner lagene til app-ikonet: flyet i kold hvid, gulvet i stål og én skarp kam på sort. Afstanden mellem dem er ideen (se DESIGN.md).
 // Brug: icon apple/icon/AppIcon.icon   (skriver Assets/*.svg). icon.json ved siden af styrer rækkefølge og bund og kan åbnes i Icon Composer.
 import AppKit
 
@@ -53,6 +53,6 @@ let summit = land.boundingBoxOfPath.maxY
 let floor = CGPath(rect: CGRect(x: -40, y: summit - 9, width: 1104, height: 18), transform: nil)
 let assets = URL(fileURLWithPath: out).appendingPathComponent("Assets")
 try! FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
-for (name, art) in [("terrain", svg(land, "#EDE6D6")), ("floor", svg(floor, "#FF5A1F")), ("aircraft", svg(aircraft(center: P(500, 715), size: 152, degrees: 23), "#EDE6D6"))] {
+for (name, art) in [("terrain", svg(land, "#F0F3F7")), ("floor", svg(floor, "#7C8594")), ("aircraft", svg(aircraft(center: P(500, 715), size: 152, degrees: 23), "#F0F3F7"))] {
     try! art.write(to: assets.appendingPathComponent(name + ".svg"), atomically: true, encoding: .utf8)
 }

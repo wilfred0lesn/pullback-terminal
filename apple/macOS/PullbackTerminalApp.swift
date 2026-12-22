@@ -18,7 +18,7 @@ import SwiftUI
                 .environment(shell)
                 .environment(shell.model)
                 .preferredColorScheme(.dark)
-                .tint(QS.orange)
+                .tint(QS.bone)
         }
         .defaultSize(width: 1240, height: 820)
         .windowToolbarStyle(.unified)
@@ -29,6 +29,7 @@ import SwiftUI
                 .environment(shell)
                 .environment(shell.model)
                 .preferredColorScheme(.dark)
+                .tint(QS.bone)
         }
 
         MenuBarExtra {

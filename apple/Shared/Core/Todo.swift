@@ -22,7 +22,7 @@ struct TodoItem: Identifiable, Equatable {
     /// Grænsen er nået. Så er dommen "Stop".
     var reached = false
 
-    /// Orange: en grænse, et stop eller noget, der kræver dig nu
+    /// Farvet: en grænse, et stop eller noget, der kræver dig nu
     var needsYou: Bool {
         switch kind {
         case .close, .limit, .mt5, .unknown: true

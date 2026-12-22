@@ -38,7 +38,7 @@ struct SignalsScreen: View {
         let all = d.signals.value, b = a?.buffer.value, take = all.map { $0.filter { a?.canTake($0) ?? false }.count }
         return [
             KPI("New signals", all.map { "\($0.count)" } ?? (d.signals.isError ? Fmt.missing : "0"), d.freshness.value.map { "Close \(Fmt.day($0.lastClosed))" }),
-            KPI("To take", take.map(String.init) ?? (d.signals.isError ? Fmt.missing : "0"), a?.name, tone: (take ?? 0) > 0 ? .act : .plain),
+            KPI("To take", take.map(String.init) ?? (d.signals.isError ? Fmt.missing : "0"), a?.name),
             KPI("Risk per trade", QS.money(b?.riskPerNewTradeUsd), b.map { Fmt.pct($0.riskPerNewTradeUsd / max(1, $0.acctSize) * 100, digits: 2) }, tone: b == nil ? .quiet : .plain),
             KPI("Trades open", b.map { "\($0.slotsUsed) of \($0.maxOpen)" } ?? Fmt.missing, b.map { "Risk \(QS.money($0.openRiskUsd))" }, tone: b == nil ? .quiet : .plain),
         ]
