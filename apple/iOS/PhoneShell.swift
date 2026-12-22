@@ -26,8 +26,6 @@ enum Place: Hashable {
     private(set) var jumps = 0
     struct Feedback: Equatable { var count = 0; var ok = true }
     private(set) var feedback = Feedback()
-    /// Tæller op, når den viste webside skal hentes igen (Cmd+R)
-    private(set) var webReloads = 0
     private(set) var alertsOn: Bool
     /// Brugeren har slået beskeder til her, men de er slået fra i iOS
     private(set) var alertsBlocked = false
@@ -70,7 +68,7 @@ enum Place: Hashable {
     /// Brugeren har selv bedt om nye tal. Kun her mærkes resultatet; den faste opdatering er lydløs.
     func refresh() async {
         guard model.phase == .loggedIn else { return }
-        if case .web = place { webReloads += 1; return }
+        if case .web = place { return NotificationCenter.default.post(name: .qsReloadWeb, object: nil) }
         let before = model.lastUpdated
         await model.refresh()
         if place == .screen(.news) { await model.refreshNews() }

@@ -44,7 +44,7 @@ struct MainWindow: View {
     @ViewBuilder private var detail: some View {
         if let page {
             if shell.demo {
-                ContentUnavailableView(page.title, systemImage: page.symbol, description: Text("This page needs a login on a real server."))
+                PageNote(title: "Not in the demo", text: "Web pages need a login on a real server.") { EmptyView() }
             } else {
                 TerminalWebView(path: page.path)
             }

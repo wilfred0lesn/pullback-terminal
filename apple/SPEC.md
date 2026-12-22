@@ -1,7 +1,7 @@
 # Native app: fælles aftale
 
 Mål: rigtige apps til macOS og iPhone/iPad. Overblik, Signaler, Konti, Lotberegner og Nyheder er native SwiftUI.
-De tunge sider (Lab, Min kant, Aktier osv.) vises i en indbygget WKWebView med samme login.
+De tunge sider (Lab, Min kant, Aktier osv.) vises i en indbygget webvisning (SwiftUI `WebView` + `WebKit.WebPage`) med samme login.
 
 ## Faste regler
 - KUN læsning. Ingen kode må handle, ændre konti, starte /api/refresh eller røre MT5. Login/logout er eneste POST.
@@ -14,7 +14,9 @@ De tunge sider (Lab, Min kant, Aktier osv.) vises i en indbygget WKWebView med s
   Er den tom, spørger login-skærmen om adressen. Kun https (http kun for localhost).
 - Session = cookien `qs_session` (httpOnly, 30 dage) fra POST /api/login. Gemmes i Keychain, aldrig i UserDefaults eller filer.
   Adgangskoden gemmes ALDRIG. 401 → log ud og vis login. 429 → vent Retry-After.
-- WKWebView: kun terminalens egen vært i appen; andre links åbnes i systemets browser. Ingen JS-broer.
+- Webvisning: kun terminalens egen vært i appen (`WebRules`, brugt af `WebPage.NavigationDeciding`); andre links åbnes i systemets browser. Ingen JS-broer:
+  siden kan ikke kalde ind i appen. Appen lægger ét lille script ind, som gør `window.open` til et almindeligt link og husker navnet på filer, siden laver.
+- Appens egen liste over websider hedder `TerminalPage`. Kald aldrig noget `WebPage`; det navn er WebKits.
 - Engelsk brugertekst: naturligt, almindelige bogstaver, korte sætninger. Danske kommentarer som i resten af repoet.
 - Ingen tredjepartspakker i apple/.
 
@@ -57,7 +59,7 @@ De tunge sider (Lab, Min kant, Aktier osv.) vises i en indbygget WKWebView med s
   func refresh() async                                 // dashboard + mt5
   func refreshNews() async
   func setActive(_ active: Bool)                       // start/stop polling (dashboard 60 s, mt5 15 s, nyheder 180 s)
-  func sessionCookie() -> HTTPCookie?                  // til WKWebView
+  func sessionCookie() -> HTTPCookie?                  // til webvisningen
 }
 ```
 Rene hjælpere i Shared/Core (Kerne ejer): `mt5Problem(_:now:)`, `LotCalc`, `Pairs`, `Fmt` (engelsk format: usd "$9,640.00", signedUsd, pct "24%", share, r "+0.35R", countdown, age, day "Mon 7 Dec"; price og lots uden tusindkomma som i MT5; tider er 24-timers dansk tid, "23:00"; kurser læses med Fmt.parse, beløb med Fmt.parseMoney, og begge tager komma og punktum), `ServerText`,

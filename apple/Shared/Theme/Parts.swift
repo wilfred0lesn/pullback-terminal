@@ -201,3 +201,21 @@ struct NoData: View {
         }
     }
 }
+
+/// Kort besked i stedet for en side: overskrift og en sætning, øverst til venstre som resten af appen
+struct PageNote<Action: View>: View {
+    let title: String
+    let text: String
+    @ViewBuilder var action: Action
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).qsText(20, .semibold).foregroundStyle(QS.bone)
+            Text(text).qsText(16).foregroundStyle(QS.dim)
+            action
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(QS.bg)
+    }
+}

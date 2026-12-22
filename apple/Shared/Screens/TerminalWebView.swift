@@ -1,52 +1,8 @@
-// Terminalens tunge sider (Lab, Min kant, Aktier osv.) i en indbygget webvisning med appens eget login.
-// Kun terminalens egen vært vises her. Ingen JS-broer: siden kan ikke kalde ind i appen.
-// Regler og lager deles af begge platforme. Selve browseren her er til macOS; iPhone har sin i iOS/PhoneWebView.swift.
-#if os(macOS)
-import AppKit
-#endif
-import Combine
+// Terminalens tunge sider (Lab, Min kant, Aktier osv.) i en indbygget webvisning med appens eget login. Fælles for Mac, iPhone og iPad.
+// Kun terminalens egen vært vises her (se Core/WebRules.swift). Ingen JS-broer: siden kan ikke kalde ind i appen.
 import SwiftUI
+import UniformTypeIdentifiers
 import WebKit
-
-// MARK: - Regler for adresser (rene funktioner)
-
-enum WebRules {
-    enum Decision: Equatable { case allow, login, external, block }
-
-    /// Præcis samme scheme + vært + port. Standardporte regnes ens (https = 443).
-    static func sameOrigin(_ url: URL?, _ base: URL) -> Bool {
-        guard let url, let a = origin(url), let b = origin(base) else { return false }
-        return a == b
-    }
-
-    static func decide(_ url: URL?, base: URL, mainFrame: Bool) -> Decision {
-        guard let url, let scheme = url.scheme?.lowercased() else { return .block }
-        if sameOrigin(url, base) {
-            // En adresse med brugernavn/kode i er aldrig vores
-            guard url.user == nil, url.password == nil else { return .block }
-            return mainFrame && isLogin(url) ? .login : .allow
-        }
-        if mainFrame { return scheme == "https" || scheme == "http" ? .external : .block }
-        if url.absoluteString == "about:blank" || url.absoluteString == "about:srcdoc" { return .allow }
-        // Nyheds-TV (tvEmbedUrl i src/lib/data/news.ts). Samme undtagelse som sidens CSP.
-        return scheme == "https" && url.host?.lowercased() == "www.youtube-nocookie.com" && (url.port ?? 443) == 443 ? .allow : .block
-    }
-
-    /// Filer siden selv laver (blob:) eller henter fra egen vært
-    static func mayDownload(_ url: URL?, base: URL) -> Bool {
-        guard let url else { return false }
-        if sameOrigin(url, base) { return true }
-        guard url.scheme?.lowercased() == "blob" else { return false }
-        return sameOrigin(URL(string: String(url.absoluteString.dropFirst(5))), base)
-    }
-
-    static func isLogin(_ url: URL) -> Bool { url.path == "/login" || url.path == "/register" }
-
-    private static func origin(_ u: URL) -> String? {
-        guard let s = u.scheme?.lowercased(), s == "https" || s == "http", let h = u.host?.lowercased(), !h.isEmpty else { return nil }
-        return "\(s)://\(h):\(u.port ?? (s == "https" ? 443 : 80))"
-    }
-}
 
 // MARK: - Lager
 
@@ -106,59 +62,114 @@ enum WebRules {
     }
 }
 
-#if os(macOS)
 // MARK: - Browser
 
-@MainActor final class TerminalBrowser: NSObject, ObservableObject {
-    @Published private(set) var loading = false
-    @Published private(set) var progress = 0.0
-    @Published private(set) var canGoBack = false
-    @Published private(set) var canGoForward = false
-    @Published private(set) var failure: String?
+@MainActor @Observable final class TerminalBrowser {
+    /// Laves først, når en side skal vises. SwiftUI må gerne lave flere TerminalBrowser, end den bruger.
+    private(set) var page: WebPage?
+    private(set) var failure: String?
+    /// Cookien lægges ind, og siden er ikke begyndt at hente endnu
+    private var preparing = false
+    var loading: Bool { failure == nil && (preparing || page?.isLoading == true) }
+    var canGoBack: Bool { page?.backForwardList.backList.isEmpty == false }
+    var canGoForward: Bool { page?.backForwardList.forwardList.isEmpty == false }
 
-    let webView: WKWebView
-    /// Kan skiftes ud i test, så en test aldrig åbner brugerens browser eller et gem-vindue
-    var openURL: (URL) -> Void = { NSWorkspace.shared.open($0) }
-    lazy var chooseTarget: @MainActor (String) async -> URL? = { [weak self] name in
-        guard let window = self?.webView.window else { return nil }
-        let p = NSSavePanel()
-        p.nameFieldStringValue = name
-        p.canCreateDirectories = true
-        return await p.beginSheetModal(for: window) == .OK ? p.url : nil
+    struct Question: Equatable { let text: String; let canCancel: Bool }
+    private(set) var question: Question?
+    struct FileRequest: Equatable { let many, folders: Bool }
+    private(set) var fileRequest: FileRequest?
+    /// En hentet fil, der venter på, at brugeren vælger, hvor den skal ligge
+    private(set) var file: SavedFile?
+
+    /// Kan skiftes ud i test, så en test aldrig åbner brugerens browser
+    @ObservationIgnored var openURL: (URL) -> Void = { url in
+        #if os(macOS)
+        NSWorkspace.shared.open(url)
+        #else
+        UIApplication.shared.open(url)
+        #endif
     }
-    private weak var model: AppModel?
-    private var base: URL?
-    private var path = "/"
-    private var observers: [NSKeyValueObservation] = []
-    private var opening: Task<Void, Never>?
-    private var checkingSession = false
-    /// Igangværende hentninger: midlertidig fil og brugerens valgte placering
-    private var downloads: [ObjectIdentifier: (temp: URL, target: URL)] = [:]
+    /// Er siden ikke fremme, må den ikke spørge om noget
+    @ObservationIgnored var visible = false { didSet { if !visible { reply(false); pick([]); file = nil } } }
 
-    override init() {
-        let c = WKWebViewConfiguration()
+    @ObservationIgnored private weak var model: AppModel?
+    @ObservationIgnored private var base: URL?
+    @ObservationIgnored private var path = "/"
+    /// Det der sidst blev åbnet. Skift af fane må ikke hente siden forfra.
+    @ObservationIgnored private var opened: (path: String, session: String)?
+    /// Sidst godkendte adresse i hovedrammen. WebKit siger ikke selv, om et svar hører til den eller til en indlejret ramme.
+    @ObservationIgnored private var mainURL: URL?
+    @ObservationIgnored private var opening: Task<Void, Never>?
+    @ObservationIgnored private var watching: [Task<Void, Never>] = []
+    @ObservationIgnored private var checkingSession = false
+    @ObservationIgnored private var answer: CheckedContinuation<Bool, Never>?
+    @ObservationIgnored private var picked: CheckedContinuation<[URL], Never>?
+
+    isolated deinit {
+        watching.forEach { $0.cancel() }
+        opening?.cancel()
+        answer?.resume(returning: false)
+        picked?.resume(returning: [])
+    }
+
+    private func makePage() -> WebPage {
+        if let page { return page }
+        var c = WebPage.Configuration()
         c.websiteDataStore = TerminalWebStore.shared.store
-        c.preferences.isElementFullscreenEnabled = true
-        c.preferences.javaScriptCanOpenWindowsAutomatically = false
-        webView = WKWebView(frame: .zero, configuration: c)
-        super.init()
-        webView.navigationDelegate = self
-        webView.uiDelegate = self
-        webView.allowsBackForwardNavigationGestures = true
-        webView.underPageBackgroundColor = .black
-        observers = [
-            webView.observe(\.isLoading) { [weak self] w, _ in MainActor.assumeIsolated { self?.loading = w.isLoading } },
-            webView.observe(\.estimatedProgress) { [weak self] w, _ in MainActor.assumeIsolated { self?.progress = w.estimatedProgress } },
-            webView.observe(\.canGoBack) { [weak self] w, _ in MainActor.assumeIsolated { self?.canGoBack = w.canGoBack } },
-            webView.observe(\.canGoForward) { [weak self] w, _ in MainActor.assumeIsolated { self?.canGoForward = w.canGoForward } },
+        c.deviceSensorAuthorization = .init(decision: .deny)
+        #if os(iOS)
+        c.mediaPlaybackBehavior = .allowsInlinePlayback
+        #endif
+        c.userContentController.addUserScript(Self.shim)
+        let page = WebPage(configuration: c, navigationDecider: Decider(browser: self), dialogPresenter: Dialogs(browser: self))
+        watching = [
+            Task { [weak self] in
+                // Strømmen slutter ved hver fejl og skal derfor startes igen
+                while !Task.isCancelled {
+                    do {
+                        for try await _ in page.navigations {}
+                        return
+                    } catch WebPage.NavigationError.pageClosed { return } catch { self?.failed(error) }
+                }
+            },
             // Next skifter side uden en rigtig navigation (router.replace("/login") ved log ud), så adressen følges også
-            webView.observe(\.url) { [weak self] w, _ in
-                MainActor.assumeIsolated {
-                    guard let self, let base = self.base, let u = w.url else { return }
-                    if WebRules.decide(u, base: base, mainFrame: true) == .login { self.sessionGone() }
+            Task { [weak self] in
+                for await url in Observations({ page.url }) {
+                    guard let self else { return }
+                    if let url, let base, WebRules.decide(url, base: base, mainFrame: true) == .login { sessionGone() }
                 }
             },
         ]
+        self.page = page
+        return page
+    }
+
+    /// WebPage har ingen plads til to ting, som siderne bruger, så de oversættes her til almindelige links, der går gennem reglerne:
+    /// window.open (ellers sker der intet) og navnet på en fil, siden selv laver (WebKit oplyser det ikke).
+    /// Scriptet sender intet til appen. Det er appen, der læser navnet, når en hentning er godkendt.
+    private static let shim = WKUserScript(source: """
+    (() => {
+      window.open = (url) => {
+        if (!url || !navigator.userActivation?.isActive) return null;
+        const a = document.createElement("a");
+        a.href = url; a.target = "_blank"; a.rel = "noopener"; a.click();
+        return null;
+      };
+      const names = {}, click = HTMLAnchorElement.prototype.click;
+      Object.defineProperty(window, "__fileNames", { value: names });
+      HTMLAnchorElement.prototype.click = function () {
+        if (this.download) names[this.href] = this.download;
+        return click.call(this);
+      };
+    })();
+    """, injectionTime: .atDocumentStart, forMainFrameOnly: false)
+
+    // MARK: Åbn og luk
+
+    /// Siden kommer frem. Er den allerede hentet med samme login, bliver den stående.
+    func show(_ path: String, model: AppModel) {
+        if failure == nil, page?.url != nil, let opened, opened.path == path, opened.session == model.sessionCookie()?.value { return }
+        open(path, model: model)
     }
 
     func open(_ path: String, model: AppModel) {
@@ -167,52 +178,72 @@ enum WebRules {
         TerminalWebStore.shared.follow(model)
         opening?.cancel()
         failure = nil
+        opened = nil
         guard let base = model.serverURL, let host = base.host, let cookie = model.sessionCookie(),
               let url = URL(string: path, relativeTo: base)?.absoluteURL, WebRules.sameOrigin(url, base) else {
-            fail("This page needs you to be logged in to your terminal.")
+            fail("Log in to your terminal to open this page.")
             return
         }
         self.base = base
-        loading = true
+        preparing = true
+        let page = makePage()
         opening = Task { [weak self] in
             // Cookien skal ligge der FØR første kald, ellers sender serveren os til /login
             await TerminalWebStore.shared.install(cookie, host: host)
             guard !Task.isCancelled, let self else { return }
-            self.webView.load(URLRequest(url: url, timeoutInterval: 30))
+            opened = (path, cookie.value)
+            preparing = false
+            page.load(URLRequest(url: url, timeoutInterval: 30))
         }
     }
 
     func reload() {
         guard let model else { return }
         // Efter en fejl hentes siden forfra med en frisk cookie
-        if failure == nil, webView.url != nil { webView.reload() } else { open(path, model: model) }
+        if failure == nil, let page, page.url != nil { page.reload() } else { open(path, model: model) }
     }
 
-    func stop() { opening?.cancel(); webView.stopLoading(); loading = false }
+    func stop() { opening?.cancel(); preparing = false; page?.stopLoading() }
 
-    private func fail(_ text: String) { failure = text; loading = false }
+    func goBack() { go(page?.backForwardList.backList.last) }
+    func goForward() { go(page?.backForwardList.forwardList.first) }
+    private func go(_ item: WebPage.BackForwardList.Item?) {
+        guard let item else { return }
+        failure = nil
+        page?.load(item)
+    }
+
+    // MARK: Fejl
+
+    private func fail(_ text: String) { failure = text; preparing = false }
 
     /// Siden endte på /login. Er cookien væk, loggede brugeren selv ud på siden. Ellers spørges serveren (401 → login i appen).
     private func sessionGone() {
         guard !checkingSession, let model else { return }
         checkingSession = true
-        webView.stopLoading()
+        page?.stopLoading()
         failure = "Checking your login…"
         Task {
-            if await TerminalWebStore.shared.hasCookie("qs_session") { await model.refresh() } else { await model.logout() }
+            if await TerminalWebStore.shared.hasCookie(LiveAPI.cookieName) { await model.refresh() } else { await model.logout() }
             checkingSession = false
-            if model.phase == .loggedIn { fail("The page could not use your login. Try again, or log out and in.") }
+            if model.phase == .loggedIn { fail("This page could not use your login. Try again, or log out and back in.") }
         }
     }
 
-    private func openOutside(_ url: URL?) {
-        guard let url, let s = url.scheme?.lowercased(), s == "https" || s == "http" else { return }
-        openURL(url)
+    private func failed(_ error: any Error) {
+        switch error {
+        case WebPage.NavigationError.failedProvisionalNavigation(let e): failed(e as NSError)
+        case WebPage.NavigationError.webContentProcessTerminated: fail("The page stopped working.")
+        case is WebPage.NavigationError: fail("The page could not be loaded.")
+        default: failed(error as NSError)
+        }
     }
 
-    private func present(_ alert: NSAlert) async -> NSApplication.ModalResponse {
-        guard let window = webView.window else { return .cancel }
-        return await alert.beginSheetModal(for: window)
+    private func failed(_ e: NSError) {
+        // Afbrudt af os selv (ny side, hentning af fil, link til browseren) er ikke en fejl
+        if e.domain == NSURLErrorDomain && e.code == NSURLErrorCancelled { return }
+        if e.domain == "WebKitErrorDomain" && e.code == 102 { return }
+        fail(Self.text(e))
     }
 
     static func text(_ e: NSError) -> String {
@@ -226,29 +257,35 @@ enum WebRules {
         default: "The page could not be loaded."
         }
     }
-}
 
-// MARK: - Navigation
+    // MARK: Navigation
 
-extension TerminalBrowser: WKNavigationDelegate {
-    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+    fileprivate func decide(_ action: WebPage.NavigationAction) -> WKNavigationActionPolicy {
         guard let base else { return .cancel }
         let url = action.request.url
-        if action.shouldPerformDownload { return WebRules.mayDownload(url, base: base) ? .download : .cancel }
-        guard let frame = action.targetFrame else { return .allow } // nyt vindue: afgøres i createWebViewWith
-        switch WebRules.decide(url, base: base, mainFrame: frame.isMainFrame) {
-        case .allow: return .allow
-        case .login: sessionGone(); return .cancel
-        case .external: openOutside(url); return .cancel
-        case .block: return .cancel
+        if action.shouldPerformDownload {
+            if let url, WebRules.mayDownload(url, base: base) { save(url) }
+            return .cancel
         }
+        // Uden ramme er det et nyt vindue (target=_blank): egne sider åbnes i samme visning, resten i systemets browser
+        let window = action.target == nil
+        switch WebRules.decide(url, base: base, mainFrame: action.target?.isMainFrame ?? true) {
+        case .allow:
+            if window { page?.load(action.request); return .cancel }
+            if action.target?.isMainFrame == true { mainURL = url }
+            return .allow
+        case .login: sessionGone()
+        case .external: if let url { openURL(url) }
+        case .block: break
+        }
+        return .cancel
     }
 
-    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+    fileprivate func decide(_ response: WebPage.NavigationResponse) -> WKNavigationResponsePolicy {
         guard let base else { return .cancel }
-        let http = response.response as? HTTPURLResponse
-        let own = WebRules.sameOrigin(response.response.url, base)
-        if response.isForMainFrame {
+        let url = response.response.url, http = response.response as? HTTPURLResponse
+        let own = WebRules.sameOrigin(url, base)
+        if WebRules.samePage(url, mainURL) {
             guard own else { return .cancel }
             if let code = http?.statusCode {
                 if code == 401 { sessionGone(); return .cancel }
@@ -257,157 +294,229 @@ extension TerminalBrowser: WKNavigationDelegate {
             }
         }
         let attachment = http?.value(forHTTPHeaderField: "Content-Disposition")?.lowercased().hasPrefix("attachment") ?? false
-        if attachment || !response.canShowMIMEType { return own ? .download : .cancel }
+        if attachment || !response.canShowMimeType {
+            if own, let url { save(url, name: response.response.suggestedFilename) }
+            return .cancel
+        }
         return .allow
     }
 
-    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-        if !checkingSession { failure = nil }
-    }
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { failed(error) }
-    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { failed(error) }
-    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { fail("The page stopped working.") }
+    // MARK: Filer (CSV og billeder)
 
-    private func failed(_ error: Error) {
-        let e = error as NSError
-        // Afbrudt af os selv (ny side, hentning af fil, link til browseren) er ikke en fejl
-        if e.domain == NSURLErrorDomain && e.code == NSURLErrorCancelled { return }
-        if e.domain == "WebKitErrorDomain" && e.code == 102 { return }
-        fail(Self.text(e))
-    }
-
-    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { download.delegate = self }
-    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) { download.delegate = self }
-}
-
-// MARK: - Vinduer og dialoger
-
-extension TerminalBrowser: WKUIDelegate {
-    /// target=_blank og window.open: egne sider åbnes i samme visning, resten i systemets browser
-    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        guard let base else { return nil }
-        switch WebRules.decide(action.request.url, base: base, mainFrame: true) {
-        case .allow: webView.load(action.request)
-        case .login: sessionGone()
-        case .external: openOutside(action.request.url)
-        case .block: break
+    /// WebPage henter ikke selv filer. Appen læser derfor indholdet i sin egen, adskilte verden, som sidens scripts ikke kan nå.
+    private func save(_ url: URL, name: String? = nil) {
+        guard let page, visible else { return }
+        Task {
+            do {
+                // Først indholdet: siden glemmer sin blob igen efter et sekund
+                let read = """
+                const r = await fetch(url);
+                if (!r.ok) throw new Error("status");
+                const bytes = new Uint8Array(await r.arrayBuffer());
+                let s = "";
+                for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768));
+                return btoa(s);
+                """
+                let coded = try await page.callJavaScript(read, arguments: ["url": url.absoluteString], contentWorld: .defaultClient) as? String
+                guard let data = coded.flatMap({ Data(base64Encoded: $0) }) else { throw CocoaError(.fileReadUnknown) }
+                let given = try? await page.callJavaScript("return window.__fileNames?.[url]", arguments: ["url": url.absoluteString], contentWorld: .page) as? String
+                if visible { file = SavedFile(name: WebRules.fileName(given ?? name ?? (url.scheme == "blob" ? nil : url.lastPathComponent)), data: data) }
+            } catch { saveFailed() }
         }
-        return nil
     }
 
-    private func trusted(_ frame: WKFrameInfo) -> Bool { frame.isMainFrame && WebRules.sameOrigin(webView.url, base ?? URL(fileURLWithPath: "/")) }
-
-    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async {
-        guard trusted(frame) else { return }
-        let a = NSAlert()
-        a.messageText = message
-        a.addButton(withTitle: "OK")
-        _ = await present(a)
+    func saved(_ result: Result<URL, any Error>) {
+        file = nil
+        if case .failure = result { saveFailed() }
     }
 
-    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async -> Bool {
-        guard trusted(frame) else { return false }
-        let a = NSAlert()
-        a.messageText = message
-        a.addButton(withTitle: "OK")
-        a.addButton(withTitle: "Cancel")
-        return await present(a) == .alertFirstButtonReturn
+    func dropFile() { file = nil }
+
+    private func saveFailed() { Task { _ = await ask("The file could not be saved.", canCancel: false) } }
+
+    // MARK: Spørgsmål fra siden
+
+    private func trusted(_ frame: WebPage.FrameInfo) -> Bool { base.map { frame.isMainFrame && WebRules.sameOrigin(page?.url, $0) } ?? false }
+
+    fileprivate func ask(_ text: String, from frame: WebPage.FrameInfo, canCancel: Bool) async -> Bool {
+        trusted(frame) ? await ask(text, canCancel: canCancel) : false
     }
 
-    func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo) async -> [URL]? {
-        guard trusted(frame), let window = webView.window else { return nil }
-        let p = NSOpenPanel()
-        p.allowsMultipleSelection = parameters.allowsMultipleSelection
-        p.canChooseDirectories = parameters.allowsDirectories
-        return await p.beginSheetModal(for: window) == .OK ? p.urls : nil
+    /// false = Cancel, eller at der ikke kunne spørges
+    private func ask(_ text: String, canCancel: Bool) async -> Bool {
+        guard visible, answer == nil else { return false }
+        return await withCheckedContinuation {
+            answer = $0
+            question = Question(text: text, canCancel: canCancel)
+        }
     }
 
-    func webView(_ webView: WKWebView, decideMediaCapturePermissionsFor origin: WKSecurityOrigin, initiatedBy frame: WKFrameInfo, type: WKMediaCaptureType) async -> WKPermissionDecision { .deny }
+    func reply(_ ok: Bool) {
+        question = nil
+        answer?.resume(returning: ok)
+        answer = nil
+    }
+
+    fileprivate func files(_ p: WKOpenPanelParameters, from frame: WebPage.FrameInfo) async -> [URL] {
+        guard trusted(frame), visible, picked == nil else { return [] }
+        return await withCheckedContinuation {
+            picked = $0
+            fileRequest = FileRequest(many: p.allowsMultipleSelection, folders: p.allowsDirectories)
+        }
+    }
+
+    /// Tom liste = intet valgt
+    func pick(_ urls: [URL]) {
+        fileRequest = nil
+        picked?.resume(returning: urls)
+        picked = nil
+    }
 }
 
-// MARK: - Filer (CSV)
+/// Holder browseren svagt, for siden ejer sin beslutter, og browseren ejer siden
+private struct Decider: WebPage.NavigationDeciding {
+    weak var browser: TerminalBrowser?
+    func decidePolicy(for action: WebPage.NavigationAction, preferences _: inout WebPage.NavigationPreferences) async -> WKNavigationActionPolicy { browser?.decide(action) ?? .cancel }
+    func decidePolicy(for response: WebPage.NavigationResponse) async -> WKNavigationResponsePolicy { browser?.decide(response) ?? .cancel }
+}
 
-extension TerminalBrowser: WKDownloadDelegate {
-    /// Filen hentes til en midlertidig mappe og flyttes først til det valgte sted, når den er hel
-    func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String) async -> URL? {
-        guard let target = await chooseTarget(suggestedFilename) else { return nil }
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        guard (try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)) != nil else { return nil }
-        let temp = dir.appendingPathComponent("fil")
-        downloads[ObjectIdentifier(download)] = (temp, target)
-        return temp
+private struct Dialogs: WebPage.DialogPresenting {
+    weak var browser: TerminalBrowser?
+    func handleJavaScriptAlert(message: String, initiatedBy frame: WebPage.FrameInfo) async { _ = await browser?.ask(message, from: frame, canCancel: false) }
+    func handleJavaScriptConfirm(message: String, initiatedBy frame: WebPage.FrameInfo) async -> WebPage.JavaScriptConfirmResult {
+        await browser?.ask(message, from: frame, canCancel: true) == true ? .ok : .cancel
     }
+    func handleFileInputPrompt(parameters: WKOpenPanelParameters, initiatedBy frame: WebPage.FrameInfo) async -> WebPage.FileInputPromptResult {
+        let urls = await browser?.files(parameters, from: frame) ?? []
+        return urls.isEmpty ? .cancel : .selected(urls)
+    }
+}
 
-    func downloadDidFinish(_ download: WKDownload) {
-        guard let d = downloads.removeValue(forKey: ObjectIdentifier(download)) else { return }
-        defer { try? FileManager.default.removeItem(at: d.temp.deletingLastPathComponent()) }
-        do { try Data(contentsOf: d.temp, options: .mappedIfSafe).write(to: d.target, options: .atomic) } catch { saveFailed() }
-    }
+struct SavedFile: FileDocument {
+    static let readableContentTypes: [UTType] = [.commaSeparatedText, .json, .png, .plainText, .data]
+    var name: String
+    var data: Data
+    /// Kun typer fra listen, ellers vil systemet ikke gemme filen
+    var type: UTType { UTType(filenameExtension: (name as NSString).pathExtension).flatMap { Self.readableContentTypes.contains($0) ? $0 : nil } ?? .data }
 
-    func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
-        // Ingen post = brugeren trykkede Cancel i gem-vinduet
-        guard let d = downloads.removeValue(forKey: ObjectIdentifier(download)) else { return }
-        try? FileManager.default.removeItem(at: d.temp.deletingLastPathComponent())
-        saveFailed()
-    }
-
-    private func saveFailed() {
-        let a = NSAlert()
-        a.alertStyle = .warning
-        a.messageText = "The file could not be saved."
-        Task { _ = await present(a) }
-    }
+    init(name: String, data: Data) { self.name = name; self.data = data }
+    init(configuration: ReadConfiguration) throws { self.init(name: "", data: configuration.file.regularFileContents ?? Data()) }
+    func fileWrapper(configuration _: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
 }
 
 // MARK: - Visning
 
-private struct WebHost: NSViewRepresentable {
-    let webView: WKWebView
-    func makeNSView(context: Context) -> WKWebView { webView }
-    func updateNSView(_ view: WKWebView, context: Context) {}
-}
-
 extension Notification.Name {
-    /// Cmd+R fra menuen, når en webside er valgt
+    /// Opdatér (Cmd+R), når en webside er valgt
     static let qsReloadWeb = Notification.Name("qs.genindlæs.web")
 }
 
 struct TerminalWebView: View {
     let path: String
     @Environment(AppModel.self) private var model
-    @StateObject private var browser = TerminalBrowser()
+    @State private var browser = TerminalBrowser()
 
     var body: some View {
         ZStack(alignment: .top) {
-            WebHost(webView: browser.webView).opacity(browser.failure == nil ? 1 : 0)
+            QS.bg
+            if let page = browser.page {
+                WebView(page)
+                    .webViewContentBackground(.hidden)
+                    .webViewElementFullscreenBehavior(.enabled)
+                    #if os(macOS)
+                    .webViewBackForwardNavigationGestures(.enabled)
+                    #else
+                    // Stryg fra kanten går tilbage i appen. Siden har sine egne knapper.
+                    .webViewBackForwardNavigationGestures(.disabled)
+                    // Siden ruller ind under fanebladene; WebKit lægger selv luft til
+                    .ignoresSafeArea(.container, edges: .bottom)
+                    #endif
+                    .opacity(browser.failure == nil ? 1 : 0)
+                    .accessibilityHidden(browser.failure != nil)
+            }
             if let text = browser.failure {
-                ContentUnavailableView {
-                    Label("The page can't be shown", systemImage: "wifi.exclamationmark")
-                } description: {
-                    Text(text)
-                } actions: {
-                    Button("Try again") { browser.reload() }.controlSize(.large)
+                PageNote(title: "Page not shown", text: text) {
+                    Button("Try again") { browser.reload() }.buttonStyle(PressStyle()).qsText(16, .semibold).foregroundStyle(QS.bone).frame(minHeight: 44)
                 }
             }
+            #if os(macOS)
             if browser.loading {
-                ProgressView(value: min(1, max(0.05, browser.progress))).progressViewStyle(.linear).controlSize(.mini)
+                ProgressView(value: min(1, max(0.05, browser.page?.estimatedProgress ?? 0))).progressViewStyle(.linear).controlSize(.mini)
                     .accessibilityLabel("Loading page")
             }
+            #endif
         }
-        .background(QS.bg)
-        // Kun navigation her. Opdatér ligger i skallens værktøjslinje og sender qsReloadWeb.
-        .toolbar {
-            ToolbarItemGroup(placement: .navigation) {
-                Button { browser.webView.goBack() } label: { Label("Back", systemImage: "chevron.left") }
-                    .disabled(!browser.canGoBack).help("Back")
-                Button { browser.webView.goForward() } label: { Label("Forward", systemImage: "chevron.right") }
-                    .disabled(!browser.canGoForward).help("Forward")
-            }
-        }
-        .onAppear { browser.open(path, model: model) }
+        .toolbar { WebToolbar(browser: browser) }
+        .modifier(WebDialogs(browser: browser))
+        .onAppear { browser.visible = true; browser.show(path, model: model) }
         .onChange(of: path) { _, new in browser.open(new, model: model) }
-        .onDisappear { browser.stop() }
-        .onReceive(NotificationCenter.default.publisher(for: .qsReloadWeb)) { _ in browser.reload() }
+        .onDisappear {
+            browser.visible = false
+            #if os(macOS)
+            browser.stop()
+            #endif
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .qsReloadWeb)) { _ in if browser.visible { browser.reload() } }
     }
 }
-#endif
+
+private struct WebToolbar: ToolbarContent {
+    let browser: TerminalBrowser
+
+    var body: some ToolbarContent {
+        #if os(macOS)
+        // Kun navigation her. Opdatér ligger i skallens værktøjslinje og sender qsReloadWeb.
+        ToolbarItemGroup(placement: .navigation) {
+            Button { browser.goBack() } label: { Label("Back", systemImage: "chevron.left") }.disabled(!browser.canGoBack).help("Back")
+            Button { browser.goForward() } label: { Label("Forward", systemImage: "chevron.right") }.disabled(!browser.canGoForward).help("Forward")
+        }
+        #else
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            if browser.canGoBack {
+                Button { browser.goBack() } label: { Image(systemName: "chevron.left") }.accessibilityLabel("Previous page")
+            }
+            if browser.canGoForward {
+                Button { browser.goForward() } label: { Image(systemName: "chevron.right") }.accessibilityLabel("Next page")
+            }
+            Button { browser.loading ? browser.stop() : browser.reload() } label: { Image(systemName: browser.loading ? "xmark" : "arrow.clockwise") }
+                .accessibilityLabel(browser.loading ? "Stop" : "Reload")
+        }
+        #endif
+    }
+}
+
+/// Sidens spørgsmål og filer i systemets egne vinduer
+private struct WebDialogs: ViewModifier {
+    let browser: TerminalBrowser
+
+    func body(content: Content) -> some View {
+        content
+            // Knapperne svarer selv. Bindingen må ikke, for så kunne et OK nå frem som Cancel.
+            .alert(browser.question?.text ?? "", isPresented: Binding { browser.question != nil } set: { _ in }) {
+                if browser.question?.canCancel == true { Button("Cancel", role: .cancel) { browser.reply(false) } }
+                Button("OK") { browser.reply(true) }.keyboardShortcut(.defaultAction)
+            }
+            .fileImporter(isPresented: Binding { browser.fileRequest != nil } set: { _ in }, allowedContentTypes: browser.fileRequest?.folders == true ? [.item, .folder] : [.item],
+                          allowsMultipleSelection: browser.fileRequest?.many == true) { result in
+                browser.pick(((try? result.get()) ?? []).compactMap(Self.copy))
+            } onCancellation: { browser.pick([]) }
+            .background {
+                // To filvinduer på samme visning ophæver hinanden, så det andet får sin egen
+                Color.clear.fileExporter(isPresented: Binding { browser.file != nil } set: { _ in }, document: browser.file, contentTypes: [browser.file?.type ?? .data], defaultFilename: browser.file?.name) {
+                    browser.saved($0)
+                } onCancellation: { browser.dropFile() }
+            }
+    }
+
+    /// Adgangen til en valgt fil gælder kun her. WebKit læser den senere og får derfor en kopi, som systemet selv rydder op.
+    private static func copy(_ url: URL) -> URL? {
+        let open = url.startAccessingSecurityScopedResource()
+        defer { if open { url.stopAccessingSecurityScopedResource() } }
+        let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory), to = dir.appending(path: url.lastPathComponent)
+        do {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try FileManager.default.copyItem(at: url, to: to)
+            return to
+        } catch { return nil }
+    }
+}

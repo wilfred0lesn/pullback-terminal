@@ -411,3 +411,34 @@ func board(signals: Section<[SignalToday]> = .ok([]), positions: Section<[Positi
         T.equal(AlertLog(defaults: d).unseen([a, b]), [b])
     }
 }
+
+// MARK: Webvisningens adresser
+
+@MainActor func webRuleTests() async {
+    await T.run("webvisning: egen vært, andre værter og login") {
+        let base = URL(string: "https://terminal.test")!
+        func d(_ s: String, main: Bool = true) -> WebRules.Decision { WebRules.decide(URL(string: s), base: base, mainFrame: main) }
+        for s in ["https://terminal.test/lab", "https://terminal.test:443/", "https://TERMINAL.test/kant?x=1#y"] { T.equal(d(s), .allow, s) }
+        for s in ["https://terminal.test/login", "https://terminal.test/register", "https://terminal.test/login?next=/lab"] { T.equal(d(s), .login, s) }
+        for s in ["http://terminal.test/", "https://terminal.test:8443/", "https://terminal.test.evil.test/", "https://evil.test/login", "https://sub.terminal.test/"] { T.equal(d(s), .external, s) }
+        for s in ["https://bob:x@terminal.test/", "javascript:alert(1)", "file:///etc/hosts", "data:text/html,x", "about:blank", "mailto:x@y.test"] { T.equal(d(s), .block, s) }
+        T.equal(WebRules.decide(nil, base: base, mainFrame: true), .block)
+    }
+    await T.run("webvisning: indlejrede rammer") {
+        let base = URL(string: "https://terminal.test")!
+        func d(_ s: String) -> WebRules.Decision { WebRules.decide(URL(string: s), base: base, mainFrame: false) }
+        for s in ["about:blank", "about:srcdoc", "https://www.youtube-nocookie.com/embed/x", "https://terminal.test/login"] { T.equal(d(s), .allow, s) }
+        for s in ["https://www.youtube.com/embed/x", "http://www.youtube-nocookie.com/", "https://evil.test/", "about:config"] { T.equal(d(s), .block, s) }
+    }
+    await T.run("webvisning: filer og samme side") {
+        let base = URL(string: "https://terminal.test")!
+        func may(_ s: String) -> Bool { WebRules.mayDownload(URL(string: s), base: base) }
+        T.check(may("blob:https://terminal.test/abc") && may("https://terminal.test/x.csv"), "egne filer")
+        T.check(!may("blob:https://evil.test/abc") && !may("https://evil.test/x.csv") && !may("data:text/csv,a"), "andres filer")
+        func same(_ a: String, _ b: String) -> Bool { WebRules.samePage(URL(string: a), URL(string: b)) }
+        T.check(same("https://terminal.test/a#x", "https://terminal.test/a") && !same("https://terminal.test/a", "https://terminal.test/b"), "samme side")
+        T.check(!WebRules.samePage(nil, nil), "ukendt adresse er ikke samme side")
+        T.equal(WebRules.fileName("../../x/trades 2026.csv"), "trades 2026.csv")
+        for s in [nil, "", " ", "/", ".zshrc", "a/.."] { T.equal(WebRules.fileName(s), "file", s ?? "nil") }
+    }
+}
