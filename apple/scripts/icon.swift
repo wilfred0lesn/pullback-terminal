@@ -1,14 +1,8 @@
-// Tegner app-ikonet: flyet i knoglehvid over én skarp kam på sort. Afstanden mellem dem er ideen (se DESIGN.md).
-// Brug: icon <ud.png> <master|mac|small>
-//   master  1024 px, fyldt og uden alfa (iOS runder selv hjørnerne)
-//   mac     1024 px med macOS' faste plade (824 px) og margin
-//   small   som mac, men med tykkere kam og større fly, til 16 og 32 px
+// Tegner lagene til app-ikonet: flyet i knoglehvid, gulvet i orange og én skarp kam på sort. Afstanden mellem dem er ideen (se DESIGN.md).
+// Brug: icon apple/icon/AppIcon.icon   (skriver Assets/*.svg). icon.json ved siden af styrer rækkefølge og bund og kan åbnes i Icon Composer.
 import AppKit
 
-let out = CommandLine.arguments[1], mode = CommandLine.arguments[2]
-let master = mode == "master", small = mode == "small"
-let bone = CGColor(srgbRed: 0xED / 255, green: 0xE6 / 255, blue: 0xD6 / 255, alpha: 1)
-let black = CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 1)
+let out = CommandLine.arguments[1]
 
 func P(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x, y: y) }
 
@@ -30,39 +24,35 @@ func aircraft(center: CGPoint, size: Double, degrees: Double) -> CGPath {
     return wing.copy(using: &up)!.union(wing.copy(using: &down)!)
 }
 
-let info = master ? CGImageAlphaInfo.noneSkipLast : .premultipliedLast
-let c = CGContext(data: nil, width: 1024, height: 1024, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: info.rawValue)!
-let plate = master ? CGRect(x: 0, y: 0, width: 1024, height: 1024) : CGRect(x: 100, y: 100, width: 824, height: 824)
-c.saveGState()
-c.addPath(master ? CGPath(rect: plate, transform: nil) : CGPath(roundedRect: plate, cornerWidth: 185, cornerHeight: 185, transform: nil))
-c.clip()
-c.setFillColor(black)
-c.fill(plate)
-c.translateBy(x: plate.minX, y: plate.minY)
-c.scaleBy(x: plate.width / 1024, y: plate.height / 1024)
-
-c.setStrokeColor(bone)
-c.setLineJoin(.miter)
-if small {
-    c.setLineWidth(56)
-    c.addLines(between: [P(-40, 90), P(400, 130), P(700, 330), P(850, 140), P(1064, 90)])
-} else {
-    c.setLineWidth(22)
-    c.move(to: P(-40, 120))
-    c.addCurve(to: P(700, 400), control1: P(330, 140), control2: P(590, 220))
-    c.addCurve(to: P(1064, 90), control1: P(770, 230), control2: P(900, 130))
+/// Kammen fra kant til kant, og hvor dens spids ender
+func ridge() -> CGPath {
+    let p = CGMutablePath()
+    p.move(to: P(-40, 120))
+    p.addCurve(to: P(700, 400), control1: P(330, 140), control2: P(590, 220))
+    p.addCurve(to: P(1064, 90), control1: P(770, 230), control2: P(900, 130))
+    return p.copy(strokingWithWidth: 22, lineCap: .butt, lineJoin: .miter, miterLimit: 10)
 }
-c.strokePath()
-c.setFillColor(bone)
-c.addPath(small ? aircraft(center: P(515, 730), size: 184, degrees: 23) : aircraft(center: P(492, 735), size: 162, degrees: 23))
-c.fillPath()
-c.restoreGState()
 
-if !master {
-    // Tynd kant, så den sorte plade kan ses på en mørk Dock
-    c.addPath(CGPath(roundedRect: plate.insetBy(dx: 2, dy: 2), cornerWidth: 183, cornerHeight: 183, transform: nil))
-    c.setStrokeColor(CGColor(srgbRed: 0.24, green: 0.23, blue: 0.21, alpha: 1))
-    c.setLineWidth(4)
-    c.strokePath()
+// Kun udfyldte flader, så lagene ser ens ud i alle systemets udgaver (lys, mørk, tonet, klar)
+func svg(_ path: CGPath, _ color: String) -> String {
+    // SVG tæller nedad
+    var flip = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: 1024)
+    var d = ""
+    path.copy(using: &flip)!.applyWithBlock { e in
+        let n = [CGPathElementType.moveToPoint: 1, .addLineToPoint: 1, .addQuadCurveToPoint: 2, .addCurveToPoint: 3][e.pointee.type] ?? 0
+        let points = (0..<n).map { String(format: "%.2f %.2f", e.pointee.points[$0].x, e.pointee.points[$0].y) }.joined(separator: " ")
+        d += [CGPathElementType.moveToPoint: "M", .addLineToPoint: "L", .addQuadCurveToPoint: "Q", .addCurveToPoint: "C"][e.pointee.type].map { $0 + points } ?? "Z"
+    }
+    return "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1024\" height=\"1024\" viewBox=\"0 0 1024 1024\"><path fill=\"\(color)\" d=\"\(d)\"/></svg>\n"
 }
-try! NSBitmapImageRep(cgImage: c.makeImage()!).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: out))
+// Gulvstregen fylder også, så landet ligger lavere end i det gamle ikon, og flyet får luft under sig
+var lower = CGAffineTransform(translationX: 0, y: -70)
+let land = ridge().copy(using: &lower)!
+// Gulvet ligger præcis på toppen af bjerget, som i figuren
+let summit = land.boundingBoxOfPath.maxY
+let floor = CGPath(rect: CGRect(x: -40, y: summit - 9, width: 1104, height: 18), transform: nil)
+let assets = URL(fileURLWithPath: out).appendingPathComponent("Assets")
+try! FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
+for (name, art) in [("terrain", svg(land, "#EDE6D6")), ("floor", svg(floor, "#FF5A1F")), ("aircraft", svg(aircraft(center: P(500, 715), size: 152, degrees: 23), "#EDE6D6"))] {
+    try! art.write(to: assets.appendingPathComponent(name + ".svg"), atomically: true, encoding: .utf8)
+}
