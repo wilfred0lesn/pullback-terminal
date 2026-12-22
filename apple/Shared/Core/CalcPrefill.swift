@@ -45,9 +45,11 @@ enum CalcPrefill {
 
     /// Uden tusindpunktum, så teksten kan rettes direkte
     static func plain(_ x: Double) -> String { Fmt.number(x, digits: x == x.rounded() ? 0 : 2, grouped: false) }
-}
 
-extension DashboardAccount {
-    /// Dagens grænse eller gulvet er nået: ingen nye handler på kontoen
-    var limitReached: Bool { limits.value.map { min($0.dailyLossRoomUsd, $0.maxLossRoomUsd) <= 0 } ?? false }
+    /// Der står noget i feltet, men det er ikke et tal, der kan regnes med
+    static func unreadable(_ text: String, money: Bool, zero: Bool = false) -> Bool {
+        guard text.contains(where: { !$0.isWhitespace }) else { return false }
+        guard let x = money ? Fmt.parseMoney(text) : Fmt.parse(text) else { return true }
+        return zero ? x < 0 : x <= 0
+    }
 }

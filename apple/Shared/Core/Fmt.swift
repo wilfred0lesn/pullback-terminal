@@ -41,6 +41,11 @@ enum Fmt {
 
     /// 9110.65 → "$9,110.65"
     static func usd(_ x: Double?, digits: Int = 2) -> String { dollars(x, digits, plus: false) }
+    /// Beløb til visning: hele beløb vises uden ".00". Er der cent, vises de altid.
+    static func money(_ x: Double?, plus: Bool = false) -> String {
+        let whole = x.map { abs($0 - $0.rounded()) < 0.005 } ?? false
+        return plus ? signedUsd(x, digits: whole ? 0 : 2) : usd(x, digits: whole ? 0 : 2)
+    }
     /// 12.5 → "+$12.50"
     static func signedUsd(_ x: Double?, digits: Int = 2) -> String { dollars(x, digits, plus: true) }
     /// Tallet ER procent: 2.2 → "2.2%" med digits: 1. Brug `share` til andele 0–1.

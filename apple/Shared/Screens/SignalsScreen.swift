@@ -53,7 +53,7 @@ struct SignalsScreen: View {
         guard mine.count == all.count else {
             return Verdict(word: "Check", sentence: "The server has not sized \(many ? "all the signals" : "the signal") for \(name).", urgent: true)
         }
-        let take = mine.filter(\.canTake).count, taken = mine.filter(\.taken).count, skip = mine.count - take - taken
+        let take = all.filter { account?.canTake($0) ?? false }.count, taken = mine.filter(\.taken).count, skip = mine.count - take - taken
         let done = taken == 0 ? "" : taken == 1 ? " One is already taken." : " \(taken) are already taken."
         if take > 0 {
             let more = skip == 0 ? "" : skip == 1 ? " Skip the other one." : " Skip the other \(skip)."

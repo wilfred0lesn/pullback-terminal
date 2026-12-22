@@ -269,11 +269,82 @@ struct Golden: Decodable {
         T.equal(CalcPrefill.text(mine, account: "b", server: 40), "40")
         T.equal(CalcPrefill.text(mine, account: "b", server: nil), "")
     }
+    await T.run("beregner: komma som decimaltegn") {
+        // Det danske talfelt på iPhone har kun komma
+        func lots(_ entry: String, _ pips: String, _ risk: String, _ balance: String, _ lost: String) -> LotCalc.Result? {
+            guard let e = Fmt.parse(entry), let p = Fmt.parse(pips), let r = Fmt.parseMoney(risk), let b = Fmt.parseMoney(balance), let l = Fmt.parseMoney(lost) else { return nil }
+            return LotCalc.calc(.init(sym: "EURUSD", side: 1, entry: e, stopPips: p, riskUsd: r, usdPerUnit: 1, balance: b, acctSize: 10000, lostToday: l))
+        }
+        let dot = lots("1.08500", "78.5", "126.25", "9640.50", "78.25")
+        T.check(dot != nil, "punktum")
+        T.equal(lots("1,08500", "78,5", "126,25", "9640,50", "78,25"), dot, "komma")
+        T.equal(lots("1,08500", "78,5", "126,25", "9.640,50", "78,25"), dot, "dansk med tusindpunktum")
+        T.equal(Fmt.parse("1.085,00"), 1085, "dansk læsning: et tusind og 85")
+        T.equal(Fmt.parseMoney("1.085,00"), 1085)
+        T.equal(Fmt.parse("154,320"), 154.32, "en kurs med tre decimaler er ikke 154 tusind")
+        for s in ["1.0.85", "1,0,85", "1.08,500", "10.85,00", "1,085.00,5", "1..085", "1,,085"] {
+            T.check(Fmt.parse(s) == nil && Fmt.parseMoney(s) == nil, "\(s) skal afvises")
+            T.check(CalcPrefill.unreadable(s, money: false) && CalcPrefill.unreadable(s, money: true), "\(s) skal give en besked")
+        }
+        T.check(!CalcPrefill.unreadable("", money: true) && !CalcPrefill.unreadable("1,085", money: false), "tomt og gyldigt giver ingen besked")
+        T.check(CalcPrefill.unreadable("0", money: false) && !CalcPrefill.unreadable("0", money: true, zero: true) && CalcPrefill.unreadable("-5", money: true, zero: true), "0 er kun gyldigt som dagens tab")
+    }
     await T.run("grænsen er nået ved præcis nul") {
         T.check(account("a", .ok(limits(value: 9140))).limitReached, "dagens grænse")
         T.check(account("a", .ok(limits(start: 9100, value: 9000))).limitReached, "gulvet")
         T.check(!account("a", .ok(limits(value: 9141))).limitReached, "1 $ tilbage")
         T.check(!account("a", .error(code: "internal", message: "x")).limitReached, "ukendt er ikke nået")
+    }
+}
+
+/// Dommen med to konti: A er valgt, B er den anden
+@MainActor func verdictTests() async {
+    let now = Date(timeIntervalSince1970: 1_797_900_000), d = DemoData.dashboard(now: now)
+    func account(_ name: String, positions: [PositionItem] = [], room: Double = 500, signals: [AccountSignal] = []) -> DashboardAccount {
+        let l = LossLimits(dayStartBalanceUsd: 9640, dayStartDk: "23.00", currentValueUsd: 9140 + room, dailyLossLimitUsd: 500, dailyLossFloorUsd: 9140, dailyLossRoomUsd: room, maxLossFloorUsd: 9000,
+                           maxLossRoomUsd: 140 + room, openRiskUsd: 0, dailyLossRoomAtStopsUsd: room, maxLossRoomAtStopsUsd: 140 + room, includesFloating: false, captions: [])
+        return DashboardAccount(id: name.lowercased(), name: name, phase: "", accType: "", buffer: .error(code: "internal", message: "x"), limits: .ok(l), pass: .error(code: "internal", message: "x"), positions: .ok(positions), signals: .ok(signals))
+    }
+    func verdict(_ accounts: [DashboardAccount], selected: Int = 0, signals: [SignalToday] = [], updated: Date? = nil) -> Verdict {
+        let board = Dashboard(version: 1, asOf: d.asOf, freshness: d.freshness, session: d.session, signals: .ok(signals), accounts: .ok(accounts))
+        return .make(Todo.items(board, mt5: nil, updated: updated ?? now, now: now), accounts: accounts, selected: accounts[selected], session: d.session.value)
+    }
+    let held = position("1", "hold"), exit = position("2", "exit", "Close krydsede SMA7")
+
+    await T.run("dommen: handlen er på den anden konto") {
+        let pair = [account("A"), account("B", positions: [held])]
+        T.equal(verdict(pair).word, "Wait")
+        T.equal(verdict(pair).sentence, "No trades open on A. One is open on B. Nothing to do before the close.")
+        T.check(!verdict(pair).urgent, "rolig")
+        T.equal(verdict(pair, selected: 1).word, "Hold")
+        T.equal(verdict(pair, selected: 1).sentence, "One trade is open on B. Nothing to do before the close.")
+        let both = [account("A", positions: [held]), account("B", positions: [position("3", "hold"), position("4", "hold")])]
+        T.equal(verdict(both).sentence, "One trade is open on A. Two are open on B. Nothing to do before the close.")
+        T.equal(verdict([account("A"), account("B")]).sentence, "No trades are open, and there are no new signals.")
+        T.equal(verdict([account("A", positions: [held])]).sentence, "One trade is open. Nothing to do before the close.", "én konto nævnes ikke")
+    }
+    await T.run("dommen: den anden konto skal lukke en handel") {
+        let v = verdict([account("A", positions: [held]), account("B", positions: [exit])])
+        T.equal(v.word, "Close")
+        T.equal(v.sentence, "Close USDJPY, 0.20 lots sold on B. The price closed across its 7-day average.")
+        T.check(v.urgent, "kræver noget nu")
+    }
+    await T.run("dommen: grænsen er nået på den anden konto") {
+        let pair = [account("A", positions: [exit]), account("B", room: -60)]
+        let v = verdict(pair)
+        T.equal(v.word, "Stop")
+        T.equal(v.sentence, "The daily loss limit is reached on B. The account is at $9,080. The limit is $9,140.")
+        T.equal(v.more.map(\.title), ["Close USDJPY, 0.20 lots sold on A"], "lukningen på den valgte konto er stadig med")
+        T.equal(verdict(pair, updated: now.addingTimeInterval(-301)).word, "Check", "gamle tal går forud")
+    }
+    await T.run("signaler kan ikke tages på en konto, der har nået grænsen") {
+        let s = signal("EURUSD"), size = AccountSignal(sym: "EURUSD", side: 1, lots: 0.16, riskUsd: 100, sizingOk: true, taken: false, clash: nil, gapAdjusted: false, rank: 1)
+        let free = account("A", signals: [size]), stopped = account("B", room: 0, signals: [size])
+        T.check(free.canTake(s) && !stopped.canTake(s), "kun A")
+        T.equal(verdict([free], signals: [s]).word, "Buy")
+        let v = verdict([stopped], signals: [s])
+        T.equal(v.word, "Stop")
+        T.equal(v.more.map(\.title), ["Skip the EURUSD signal"])
     }
 }
 

@@ -118,7 +118,16 @@ private struct Plan: Equatable {
     var column: CGFloat { (compact ? 78 : wide ? 150 : 104) * unit }
     var end: CGFloat { size.width - column }
     var planeX: CGFloat { (size.width * (wide ? 0.32 : 0.30)).rounded() }
-    var topY: CGFloat { compact ? 12 : wide ? 44 : 34 * unit }
+    var topY: CGFloat { compact ? 12 : wide ? 44 : (chance.count > 1 ? 50 : 34) * unit }
+    var chanceSize: CGFloat { (wide ? 15 : 12) * unit }
+    /// Teksten om chancen. Når den ellers ville løbe ind i beløbene, deles den ved kommaet.
+    var chance: [String] {
+        guard !compact, let text = a.chance else { return [] }
+        let font = CTFontCreateUIFontForLanguage(.emphasizedSystem, chanceSize, nil) ?? CTFontCreateWithName("Helvetica-Bold" as CFString, chanceSize, nil)
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font]))
+        guard CTLineGetTypographicBounds(line, nil, nil, nil) > end + 6 - inset, let cut = text.range(of: ", ") else { return [text] }
+        return [String(text[..<cut.lowerBound]) + ",", String(text[cut.upperBound...])]
+    }
     var floorY: CGFloat { (size.height * (compact ? 0.74 : wide ? 0.68 : 0.70)).rounded() }
     /// Beløbet øverst i figuren. Uden mål er der luft over flyet, så vejene kan ses.
     var top: Double {
@@ -284,8 +293,10 @@ private struct Flight: View, Animatable, Equatable {
             c.draw(Text(m.name).font(.system(size: small, weight: .medium)).foregroundStyle(m.color == QS.bone ? QS.dim : m.color), at: CGPoint(x: x, y: spot + big / 2 + 0.5), anchor: .leading)
         }
 
-        if !plan.compact, let text = a.chance, !old, !a.broken {
-            c.draw(Text(text).font(.system(size: (plan.wide ? 15 : 12) * u, weight: .semibold)).monospacedDigit().foregroundStyle(QS.bone), at: CGPoint(x: plan.inset, y: plan.topY - (plan.wide ? 18 : 15)), anchor: .leading)
+        if !old, !a.broken {
+            for (k, text) in plan.chance.reversed().enumerated() {
+                c.draw(Text(text).font(.system(size: plan.chanceSize, weight: .semibold)).monospacedDigit().foregroundStyle(QS.bone), at: CGPoint(x: plan.inset, y: plan.topY - (plan.wide ? 18 : 15 * u) - CGFloat(k) * plan.chanceSize * 1.25), anchor: .leading)
+            }
         }
     }
 

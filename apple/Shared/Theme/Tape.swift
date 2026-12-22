@@ -122,7 +122,8 @@ struct TapeLabels: Layout {
         for row in rows {
             var from: CGFloat = 0
             for i in row {
-                let ideal = CGFloat(subs[i][Spot.self]) * width - sizes[i].width / 2
+                // På flere linjer kan de ikke stå under deres mærke alligevel. Så står de lige til venstre.
+                let ideal = rows.count > 1 ? 0 : CGFloat(subs[i][Spot.self]) * width - sizes[i].width / 2
                 points[i] = CGPoint(x: max(from, ideal), y: y)
                 from = points[i].x + sizes[i].width + gap
             }

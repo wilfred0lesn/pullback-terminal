@@ -10,21 +10,20 @@ struct PositionRow: View {
     var body: some View {
         let p = position, wide = room != .narrow
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 9) {
-                Text(p.sym).qsVoice(wide ? 26 : 20).fixedSize()
-                Text("\(p.side >= 0 ? "Bought" : "Sold") \(Fmt.lots(p.lots))").qsText(wide ? 15 : 13, .medium).foregroundStyle(QS.side(p.side)).fixedSize()
-                Spacer(minLength: 4)
+            TradeHead(sym: p.sym, size: wide ? 26 : 20, account: account) {
+                Text("\(p.side >= 0 ? "Bought" : "Sold") \(Fmt.lots(p.lots))").qsText(wide ? 15 : 13, .medium).foregroundStyle(QS.side(p.side))
+            } value: {
                 if let pnl = p.pnlUsd {
-                    Text(QS.money(pnl, plus: true)).qsText(wide ? 26 : 20, .bold).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(QS.money(pnl, plus: true)).qsText(wide ? 26 : 20, .bold).fixedSize()
                 } else {
-                    Text("No price now").qsText(13, .medium).foregroundStyle(QS.dim)
+                    Text("No price now").qsText(13, .medium).foregroundStyle(QS.dim).fixedSize()
                 }
             }
             TradeTape(side: p.side, digits: Pairs.digits(p.sym), stop: p.stopPx, entry: p.entryPx, now: p.nowPx)
             // Skal handlen lukkes, eller sker det måske ved close, står grunden allerede i sætningerne øverst
             let why = p.status == "hold" && !p.exitAtClose ? ServerText.english(p.why) : ""
-            if !why.isEmpty || account != nil {
-                Text([account.map { "On \($0)." }, why].compactMap { $0 }.joined(separator: " ")).qsText(13, .medium).foregroundStyle(QS.dim).fixedSize(horizontal: false, vertical: true)
+            if !why.isEmpty {
+                Text(why).qsText(13, .medium).foregroundStyle(QS.dim).fixedSize(horizontal: false, vertical: true)
             }
         }
         .accessibilityElement(children: .combine)
@@ -36,23 +35,24 @@ struct SignalRow: View {
     let account: DashboardAccount?
     /// På Signaler er lots det største tal, fordi det er det, der skal tastes i MT5
     var large = false
+    /// Skriv kontoens navn, når signalet er til en anden konto end den valgte
+    var named = false
     @Environment(\.qsRoom) private var room
 
     private var mine: AccountSignal? { account?.signals.value?.first { $0.sym == signal.sym && $0.side == signal.side } }
 
     var body: some View {
         let s = signal, m = mine, wide = room != .narrow
-        let usable = m?.canTake == true && account?.limitReached != true
+        let usable = account?.canTake(s) ?? false
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 9) {
-                Text(s.sym).qsVoice(large ? (wide ? 34 : 26) : wide ? 26 : 20).fixedSize()
-                Text(Fmt.side(s.side)).qsText(large || wide ? 15 : 13, .medium).foregroundStyle(QS.side(s.side)).fixedSize()
-                Spacer(minLength: 4)
+            TradeHead(sym: s.sym, size: large ? (wide ? 34 : 26) : wide ? 26 : 20, account: named ? account?.name : nil) {
+                Text(Fmt.side(s.side)).qsText(large || wide ? 15 : 13, .medium).foregroundStyle(QS.side(s.side))
+            } value: {
                 if let m, m.sizingOk {
-                    Text(Fmt.lots(m.lots)).qsText(large && usable ? (wide ? 52 : 40) : wide ? 26 : 20, .bold).foregroundStyle(usable ? QS.bone : QS.dim).lineLimit(1).minimumScaleFactor(0.7)
-                    Text("lots").qsText(13, .medium).foregroundStyle(QS.dim)
+                    Text(Fmt.lots(m.lots)).qsText(large && usable ? (wide ? 52 : 40) : wide ? 26 : 20, .bold).foregroundStyle(usable ? QS.bone : QS.dim).fixedSize()
+                    Text("lots").qsText(13, .medium).foregroundStyle(QS.dim).fixedSize()
                 } else {
-                    Text("No lots").qsText(13, .medium).foregroundStyle(QS.dim)
+                    Text("No lots").qsText(13, .medium).foregroundStyle(QS.dim).fixedSize()
                 }
             }
             TradeTape(side: s.side, digits: s.digits, stop: s.stop, entry: s.entryRef, exit: s.tpZone, held: false)
@@ -73,8 +73,42 @@ struct SignalRow: View {
     }
 }
 
-extension AccountSignal {
-    var canTake: Bool { !taken && sizingOk && clash == nil }
+/// Parnavnet, retningen og tallet. Er der ikke plads på én linje, fx ved meget stor tekst, får tallet sin egen: det må aldrig blive kortet af.
+private struct TradeHead<Side: View, Value: View>: View {
+    let sym: String
+    let size: CGFloat
+    /// Står kun, når handlen er på en anden konto end den valgte
+    let account: String?
+    @ViewBuilder let side: Side
+    @ViewBuilder let value: Value
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 9) {
+                    Text(sym).qsVoice(size).fixedSize()
+                    side.fixedSize()
+                    Spacer(minLength: 12)
+                    value
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .firstTextBaseline, spacing: 9) {
+                        Text(sym).qsVoice(size).fixedSize()
+                        side.fixedSize()
+                    }
+                    number
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(sym).qsVoice(size)
+                    side
+                    number
+                }
+            }
+            if let account { Text("On \(account)").qsText(13, .medium).foregroundStyle(QS.dim) }
+        }
+    }
+
+    private var number: some View { HStack(alignment: .firstTextBaseline, spacing: 9) { value } }
 }
 
 extension [SignalToday] {

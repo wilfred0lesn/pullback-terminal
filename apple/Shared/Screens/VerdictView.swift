@@ -1,39 +1,7 @@
-// Dommen: ét ord og én sætning om, hvad du skal gøre nu. Bygger på de samme regler som Todo.
+// Dommen på skærmen: ordet, sætningen og det øvrige, der skal gøres.
 import SwiftUI
 
-struct Verdict: Equatable {
-    let word: String
-    /// Præcis hvad og hvorfor
-    let sentence: String
-    /// Kræver noget af dig nu
-    var urgent = false
-    /// Det øvrige, vigtigste først
-    var more: [TodoItem] = []
-
-    /// nil = der er ikke hentet tal endnu
-    @MainActor static func now(_ model: AppModel, now: Date) -> Verdict? {
-        guard let d = model.dashboard else { return nil }
-        return make(Todo.items(model, now: now), open: (d.accounts.value ?? []).reduce(0) { $0 + ($1.positions.value?.count ?? 0) }, session: d.session.value)
-    }
-
-    static func make(_ items: [TodoItem], open: Int, session: SessionInfo?) -> Verdict {
-        // Er tallene gamle, kan ingen af de andre råd bruges, før de er hentet igen
-        let first = items.first { $0.id == Todo.oldID } ?? items.first(where: \.reached) ?? items.first { $0.kind != .skip && $0.kind != .soon }
-        guard let i = first else {
-            let end = session?.activeRollover != nil ? "during rollover" : session?.marketOpen == false ? "while the market is closed" : "before the close"
-            if open > 0 { return Verdict(word: "Hold", sentence: "\(open == 1 ? "One trade is" : "\(["Two", "Three", "Four", "Five"].dropFirst(open - 2).first ?? "\(open)") trades are") open. Nothing to do \(end).", more: items) }
-            return Verdict(word: "Wait", sentence: items.contains { $0.kind == .skip } ? "No trades are open, and no signal is worth taking." : "No trades are open, and there are no new signals.", more: items)
-        }
-        let word = switch i.kind {
-        case .close: i.checksStop ? "Check" : "Close"
-        case .signal(let side): Fmt.side(side)
-        case .limit where i.reached: "Stop"
-        default: "Check"
-        }
-        let signal = if case .signal = i.kind { true } else { false }
-        return Verdict(word: word, sentence: "\(i.title). \(i.detail)", urgent: !signal, more: items.filter { $0.id != i.id })
-    }
-
+extension Verdict {
     var color: Color { urgent ? QS.orange : word == Fmt.side(-1) ? QS.ice : QS.bone }
 }
 
@@ -113,5 +81,16 @@ struct VerdictWord: View {
             .frame(height: size * 0.74)
             .padding(.bottom, verdict.word.contains { "yp".contains($0) } ? size * 0.16 : 0)
             .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Skallen kan sætte den, så knapper på Overblik skifter skærm. Uden den vises knapperne ikke.
+private struct OpenScreenKey: EnvironmentKey {
+    static let defaultValue: (@MainActor @Sendable (Screen) -> Void)? = nil
+}
+extension EnvironmentValues {
+    var openScreen: (@MainActor @Sendable (Screen) -> Void)? {
+        get { self[OpenScreenKey.self] }
+        set { self[OpenScreenKey.self] = newValue }
     }
 }

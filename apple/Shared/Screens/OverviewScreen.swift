@@ -3,6 +3,7 @@ import SwiftUI
 
 struct OverviewScreen: View {
     @EnvironmentObject private var model: AppModel
+    @Environment(\.dynamicTypeSize) private var type
     @State private var verdictHeight: CGFloat = 122
     @State private var lightsHeight: CGFloat = 44
 
@@ -42,7 +43,14 @@ struct OverviewScreen: View {
 
     /// Figuren får det, der er tilbage efter dommen, lysene og den første handel, så alle fire kan ses uden at rulle
     private func figure(_ s: CGSize) -> CGFloat {
-        s.width < 620 ? max(270, min(400, s.height - verdictHeight - lightsHeight - 142)) : max(340, min(520, s.height - verdictHeight - max(lightsHeight, 112) - 60))
+        if s.width < 620 {
+            // Med stor tekst skal der alligevel rulles, og beløbene i figuren skal have plads
+            if type >= .xxLarge { return 340 }
+            // På en lav telefon er der kun plads til navnet og resultatet af den første handel
+            let left = s.height - verdictHeight - lightsHeight
+            return left - 142 >= 270 ? min(400, left - 142) : max(200, min(270, left - 74))
+        }
+        return max(340, min(520, s.height - verdictHeight - max(lightsHeight, 112) - 60))
     }
 }
 
@@ -79,31 +87,36 @@ private struct Trades: View {
     @Environment(\.openScreen) private var open
 
     private enum Item: Identifiable {
-        case signal(SignalToday), position(PositionItem, account: String?)
+        case signal(SignalToday, DashboardAccount?, other: Bool), position(PositionItem, account: String?)
         var id: String {
             switch self {
-            case .signal(let s): "signal-\(s.id)"
+            case .signal(let s, _, _): "signal-\(s.id)"
             case .position(let p, let a): "position-\(a ?? "")-\(p.id)"
             }
         }
     }
 
-    /// Signaler der kan tages, kontoens handler, og det andre konti skal have lukket
+    /// Signaler der kan tages på en konto, og alle åbne handler. Det, der kræver noget, står først, ellers den valgte kontos.
     private var items: [Item] {
-        let take = account?.limitReached == true ? [] : (d.signals.value ?? []).ranked(for: account).filter { s in account?.signals.value?.contains { $0.sym == s.sym && $0.side == s.side && $0.canTake } ?? false }
-        let mine = account?.positions.value ?? []
-        let others = (d.accounts.value ?? []).filter { $0.id != account?.id }.flatMap { a in (a.positions.value ?? []).filter { $0.status != "hold" }.map { Item.position($0, account: a.name) } }
-        return take.map(Item.signal) + mine.filter { $0.status != "hold" }.map { .position($0, account: nil) } + others + mine.filter { $0.status == "hold" }.map { .position($0, account: nil) }
+        let others = (d.accounts.value ?? []).filter { $0.id != account?.id }
+        let signals = (d.signals.value ?? []).ranked(for: account).compactMap { s -> Item? in
+            if account?.canTake(s) == true { return .signal(s, account, other: false) }
+            return others.first { $0.canTake(s) }.map { .signal(s, $0, other: true) }
+        }
+        let mine = (account?.positions.value ?? []).map { ($0, String?.none) }, rest = others.flatMap { a in (a.positions.value ?? []).map { ($0, Optional(a.name)) } }
+        let trades = mine + rest
+        return trades.filter { $0.0.status != "hold" }.map { .position($0.0, account: $0.1) } + signals + trades.filter { $0.0.status == "hold" }.map { .position($0.0, account: $0.1) }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 26) {
             ForEach(items) { i in
                 switch i {
-                case .signal(let s):
+                case .signal(let s, let a, let other):
+                    let row = SignalRow(signal: s, account: a, named: other)
                     if let open {
-                        Button { open(.signals) } label: { SignalRow(signal: s, account: account) }.buttonStyle(PressStyle()).accessibilityHint("Opens Signals")
-                    } else { SignalRow(signal: s, account: account) }
+                        Button { open(.signals) } label: { row }.buttonStyle(PressStyle()).accessibilityHint("Opens Signals")
+                    } else { row }
                 case .position(let p, let name): PositionRow(position: p, account: name)
                 }
             }

@@ -1,5 +1,5 @@
 // Hvad der skal gøres nu. Rene funktioner: læser kun det serveren har beregnet, og siger til når noget ikke kan ses.
-import SwiftUI
+import Foundation
 
 struct TodoItem: Identifiable, Equatable {
     enum Kind: Equatable {
@@ -50,19 +50,19 @@ enum Todo {
         var close: [TodoItem] = [], limit: [TodoItem] = [], soon: [TodoItem] = [], unknown: [TodoItem] = []
 
         for a in accounts {
-            let on = many ? "\(a.name). " : ""
+            let on = many ? " on \(a.name)" : ""
             for p in a.positions.value ?? [] {
                 if p.status != "hold" {
                     let verb = p.status == "stop" ? "Check stop on" : "Close"
-                    close.append(.init(id: "close-\(a.id)-\(p.id)", kind: .close, title: "\(verb) \(p.sym), \(Fmt.lots(p.lots)) lots \(p.side >= 0 ? "bought" : "sold")",
-                                       detail: on + sentence(ServerText.english(p.why)), screen: .overview, checksStop: p.status == "stop"))
+                    close.append(.init(id: "close-\(a.id)-\(p.id)", kind: .close, title: "\(verb) \(p.sym), \(Fmt.lots(p.lots)) lots \(p.side >= 0 ? "bought" : "sold")\(on)",
+                                       detail: sentence(ServerText.english(p.why)), screen: .overview, checksStop: p.status == "stop"))
                 } else if p.exitAtClose {
-                    soon.append(.init(id: "soon-\(a.id)-\(p.id)", kind: .soon, title: "\(p.sym) may exit at the close", detail: on + ServerText.english(p.why), screen: .overview))
+                    soon.append(.init(id: "soon-\(a.id)-\(p.id)", kind: .soon, title: "\(p.sym) may exit at the close\(on)", detail: sentence(ServerText.english(p.why)), screen: .overview))
                 }
             }
             if let l = a.limits.value, let i = limitItem(l, a, on) { limit.append(i) }
             if a.positions.isError {
-                unknown.append(.init(id: "pos-\(a.id)", kind: .unknown, title: "Positions unavailable", detail: on + (a.positions.text ?? ""), screen: .accounts))
+                unknown.append(.init(id: "pos-\(a.id)", kind: .unknown, title: "Positions unavailable\(on)", detail: (a.positions.text ?? ""), screen: .accounts))
             }
         }
         if d.accounts.isError { unknown.append(.init(id: "accounts", kind: .unknown, title: "Accounts unavailable", detail: d.accounts.text ?? "")) }
@@ -111,10 +111,10 @@ enum Todo {
     private static func limitItem(_ l: LossLimits, _ a: DashboardAccount, _ on: String) -> TodoItem? {
         let daily = l.dailyLossRoomUsd <= l.maxLossRoomUsd, name = daily ? "daily loss limit" : "maximum loss limit"
         if a.limitReached {
-            return .init(id: limitID(a), kind: .limit, title: "The \(name) is reached", detail: "\(on)The account is at \(QS.money(l.currentValueUsd)). The limit is \(QS.money(daily ? l.dailyLossFloorUsd : l.maxLossFloorUsd)).", screen: .accounts, reached: true)
+            return .init(id: limitID(a), kind: .limit, title: "The \(name) is reached\(on)", detail: "The account is at \(Fmt.money(l.currentValueUsd)). The limit is \(Fmt.money(daily ? l.dailyLossFloorUsd : l.maxLossFloorUsd)).", screen: .accounts, reached: true)
         }
         if l.openRiskUsd > 0, min(l.dailyLossRoomAtStopsUsd, l.maxLossRoomAtStopsUsd) <= 0 {
-            return .init(id: limitID(a), kind: .limit, title: "The open stops would break the \(name)", detail: "\(on)There is \(QS.money(min(l.dailyLossRoomUsd, l.maxLossRoomUsd))) of room, and \(QS.money(l.openRiskUsd)) is at risk.", screen: .accounts)
+            return .init(id: limitID(a), kind: .limit, title: "The open stops would break the \(name)\(on)", detail: "There is \(Fmt.money(min(l.dailyLossRoomUsd, l.maxLossRoomUsd))) of room, and \(Fmt.money(l.openRiskUsd)) is at risk.", screen: .accounts)
         }
         return nil
     }
@@ -127,19 +127,17 @@ enum Todo {
         if s.taken { return "Taken." }
         if reached { return "The loss limit is reached." }
         if !s.sizingOk { return "The buffer is too small for the smallest lot." }
-        let size = "\(Fmt.lots(s.lots)) lots, risk \(QS.money(s.riskUsd))."
+        let size = "\(Fmt.lots(s.lots)) lots, risk \(Fmt.money(s.riskUsd))."
         if let c = s.clash { return "You already have a trade the same way in \(c)." }
         return size
     }
 }
 
-/// Skallen kan sætte den, så knapper på Overblik skifter skærm. Uden den vises knapperne ikke.
-private struct OpenScreenKey: EnvironmentKey {
-    static let defaultValue: (@MainActor @Sendable (Screen) -> Void)? = nil
-}
-extension EnvironmentValues {
-    var openScreen: (@MainActor @Sendable (Screen) -> Void)? {
-        get { self[OpenScreenKey.self] }
-        set { self[OpenScreenKey.self] = newValue }
+extension DashboardAccount {
+    /// Dagens grænse eller gulvet er nået: ingen nye handler på kontoen
+    var limitReached: Bool { limits.value.map { min($0.dailyLossRoomUsd, $0.maxLossRoomUsd) <= 0 } ?? false }
+    /// Serveren har fundet en størrelse, og intet taler imod at tage signalet på kontoen
+    func canTake(_ s: SignalToday) -> Bool {
+        !limitReached && signals.value?.contains { $0.sym == s.sym && $0.side == s.side && !$0.taken && $0.sizingOk && $0.clash == nil } == true
     }
 }

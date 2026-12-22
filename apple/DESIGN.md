@@ -30,6 +30,7 @@ Glass exists only in the system's own bars.
 ## The verdict
 One word, taken from the same logic as the to-do list: Stop (the daily limit or the floor is reached), Close, Sell, Buy, Hold (trades open, nothing to do), Wait (no trades, nothing to do), Check (data or MT5 needs a look).
 One sentence below it says exactly what and why. More actions follow as plain sentences, most urgent first.
+Anything that needs action counts for every account and names it. With nothing to do, the sentence is about the selected account and mentions open trades on the others; those trades are shown too.
 
 ## The lights
 A runway of lights shows the trading day. Passed lights are dim, the remaining ones are lit, and the threshold is the close. Remaining lights are bone; they turn orange in the last hour. One light goes out at a time.

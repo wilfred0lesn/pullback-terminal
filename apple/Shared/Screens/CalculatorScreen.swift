@@ -19,6 +19,7 @@ struct CalculatorScreen: View {
     /// Hentningen, der er blevet for gammel, mens skærmen stod åben
     @State private var expired: Date?
     @FocusState private var focus: Field?
+    private static let top = "answer"
 
     private enum Field: Hashable, CaseIterable { case entry, pips, rate, balance, size, risk, lost }
 
@@ -58,25 +59,33 @@ struct CalculatorScreen: View {
     var body: some View {
         GeometryReader { g in
             let narrow = g.size.width < 620
+            // Ved meget stor tekst ville et fast svar dække felterne. Så ruller det med.
+            let pinned = narrow && !type.isAccessibilitySize
             VStack(spacing: 0) {
                 // På iPhone står svaret fast øverst, så det kan ses, mens du taster
-                if narrow {
+                if pinned {
                     answer(g.size.width).padding(.bottom, 14)
                     Hairline()
                 }
-                Page { size in
-                    if !narrow { answer(size.width) }
-                    VStack(alignment: .leading, spacing: 26) {
-                        inputs(narrow ? 2 : size.width < 960 ? 3 : 4)
-                        if let r = result { SpecSheet(items: sheet(r)) }
-                        Text("Check the price in MT5 before you order. Swap and commission are not in the risk at the stop.").qsText(13).foregroundStyle(QS.dim).fixedSize(horizontal: false, vertical: true)
+                ScrollViewReader { scroll in
+                    Page { size in
+                        if !pinned { answer(size.width).id(Self.top) }
+                        VStack(alignment: .leading, spacing: 26) {
+                            inputs(narrow ? 2 : size.width < 960 ? 3 : 4)
+                            if let r = result { SpecSheet(items: sheet(r)) }
+                            Text("Check the price in MT5 before you order. Swap and commission are not in the risk at the stop.").qsText(13).foregroundStyle(QS.dim).fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(.top, narrow ? 16 : 40)
+                        .qsInset()
                     }
-                    .padding(.top, narrow ? 16 : 40)
-                    .qsInset()
+                    #if os(iOS)
+                    .scrollDismissesKeyboard(.interactively)
+                    #endif
+                    // Ruller svaret med, skal det frem igen, når tastaturet lukkes
+                    .onChange(of: focus) { _, now in
+                        if narrow, !pinned, now == nil, result != nil { scroll.scrollTo(Self.top, anchor: .top) }
+                    }
                 }
-                #if os(iOS)
-                .scrollDismissesKeyboard(.interactively)
-                #endif
             }
         }
         .qsScreen(Screen.calculator.title)
@@ -106,7 +115,7 @@ struct CalculatorScreen: View {
         let lots = Verdict(word: r.map { Fmt.lots($0.lots) } ?? "Lots", sentence: "", urgent: r?.status == .breach || r?.status == .tooSmall)
         let word = HStack(alignment: .lastTextBaseline, spacing: 10) {
             VerdictWord(verdict: lots, size: wide ? min(172, width * 0.115) : width * (small ? 0.14 : 0.24)).opacity(r == nil ? 0.5 : 1)
-            if r != nil { Text("lots").qsText(wide ? 26 : 20, .semibold) }
+            if r != nil { Text("lots").qsText(wide ? 26 : 20, .semibold).fixedSize() }
         }
         .accessibilityElement(children: .combine)
         let text = VStack(alignment: .leading, spacing: 4) {
@@ -115,6 +124,8 @@ struct CalculatorScreen: View {
                 Text(Self.verdict(r.status)).qsText(wide ? 20 : 15, .medium).foregroundStyle(bad ? QS.orange : QS.dim)
             } else if let missing {
                 Text(missing).qsText(wide ? 20 : 15, .medium).foregroundStyle(QS.orange)
+            } else if let wrong {
+                Text(wrong).qsText(wide ? 20 : 15, .medium).foregroundStyle(QS.orange)
             } else {
                 Text("Fill in every empty field to see how many lots to trade.").qsText(wide ? 20 : 15, .medium)
             }
@@ -201,6 +212,14 @@ struct CalculatorScreen: View {
     private var missing: String? {
         let empty = [lostText.isEmpty ? "what you have lost today" : nil, balanceText.isEmpty ? "your balance" : nil].compactMap { $0 }
         return empty.isEmpty ? nil : "The loss limits cannot be checked. \(server.reason.map { "\($0) " } ?? "")Type \(empty.joined(separator: " and "))."
+    }
+    /// Det første felt, der ikke kan læses. "1.0.85" må ikke blive til et tal, vi har gættet.
+    private var wrong: String? {
+        let fields: [(name: String, text: String, money: Bool, zero: Bool)] = [
+            ("entry price", entry, false, false), ("stop", pips, false, false), ("value of 1 \(pair.quote)", needsRate ? rate : "", false, false), ("risk", riskText, true, false),
+            ("loss today", lostText, true, true), ("balance", balanceText, true, false), ("account size", sizeText, true, false),
+        ]
+        return fields.first { CalcPrefill.unreadable($0.text, money: $0.money, zero: $0.zero) }.map { "The \($0.name) is not a number that can be used. Check what you typed." }
     }
     private func own(_ e: CalcPrefill.Edit?) -> Bool { e != nil && e?.account == model.selectedAccount?.id }
     private func hint(_ e: CalcPrefill.Edit?) -> String { !own(e) && server.limits != nil ? "From the server, counts open trades at their stops." : "Count open trades at their stops." }

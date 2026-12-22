@@ -19,11 +19,7 @@ enum QS {
 
     static func side(_ s: Int) -> Color { s >= 0 ? bone : ice }
 
-    /// Beløb til visning: hele beløb vises uden ".00". Er der cent, vises de altid.
-    static func money(_ x: Double?, plus: Bool = false) -> String {
-        let whole = x.map { abs($0 - $0.rounded()) < 0.005 } ?? false
-        return plus ? Fmt.signedUsd(x, digits: whole ? 0 : 2) : Fmt.usd(x, digits: whole ? 0 : 2)
-    }
+    static func money(_ x: Double?, plus: Bool = false) -> String { Fmt.money(x, plus: plus) }
 }
 
 // MARK: To stemmer
