@@ -26,19 +26,18 @@ struct TerminalPage: Identifiable, Hashable, Sendable {
     let id: String
     let title: String
     let path: String
-    let symbol: String // SF Symbol
     var ownerOnly = false
 
     static let all: [TerminalPage] = [
-        .init(id: "terminal", title: "FX terminal", path: "/", symbol: "chart.xyaxis.line"),
-        .init(id: "aktier", title: "Stocks", path: "/aktier", symbol: "building.columns"),
-        .init(id: "kant", title: "My edge", path: "/kant", symbol: "scope"),
-        .init(id: "lab", title: "Lab", path: "/lab", symbol: "flask"),
-        .init(id: "blind", title: "Blind test", path: "/blind", symbol: "eye.slash"),
-        .init(id: "tid", title: "Time machine", path: "/tid", symbol: "clock.arrow.circlepath"),
-        .init(id: "held", title: "Luck machine", path: "/held", symbol: "dice"),
-        .init(id: "crypto", title: "Crypto", path: "/crypto", symbol: "bitcoinsign.circle", ownerOnly: true),
-        .init(id: "tokens", title: "Token usage", path: "/tokens", symbol: "number", ownerOnly: true),
+        .init(id: "terminal", title: "FX terminal", path: "/"),
+        .init(id: "aktier", title: "Stocks", path: "/aktier"),
+        .init(id: "kant", title: "My edge", path: "/kant"),
+        .init(id: "lab", title: "Lab", path: "/lab"),
+        .init(id: "blind", title: "Blind test", path: "/blind"),
+        .init(id: "tid", title: "Time machine", path: "/tid"),
+        .init(id: "held", title: "Luck machine", path: "/held"),
+        .init(id: "crypto", title: "Crypto", path: "/crypto", ownerOnly: true),
+        .init(id: "tokens", title: "Token usage", path: "/tokens", ownerOnly: true),
     ]
 }
 

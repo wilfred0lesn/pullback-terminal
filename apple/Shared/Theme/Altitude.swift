@@ -244,7 +244,7 @@ private struct Plan: Equatable {
         p.move(to: from)
         p.addQuadCurve(to: to, control: CGPoint(x: to.x * 0.5, y: to.y))
         let stop = max(0.001, t - (plan.compact ? 11 : 17) / to.x)
-        c.stroke(p.trimmedPath(from: 0, to: stop), with: .linearGradient(Gradient(colors: [QS.bone.opacity(0.25), QS.bone]), startPoint: from, endPoint: CGPoint(x: to.x, y: from.y)), lineWidth: plan.compact ? 1.2 : 1.6)
+        c.stroke(p.trimmedPath(from: 0, to: stop), with: .color(QS.bone.opacity(old ? 0.5 : 0.8)), lineWidth: plan.compact ? 1.2 : 1.5)
     }
 
     // MARK: Hundrede veje

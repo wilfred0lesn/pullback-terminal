@@ -62,12 +62,12 @@ private struct Sidebar: View {
         List(selection: $shell.place) {
             SwiftUI.Section {
                 ForEach(Screen.allCases) { s in
-                    Label(s.title, systemImage: s.symbol).badge(count(s, todo)).tag(Place.screen(s))
+                    Text(s.title).badge(count(s, todo)).tag(Place.screen(s))
                 }
             }
             // De samme sider som på nettet, i indbygget webvisning
-            SwiftUI.Section("Terminal") {
-                ForEach(TerminalPage.visible(owner: model.isOwner)) { p in Label(p.title, systemImage: p.symbol).tag(Place.web(p.id)) }
+            SwiftUI.Section("Web pages") {
+                ForEach(TerminalPage.visible(owner: model.isOwner)) { p in Text(p.title).tag(Place.web(p.id)) }
             }
         }
         .listStyle(.sidebar)

@@ -47,6 +47,8 @@ Labels are the real prices. The distance to the stop is written in words.
 - **News:** time in the left column, headline, source. Type only.
 - **Login:** the terrain and the name. Fields on hairlines.
 - **Menu bar panel:** verdict, a small figure without paths, lights, trades.
+- **Widgets:** the verdict, room today on the account closest to its limit, and the age of the numbers. Small: the room as a tape, limit at the left in orange, ticks at a tenth of the day limit. Medium: the figure without paths, standing on the account's own terrain. Lock Screen: type and the tape.
+- **Live Activity:** the verdict, room today, the countdown and the lights, on the Lock Screen and in the Dynamic Island. Compact: the room and ten lights. The lights go out and turn orange by themselves, also when the app is asleep.
 - **More:** a plain typographic list with one line of explanation per page.
 
 ## Motion

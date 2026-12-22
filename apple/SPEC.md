@@ -72,3 +72,15 @@ og `AlertRules.events(old:new:oldMt5:newMt5:now:) -> [AppAlert]` (AppAlert: id, 
 `ScreenView(screen: Screen)` (vælger skærm). `StatusStrip()` (kun iPhone og smalle iPad-vinduer: dommens ord og tallenes alder) ligger over fanebladene. Alle bruger `@Environment(AppModel.self) private var model`.
 `TerminalWebView(path: String)` (apple/Shared/Screens/TerminalWebView.swift, ejes af macOS-skal) virker på begge platforme.
 `Notifier` (apple/Shared/Core/Notifier.swift, ejes af iOS-skal): `static let shared`, `func requestPermission() async -> Bool`, `func send(_ alerts: [AppAlert])`.
+
+## Uden for appen: widgets, Live Activity og genveje
+- `Glance` (Shared/Core/Glance.swift) er øjebliksbilledet: dom, konti, plads, signaler og alder. `AppModel.share(to:then:)` skriver det i App Group'en efter hver hentning
+  og sletter det ved log ud, 401 og serverskift. Ingen session, adresse eller kode i gruppen. Widget'en (apple/Widgets) læser kun filen og har ingen netværkskode.
+- Tal ældre end `Glance.staleSeconds` (samme fem minutter som i appen) giver altid dommen "Check". De sidste beløb står dæmpet med deres tidspunkt.
+- Kontoen "tættest på grænsen" er den med mindst plads i forhold til sin egen daglige grænse. Forholdet bruges kun til rækkefølgen og vises ikke.
+- Live Activity (iOS/SessionTracker.swift): kører, mens markedet er åbent, og mindst én handel er åben. Lokalt, uden push. Slutter ved close, når handlerne er lukket, og ved log ud.
+  Uden for appen kan kun systemets `ProgressView(timerInterval:)` flytte sig, så lysene er en maske over den. macOS viser selv iPhonens Live Activities i menulinjen.
+- App Intents (Shared/System): Room today, Today's verdict og Open pair, og tryk på konti og signaler i Spotlight. Kun læsning og navigation; aldrig /api/refresh. Beløb lægges ikke i Spotlight.
+- App Group på Mac kræver et team-id: macOS afviser gruppen, når appen er signeret uden. Sæt DEVELOPMENT_TEAM i Local.xcconfig og byg med Xcode.
+  Uden team skriver appen intet, og widget'en siger "Check". `build-mac.sh` signerer ad hoc og har hverken widget eller genveje med.
+- `--demo --close 45` lukker demodagen om 45 minutter. Demotal deles kun med widgets i simulatoren.

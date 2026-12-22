@@ -47,7 +47,8 @@ struct SignalsScreen: View {
     private static func verdict(_ section: Section<[SignalToday]>, account: DashboardAccount?) -> Verdict {
         if section.isError { return Verdict(word: "Check", sentence: "Signals are unavailable. \(section.text ?? "")", urgent: true) }
         let all = section.value ?? []
-        if all.isEmpty { return Verdict(word: "None", sentence: "There are no new signals.") }
+        // Serveren siger selv, hvorfor der ingen er. En tom liste uden besked er bare "ingen".
+        if all.isEmpty { return Verdict(word: "None", sentence: section.text.map { $0.hasSuffix(".") ? $0 : "\($0)." } ?? "There are no new signals.") }
         let mine = all.compactMap { s in account?.signals.value?.first { $0.sym == s.sym && $0.side == s.side } }
         let name = account?.name ?? "this account", many = all.count > 1
         guard mine.count == all.count else {
