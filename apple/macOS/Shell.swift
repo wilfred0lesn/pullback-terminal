@@ -58,6 +58,12 @@ private enum LoginKeychain: KeychainPrompts {
         model = demo ? AppModel.demo() : AppModel()
         place = UserDefaults.standard.string(forKey: Self.placeKey).flatMap(Place.init(key:)) ?? .screen(.overview)
         watchAlerts()
+        // Demotal må aldrig stå i en rigtig widget
+        if !demo {
+            model.share(to: .shared) { g in
+                WidgetSync.shared.changed(g)
+            }
+        }
     }
 
     func start() {

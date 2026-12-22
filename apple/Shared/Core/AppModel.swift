@@ -26,11 +26,15 @@ protocol SessionAPI: TerminalAPI {
     private(set) var mt5CheckedAt: Date?
     private(set) var notice: String?
     private(set) var loading = false
-    var selectedAccountId: String?
+    var selectedAccountId: String? { didSet { if selectedAccountId != oldValue { publish() } } }
 
     /// Kaldes efter hver vellykket hentning med beskeder, der ikke er vist før. Sæt den én gang ved opstart:
     /// `model.onAlerts = { Notifier.shared.send($0) }`
     @ObservationIgnored var onAlerts: (([AppAlert]) -> Void)?
+
+    /// Øjebliksbilledet til widgets, Live Activity og Spotlight. nil = der er logget ud, så alt skal væk.
+    @ObservationIgnored private var share: ((Glance?) -> Void)?
+    @ObservationIgnored private var glances: GlanceStore?
 
     private(set) var serverURL: URL?
     /// Seneste hentning, også en der fejlede. Se `now`.
@@ -118,6 +122,23 @@ protocol SessionAPI: TerminalAPI {
         return m
     }
 
+    // MARK: Uden for appen
+
+    /// Skriv hvert nyt sæt tal i App Group'en, og sig til bagefter. Kaldes én gang ved opstart.
+    func share(to store: GlanceStore, then tell: @escaping (Glance?) -> Void) {
+        glances = store
+        share = tell
+        // Tallene fra sidst gælder stadig med deres egen alder, men kun så længe der er logget ind
+        if phase != .loggedIn || dashboard != nil { publish() }
+    }
+
+    private func publish() {
+        guard let share else { return }
+        let g = phase == .loggedIn ? Glance(self, now: clock()) : nil
+        if let g { glances?.write(g) } else if phase != .loggedIn { glances?.clear() } else { return }
+        share(g)
+    }
+
     // MARK: Server og login
 
     /// false = ugyldig adresse
@@ -166,6 +187,9 @@ protocol SessionAPI: TerminalAPI {
         mt5Denied = false
         isOwner = true
         phase = new
+        // Den gamle brugers tal må ikke blive stående uden for appen, heller ikke når en ny logger ind med det samme
+        glances?.clear()
+        share?(nil)
     }
 
     // MARK: Hentning
@@ -284,6 +308,7 @@ protocol SessionAPI: TerminalAPI {
             problems[feed] = nil
             fetchedAt[feed] = clock()
             apply()
+            if feed != .news { publish() }
             return updateNotice()
         }
         switch failure as? APIError {

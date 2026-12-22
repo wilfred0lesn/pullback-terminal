@@ -45,6 +45,21 @@ struct Altitude: Equatable {
         }
     }
 
+    /// Fra øjebliksbilledet uden for appen. Chancen følger ikke med, så der er ingen veje.
+    init?(_ a: Glance.Account) {
+        guard let floor = a.floor, let now = a.now, floor.isFinite, now.isFinite else { return nil }
+        seed = a.id
+        self.floor = floor
+        self.now = now
+        dayLimit = a.dayLimit
+        dayStart = a.dayStart
+        target = a.target
+        start = a.size
+        room = a.room
+        roomIsDaily = a.roomIsDaily
+        isBalance = a.room == nil
+    }
+
     /// Serverens egne tal siger, at en grænse er nået
     var broken: Bool { (room ?? 1) <= 0 || now <= floor }
     var chance: String? {
@@ -106,6 +121,37 @@ struct AltitudeFigure: View {
     }
 }
 
+/// Den lille figur uden bevægelse, til widgets. Terrænet er tegnet på forhånd, for en widget kan ikke vente på det.
+struct AltitudeStill: View {
+    let altitude: Altitude
+    var old = false
+    var terrain: CGImage?
+    /// Pixels pr. punkt i `terrain`
+    var scale: CGFloat = 2
+
+    /// Terrænets mål i en figur på den størrelse. Skal passe med det, `body` lægger ud.
+    static func ground(_ size: CGSize, seed: String, scale: Int) -> Terrain.Key {
+        let floorY = (size.height * Plan.compactFloor).rounded()
+        return Terrain.Key(seed: seed, width: Int(size.width), height: Int(size.height - floorY), clear: Int(Plan.compactColumn) - 14, scale: scale)
+    }
+
+    var body: some View {
+        GeometryReader { g in
+            let plan = Plan(a: altitude, size: g.size, compact: true, wide: false, unit: 1)
+            ZStack(alignment: .topLeading) {
+                if let terrain {
+                    Image(decorative: terrain, scale: scale).resizable()
+                        .frame(width: g.size.width, height: max(1, g.size.height - plan.floorY))
+                        .offset(y: plan.floorY)
+                }
+                Flight(plan: plan, old: old, fly: 1, now: altitude.now)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel((old ? "Old numbers. " : "") + altitude.spoken)
+    }
+}
+
 /// Hvor alting står i figuren
 private struct Plan: Equatable {
     let a: Altitude
@@ -115,7 +161,8 @@ private struct Plan: Equatable {
 
     var inset: CGFloat { compact ? 0 : wide ? 32 : 20 }
     /// Spalten med beløb til højre
-    var column: CGFloat { (compact ? 78 : wide ? 150 : 104) * unit }
+    static let compactColumn: CGFloat = 78
+    var column: CGFloat { (compact ? Self.compactColumn : wide ? 150 : 104) * unit }
     var end: CGFloat { size.width - column }
     var planeX: CGFloat { (size.width * (wide ? 0.32 : 0.30)).rounded() }
     var topY: CGFloat { compact ? 12 : wide ? 44 : (chance.count > 1 ? 50 : 34) * unit }
@@ -128,7 +175,8 @@ private struct Plan: Equatable {
         guard CTLineGetTypographicBounds(line, nil, nil, nil) > end + 6 - inset, let cut = text.range(of: ", ") else { return [text] }
         return [String(text[..<cut.lowerBound]) + ",", String(text[cut.upperBound...])]
     }
-    var floorY: CGFloat { (size.height * (compact ? 0.74 : wide ? 0.68 : 0.70)).rounded() }
+    static let compactFloor: CGFloat = 0.74
+    var floorY: CGFloat { (size.height * (compact ? Self.compactFloor : wide ? 0.68 : 0.70)).rounded() }
     /// Beløbet øverst i figuren. Uden mål er der luft over flyet, så vejene kan ses.
     var top: Double {
         let high = max(a.target ?? a.start ?? a.now, a.now, a.dayStart ?? a.now, a.floor + 1)

@@ -67,7 +67,7 @@ struct SettingsScreen: View {
     // MARK: Lås
 
     private var security: some View {
-        Block(note: "The app locks when you leave it. Your device passcode also works. Alerts still show on the Lock Screen.") {
+        Block(note: "The app locks when you leave it. Your device passcode also works. Alerts and widgets still show on the Lock Screen.") {
             Toggle("Lock with \(lock.method)", isOn: Binding { lock.enabled } set: { on in
                 run { await lock.setEnabled(on) }
             })

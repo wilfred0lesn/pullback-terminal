@@ -39,11 +39,23 @@ enum Place: Hashable {
         alertsOn = !demo && UserDefaults.standard.bool(forKey: Self.alertsKey)
         if demo { place = Self.demoPlace() }
         connectAlerts()
+        // Demotal må aldrig stå i en rigtig widget. I simulatoren må de gerne, så widgets kan prøves uden server.
+        #if targetEnvironment(simulator)
+        shareGlance()
+        #else
+        if !demo { shareGlance() }
+        #endif
         guard !demo else { return }
         Notifier.shared.onOpen = { [weak self] id in self?.open(alert: id) }
         // Uden login er der intet at hente i baggrunden
         model.listen { change in
             if case .phase(let p) = change, p != .loggedIn { BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.refreshTask) }
+        }
+    }
+
+    private func shareGlance() {
+        model.share(to: .shared) { g in
+            WidgetSync.shared.changed(g)
         }
     }
 
