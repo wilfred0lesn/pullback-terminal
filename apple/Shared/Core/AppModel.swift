@@ -3,14 +3,6 @@
 import Foundation
 import Observation
 
-/// En API der også styrer serveradresse og session. Testdobler behøver kun TerminalAPI.
-protocol SessionAPI: TerminalAPI {
-    var server: URL? { get }
-    /// Skift af server sletter den gamle session
-    func setServer(_ url: URL)
-    func sessionCookie() -> HTTPCookie?
-}
-
 @MainActor @Observable final class AppModel {
     enum Phase: Equatable { case needsServer, loggedOut, loggedIn }
 
@@ -366,15 +358,31 @@ protocol SessionAPI: TerminalAPI {
     }
 
     /// Engelsk tekst til en fejl. nil = afbrudt med vilje, intet at vise.
-    static func text(_ error: Error) -> String? {
-        switch error {
-        case is CancellationError: nil
-        case APIError.notLoggedIn: "You are not signed in."
-        case APIError.forbidden: "You do not have access to this."
-        case APIError.busy(let s): "Too many requests. Retrying in \(Int(s.rounded(.up))) s."
-        case APIError.offline: "No connection to the server."
-        case APIError.server(let t): t
-        default: "Something went wrong. Try again."
-        }
+    static func text(_ error: Error) -> String? { APIError.text(error) }
+}
+
+// MARK: Reglerne læst fra modellen. Reglerne selv kender ikke AppModel, så widget'en kan bygges uden den.
+
+extension Todo {
+    @MainActor static func items(_ model: AppModel, now: Date) -> [TodoItem] {
+        guard let d = model.dashboard else { return [] }
+        let mt5: Mt5Problem? = model.isOwner && model.mt5CheckedAt != nil && isTradingDay(now) ? mt5Problem(model.mt5, now: now) : nil
+        return items(d, mt5: mt5, updated: model.lastUpdated, now: now)
+    }
+}
+
+extension Verdict {
+    /// nil = der er ikke hentet tal endnu
+    @MainActor static func now(_ model: AppModel, now: Date) -> Verdict? {
+        guard let d = model.dashboard else { return nil }
+        return make(Todo.items(model, now: now), accounts: d.accounts.value ?? [], selected: model.selectedAccount, session: d.session.value)
+    }
+}
+
+extension Glance {
+    /// nil = der er ikke hentet tal endnu
+    @MainActor init?(_ model: AppModel, now: Date) {
+        guard let d = model.dashboard, let at = model.lastUpdated, let v = Verdict.now(model, now: now) else { return nil }
+        self.init(d, verdict: v, taken: at)
     }
 }

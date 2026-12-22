@@ -1,4 +1,4 @@
-// Widgets til hjemmeskærm, låseskærm og Mac'ens skrivebord. De læser kun øjebliksbilledet, appen har lagt i App Group'en.
+// Widgets til hjemmeskærm, låseskærm og Mac'ens skrivebord. Tallene kommer fra App Group'en, serveren eller demoen: se GlanceSource.swift.
 import SwiftUI
 import WidgetKit
 
@@ -21,7 +21,7 @@ struct VerdictWidget: Widget {
     }
 
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "verdict", provider: GlanceProvider()) { VerdictWidgetView(entry: $0) }
+        AppIntentConfiguration(kind: "verdict", intent: VerdictWidgetIntent.self, provider: GlanceProvider()) { VerdictWidgetView(entry: $0) }
             .configurationDisplayName("Verdict")
             .description("What to do now, and the room left on the account closest to its limit.")
             .supportedFamilies(families)

@@ -2,10 +2,11 @@
 import Foundation
 
 extension Glance {
-    /// nil = der er ikke hentet tal endnu
-    @MainActor init?(_ model: AppModel, now: Date) {
-        guard let d = model.dashboard, let at = model.lastUpdated, let v = Verdict.now(model, now: now) else { return nil }
-        self.init(d, verdict: v, taken: at)
+    /// Uden AppModel: widget'en henter selv og regner dommen med de samme regler. Den første konto er valgt, som i appen fra start.
+    init(_ d: Dashboard, mt5: Mt5Problem?, taken: Date) {
+        let accounts = d.accounts.value ?? []
+        let items = Todo.items(d, mt5: mt5, updated: taken, now: taken)
+        self.init(d, verdict: Verdict.make(items, accounts: accounts, selected: accounts.first, session: d.session.value), taken: taken)
     }
 
     init(_ d: Dashboard, verdict: Verdict, taken: Date) {

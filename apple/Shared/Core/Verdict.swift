@@ -12,12 +12,6 @@ struct Verdict: Equatable {
     /// En tabsgrænse er nået eller ville blive brudt
     var breach = false
 
-    /// nil = der er ikke hentet tal endnu
-    @MainActor static func now(_ model: AppModel, now: Date) -> Verdict? {
-        guard let d = model.dashboard else { return nil }
-        return make(Todo.items(model, now: now), accounts: d.accounts.value ?? [], selected: model.selectedAccount, session: d.session.value)
-    }
-
     static func make(_ items: [TodoItem], accounts: [DashboardAccount], selected: DashboardAccount?, session: SessionInfo?) -> Verdict {
         // Er tallene gamle, kan ingen af de andre råd bruges, før de er hentet igen
         let first = items.first { $0.id == Todo.oldID } ?? items.first(where: \.reached) ?? items.first { $0.kind != .skip && $0.kind != .soon }

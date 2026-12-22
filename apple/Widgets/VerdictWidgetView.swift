@@ -60,8 +60,8 @@ private struct RoomFigure: View {
 
 private extension GlanceEntry {
     /// Hvad der står, når der ikke er et beløb at vise
-    var gap: String {
-        guard let g = glance else { return "Open the app and log in to see your accounts." }
+    var gapText: String {
+        guard let g = glance else { return gap.text }
         guard let a = g.unmeasured.first else { return "There are no account numbers." }
         return "\(a.name): \(a.missing ?? "Not available")"
     }
@@ -93,7 +93,7 @@ struct SmallView: View {
                 Text(a.name).small(QS.bone).lineLimit(1).privacySensitive()
                 Text(entry.age).small(entry.old ? QS.amber : QS.dim).lineLimit(1)
             } else {
-                Text(entry.gap).font(.system(size: 13, weight: .medium)).foregroundStyle(QS.dim).minimumScaleFactor(0.8)
+                Text(entry.gapText).font(.system(size: 13, weight: .medium)).foregroundStyle(QS.dim).minimumScaleFactor(0.8)
                 if entry.glance != nil { Text(entry.age).small(entry.old ? QS.amber : QS.dim).lineLimit(1).padding(.top, 4) }
             }
         }
@@ -120,7 +120,7 @@ struct MediumView: View {
                         Text(a.name).font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7).privacySensitive()
                         if let u = entry.unmeasured { Text(u).small().lineLimit(2).fixedSize(horizontal: false, vertical: true).privacySensitive() }
                     } else {
-                        Text(entry.gap).font(.system(size: 13, weight: .medium)).foregroundStyle(QS.dim).minimumScaleFactor(0.8)
+                        Text(entry.gapText).font(.system(size: 13, weight: .medium)).foregroundStyle(QS.dim).minimumScaleFactor(0.8)
                     }
                     if entry.glance != nil { Text(entry.age).small(entry.old ? QS.amber : QS.dim).lineLimit(1) }
                 }
@@ -143,7 +143,7 @@ struct InlineView: View {
         Text(line).privacySensitive()
     }
     private var line: String {
-        guard entry.glance != nil else { return "Check, open the app" }
+        guard entry.glance != nil else { return entry.gap.line }
         if entry.old { return "Check, numbers are old" }
         guard let a = entry.glance?.closest else { return "\(entry.word), room not measured" }
         return "\(entry.word), \((a.room ?? 0) < 0 ? a.roomText : a.roomShort) \(a.roomName)"
@@ -159,6 +159,7 @@ struct CircularView: View {
                 Text(a.roomShort).font(.system(size: 17, weight: .bold)).monospacedDigit().foregroundStyle(entry.old ? .secondary : .primary).privacySensitive()
             }
             if let g = entry.glance { Text(entry.old ? Fmt.clock(g.taken) : Fmt.age(g.taken, now: entry.date).replacingOccurrences(of: " ago", with: "")).font(.system(size: 11, weight: .medium)).monospacedDigit().foregroundStyle(.secondary) }
+            else if entry.gap == .setup { Text("Edit widget").font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary) }
         }
         .lineLimit(1).minimumScaleFactor(0.6)
         .accessibilityElement(children: .combine)
@@ -181,7 +182,7 @@ struct RectangularView: View {
                     RoomLine(account: a, old: entry.old).frame(height: 12)
                 }
             } else {
-                Text(entry.gap).font(.system(size: 13, weight: .medium)).lineLimit(2)
+                Text(entry.gapText).font(.system(size: 13, weight: .medium)).lineLimit(2)
             }
         }
         .lineLimit(1).minimumScaleFactor(0.75)

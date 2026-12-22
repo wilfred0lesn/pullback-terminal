@@ -101,18 +101,37 @@ targets:
         QS_APP_GROUP: $(DEVELOPMENT_TEAM).dk.pullback.terminal
         ENABLE_HARDENED_RUNTIME: true
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-  # Widgets og Live Activity. Kun læsning af øjebliksbilledet i App Group'en: intet netværk, ingen session.
+  # Widgets og Live Activity. Læser øjebliksbilledet i App Group'en. Uden gruppe (gratis Apple ID) henter widget'en selv med GET
+  # og sin egen session, så API'et og dets typer skal med. AppModel og skærmene skal ikke.
   PullbackWidgets-iOS:
     type: app-extension
     platform: iOS
     sources: &widgetSources
       - path: Widgets
         excludes: ["*.entitlements"]
-      - path: Shared/Core/Glance.swift
+      - path: Shared/Core/CalcPrefill.swift
+      - path: Shared/Core/Contract.swift
+      - path: Shared/Core/Crypto.swift
+      - path: Shared/Core/Decoding.swift
+      - path: Shared/Core/Demo.swift
+      - path: Shared/Core/Equity.swift
       - path: Shared/Core/Fmt.swift
+      - path: Shared/Core/Glance.swift
+      - path: Shared/Core/GlanceMaker.swift
+      - path: Shared/Core/GlanceSource.swift
+      - path: Shared/Core/Lab.swift
+      - path: Shared/Core/LiveAPI.swift
+      - path: Shared/Core/Market.swift
       - path: Shared/Core/Models.swift
+      - path: Shared/Core/Mt5Rules.swift
+      - path: Shared/Core/Personal.swift
       - path: Shared/Core/ServerText.swift
       - path: Shared/Core/ServerTextDesk.swift
+      - path: Shared/Core/SessionStore.swift
+      - path: Shared/Core/Todo.swift
+      - path: Shared/Core/Tokens.swift
+      - path: Shared/Core/Verdict.swift
+      - path: Shared/Core/WebRules.swift
       - path: Shared/Theme/Theme.swift
       - path: Shared/Theme/Aircraft.swift
       - path: Shared/Theme/Altitude.swift
@@ -123,6 +142,7 @@ targets:
     dependencies:
       - sdk: WidgetKit.framework
       - sdk: SwiftUI.framework
+      - sdk: AppIntents.framework
     info:
       path: build/generated/iOS-Widgets-Info.plist
       properties: &widgetInfo
@@ -130,6 +150,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations: [en]
+        QSServerURL: $(QS_SERVER_URL)
         QSAppGroup: $(QS_APP_GROUP)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
@@ -150,6 +171,7 @@ targets:
     dependencies:
       - sdk: WidgetKit.framework
       - sdk: SwiftUI.framework
+      - sdk: AppIntents.framework
     info:
       path: build/generated/macOS-Widgets-Info.plist
       properties: *widgetInfo

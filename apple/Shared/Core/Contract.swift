@@ -8,6 +8,19 @@ enum APIError: Error, Equatable {
     case busy(retryAfter: Double) // 429, sekunder
     case offline                  // ingen forbindelse / timeout
     case server(String)           // engelsk tekst klar til visning
+
+    /// Engelsk tekst til en fejl. nil = afbrudt med vilje, intet at vise.
+    static func text(_ error: Error) -> String? {
+        switch error {
+        case is CancellationError: nil
+        case APIError.notLoggedIn: "You are not signed in."
+        case APIError.forbidden: "You do not have access to this."
+        case APIError.busy(let s): "Too many requests. Retrying in \(Int(s.rounded(.up))) s."
+        case APIError.offline: "No connection to the server."
+        case APIError.server(let t): t
+        default: "Something went wrong. Try again."
+        }
+    }
 }
 
 /// KUN læsning, bortset fra login/logout. Ingen handel, ingen kontoændringer.
@@ -40,6 +53,14 @@ protocol TerminalAPI: Sendable {
     func labSurface() async throws -> LabSurface
     /// Kurser og modellens handler til simulatorerne. nil = serveren har ikke beregnet noget endnu.
     func modelSnapshot() async throws -> ModelSnapshot?
+}
+
+/// En API der også styrer serveradresse og session. Testdobler behøver kun TerminalAPI.
+protocol SessionAPI: TerminalAPI {
+    var server: URL? { get }
+    /// Skift af server sletter den gamle session
+    func setServer(_ url: URL)
+    func sessionCookie() -> HTTPCookie?
 }
 
 /// Alle appens skærme. Alt er native; der er ingen websider i navigationen.

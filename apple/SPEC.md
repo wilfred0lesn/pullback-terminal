@@ -96,12 +96,15 @@ og `AlertRules.events(old:new:oldMt5:newMt5:now:) -> [AppAlert]` (AppAlert: id, 
 
 ## Uden for appen: widgets, Live Activity og genveje
 - `Glance` (Shared/Core/Glance.swift) er øjebliksbilledet: dom, konti, plads, signaler og alder. `AppModel.share(to:then:)` skriver det i App Group'en efter hver hentning
-  og sletter det ved log ud, 401 og serverskift. Ingen session, adresse eller kode i gruppen. Widget'en (apple/Widgets) læser kun filen og har ingen netværkskode.
+  og sletter det ved log ud, 401 og serverskift. Ingen session, adresse eller kode i gruppen.
+- Widget'en (apple/Widgets) læser filen, når gruppen findes. Med et gratis Apple ID findes den ikke, og så vælges kilden under "Edit Widget" (`GlancePlan` i Shared/Core/GlanceSource.swift):
+  Automatic (gruppen, ellers serveren, hvis der er en kode, ellers en besked om at sætte op), Live (altid serveren) eller Demo. `GlanceFetcher` logger ind med ejerens kode, henter kun
+  /api/dashboard og /api/mt5, og gemmer sessionen i widget'ens egen Keychain. En afvist kode prøves ikke igen i en time, for serverens spærring deles med appen. Log ud i appen logger ikke widget'en ud.
 - Tal ældre end `Glance.staleSeconds` (samme fem minutter som i appen) giver altid dommen "Check". De sidste beløb står dæmpet med deres tidspunkt.
 - Kontoen "tættest på grænsen" er den med mindst plads i forhold til sin egen daglige grænse. Forholdet bruges kun til rækkefølgen og vises ikke.
 - Live Activity (iOS/SessionTracker.swift): kører, mens markedet er åbent, og mindst én handel er åben. Lokalt, uden push. Slutter ved close, når handlerne er lukket, og ved log ud.
   Uden for appen kan kun systemets `ProgressView(timerInterval:)` flytte sig, så lysene er en maske over den. macOS viser selv iPhonens Live Activities i menulinjen.
 - App Intents (Shared/System): Room today, Today's verdict og Open pair, og tryk på konti og signaler i Spotlight. Kun læsning og navigation; aldrig /api/refresh. Beløb lægges ikke i Spotlight.
 - App Group på Mac kræver et team-id: macOS afviser gruppen, når appen er signeret uden. Sæt DEVELOPMENT_TEAM i Local.xcconfig og byg med Xcode.
-  Uden team skriver appen intet, og widget'en siger "Check". `build-mac.sh` signerer ad hoc og har hverken widget eller genveje med.
+  Uden team skriver appen intet, og widget'en beder om at blive sat op. `build-mac.sh` signerer ad hoc og har hverken widget eller genveje med.
 - `--demo --close 45` lukker demodagen om 45 minutter. `--state limit|old|funded|sell|wait|close|login|server` viser de andre tilstande, `--state empty` de nye skærme uden data, `--screen stocks --stock AAPL` en bestemt skærm, `--screen simulators --simulator "Time Machine"` en bestemt simulator, `--size 1440x920` vinduet på Mac, og `--account demo-2` vælger konto. Demotal deles kun med widgets i simulatoren.

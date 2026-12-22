@@ -38,12 +38,6 @@ enum Todo {
     static func limitID(_ a: DashboardAccount?) -> String { "limit-\(a?.id ?? "")" }
 
     /// Tom liste (eller kun .skip) = alt er set, og der er intet at gøre
-    @MainActor static func items(_ model: AppModel, now: Date) -> [TodoItem] {
-        guard let d = model.dashboard else { return [] }
-        let mt5: Mt5Problem? = model.isOwner && model.mt5CheckedAt != nil && isTradingDay(now) ? mt5Problem(model.mt5, now: now) : nil
-        return items(d, mt5: mt5, updated: model.lastUpdated, now: now)
-    }
-
     static func items(_ d: Dashboard, mt5: Mt5Problem?, updated: Date?, now: Date) -> [TodoItem] {
         let accounts = d.accounts.value ?? []
         let many = accounts.count > 1

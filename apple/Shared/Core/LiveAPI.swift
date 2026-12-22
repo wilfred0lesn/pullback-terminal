@@ -20,6 +20,7 @@ final class LiveAPI: SessionAPI, @unchecked Sendable {
     private var current: Session?
     /// Skifter ved logout og serverskift, så et sent login-svar ikke gemmer en session igen
     private var epoch = 0
+    private var status: Int?
 
     init(server: URL?, store: SecretStore, configuration: URLSessionConfiguration = .ephemeral, clock: @escaping @Sendable () -> Date = { Date() }) {
         self.store = store
@@ -47,6 +48,8 @@ final class LiveAPI: SessionAPI, @unchecked Sendable {
     private static func account(_ url: URL) -> String { url.absoluteString }
 
     var server: URL? { lock.withLock { base } }
+    /// Serverens svarkode på det sidste login. nil = intet svar. Widget'en skal kunne kende en forkert kode fra en server, der er nede.
+    var loginStatus: Int? { lock.withLock { status } }
 
     func setServer(_ url: URL) {
         lock.withLock {
@@ -99,7 +102,9 @@ final class LiveAPI: SessionAPI, @unchecked Sendable {
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = try JSONEncoder().encode(LoginBody(passcode: passcode, username: username.flatMap { $0.isEmpty ? nil : $0 }))
+        lock.withLock { status = nil }
         let (data, res) = try await send(req)
+        lock.withLock { status = res.statusCode }
         guard res.statusCode == 200 else {
             // Ved login er 401 "forkert kode" og 429 en spærring i minutter. Serverens tekst siger det bedst.
             if (400..<600).contains(res.statusCode), let t = Self.serverText(data) { throw APIError.server(t) }
