@@ -90,6 +90,11 @@ struct CalculatorScreen: View {
         }
         .qsScreen(Screen.calculator.title)
         .onChange(of: model.selectedAccount?.id) { lost = nil; balance = nil; size = nil; risk = nil; dayPct = nil }
+        .onChange(of: model.wantedPair, initial: true) { _, wanted in
+            guard let wanted else { return }
+            if Pairs.find(wanted) != nil, wanted != sym { pick(wanted) }
+            model.wantedPair = nil
+        }
         .task(id: model.lastUpdated) {
             guard let at = model.lastUpdated else { return }
             try? await Task.sleep(for: .seconds(max(0, CalcPrefill.staleSeconds - Date().timeIntervalSince(at)) + 0.1))

@@ -27,6 +27,8 @@ protocol SessionAPI: TerminalAPI {
     private(set) var notice: String?
     private(set) var loading = false
     var selectedAccountId: String? { didSet { if selectedAccountId != oldValue { publish() } } }
+    /// Et par, som en genvej har bedt om. Lotberegneren vælger det og sætter feltet til nil igen.
+    var wantedPair: String?
 
     /// Kaldes efter hver vellykket hentning med beskeder, der ikke er vist før. Sæt den én gang ved opstart:
     /// `model.onAlerts = { Notifier.shared.send($0) }`

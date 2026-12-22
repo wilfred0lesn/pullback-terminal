@@ -57,6 +57,7 @@ enum Place: Hashable {
         model.share(to: .shared) { g in
             WidgetSync.shared.changed(g)
             SessionTracker.shared.changed(g)
+            SpotlightIndex.shared.changed(g)
         }
     }
 

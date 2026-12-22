@@ -73,4 +73,24 @@ import Foundation
         T.check(store.read() == nil, "ukendt version")
         store.clear()
     }
+    await T.run("svar til Siri nævner alle konti og siger, når tallene er gamle") {
+        let g = Glance(AppModel.demo(), now: now)!, late = now.addingTimeInterval(4000)
+        T.equal(GlanceAnswers.room(g, account: nil, now: now), "Demo 10k has $542 of room today. Demo 100k: Waiting for the server's measurement.")
+        T.equal(GlanceAnswers.room(g, account: "demo-1", now: now), "Demo 10k has $542 of room today.")
+        T.equal(GlanceAnswers.room(g, account: "væk", now: now), "That account is not in the terminal any more.")
+        T.check(GlanceAnswers.room(g, account: nil, now: late).hasSuffix("The numbers are from 1 h 06 min ago. Open the app before you trade."), "alder")
+        T.check(GlanceAnswers.verdict(g, now: now).hasPrefix("Hold. "), "dom")
+        T.check(GlanceAnswers.verdict(g, now: late).hasPrefix("Check. "), "gammel dom må ikke siges")
+        T.equal(GlanceAnswers.verdict(nil, now: now), GlanceAnswers.none)
+        var past = g
+        past.accounts[0].room = -12.5
+        T.equal(GlanceAnswers.room(past, account: "demo-1", now: now), "Demo 10k is $12.50 past the day limit.")
+    }
+    await T.run("et par åbner signalet, handlen eller lotberegneren") {
+        let g = Glance(AppModel.demo(), now: now)
+        T.equal(GlanceAnswers.place("EURUSD", g), .signals)
+        T.equal(GlanceAnswers.place("USDJPY", g), .overview)
+        T.equal(GlanceAnswers.place("GBPCHF", g), .calculator)
+        T.equal(GlanceAnswers.place("EURUSD", nil), .calculator)
+    }
 }

@@ -25,6 +25,10 @@ import UIKit
 final class PhoneDelegate: NSObject, UIApplicationDelegate {
     func application(_: UIApplication, didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         Notifier.shared.start()
+        // Genveje kan starte appen i baggrunden. Skallen laves først, når en af dem spørger.
+        Door.model = { PhoneShell.shared.model }
+        Door.show = { PhoneShell.shared.go(.screen($0)) }
+        PullbackShortcuts.updateAppShortcutParameters()
         // Systemets røde er ikke en af appens farver. Kun mærket sættes: en UITabBarAppearance ville tage glasset fra linjen.
         UITabBarItem.appearance().badgeColor = UIColor(QS.orange)
         return true

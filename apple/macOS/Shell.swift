@@ -62,8 +62,16 @@ private enum LoginKeychain: KeychainPrompts {
         if !demo {
             model.share(to: .shared) { g in
                 WidgetSync.shared.changed(g)
+                SpotlightIndex.shared.changed(g)
             }
         }
+        // Genveje, Siri og Spotlight
+        Door.model = { [weak self] in self?.model }
+        Door.show = { [weak self] s in
+            self?.place = .screen(s)
+            self?.showMain()
+        }
+        PullbackShortcuts.updateAppShortcutParameters()
     }
 
     func start() {
