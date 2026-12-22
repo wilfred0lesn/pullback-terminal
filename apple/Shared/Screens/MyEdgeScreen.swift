@@ -124,13 +124,16 @@ struct MyEdgeScreen: View {
                 .qsLabel(9.5).foregroundStyle(QS.dim).padding(.horizontal, 14).padding(.vertical, 8).accessibilityHidden(true)
                 Hairline()
             }
-            LazyVStack(spacing: 0) {
-                ForEach(shown) { t in
-                    if t.id != shown.first?.id { Hairline() }
-                    trade(t, narrow).padding(.horizontal, 14).padding(.vertical, 8).accessibilityElement(children: .combine)
-                }
-            }
+            // Den dovne stak gætter højden på rækker, den ikke har tegnet, og de 12 første skal passe præcist over knappen
+            if all { LazyVStack(spacing: 0) { trades(shown, narrow) } } else { VStack(spacing: 0) { trades(shown, narrow) } }
             if rows.count > 12 { Hairline(); Button(all ? "Show fewer" : "Show all \(rows.count)") { all.toggle() }.buttonStyle(EdgeStyle()).padding(12) }
+        }
+    }
+
+    private func trades(_ shown: [PersonalTrade], _ narrow: Bool) -> some View {
+        ForEach(shown) { t in
+            if t.id != shown.first?.id { Hairline() }
+            trade(t, narrow).padding(.horizontal, 14).padding(.vertical, 8).accessibilityElement(children: .combine)
         }
     }
 

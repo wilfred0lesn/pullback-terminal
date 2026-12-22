@@ -286,7 +286,7 @@ struct CandleChart: View {
         let n = q.bars.count, before = q.bars.enumerated().map { Candle(id: $0.offset - n + 1, b: $0.element.flipped(flip)) }
         let after = (out?.after ?? []).prefix(Self.ahead).enumerated().map { Candle(id: $0.offset + 1, b: $0.element.flipped(flip)) }
         let mean = q.mean.enumerated().compactMap { i, m in m.map { Dot(id: i - n + 1, y: $0 * flip) } }, stop = q.stop * flip
-        let all = before + after, low = min(stop, all.map(\.b.l).min() ?? 0), high = max(stop, all.map(\.b.h).max() ?? 0), pad = (high - low) * 0.05
+        let all = before + after, low = min(stop, all.map(\.b.l).min() ?? 0, mean.map(\.y).min() ?? 0), high = max(stop, all.map(\.b.h).max() ?? 0, mean.map(\.y).max() ?? 0), pad = (high - low) * 0.05
         let wick: CGFloat = 1, body: CGFloat = room == .narrow ? 3 : room == .mid ? 5 : 8
         VStack(alignment: .leading, spacing: 10) {
             Chart {
