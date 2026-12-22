@@ -35,6 +35,8 @@ It is our own design. Never copy another company's logo, brand, names or page la
 
 Green and red never stand alone: the sign, the word or the direction says the same.
 Charts use `series` in order (`F0592B`, `2E9DBD`, `B08D2E`), at most three. They are checked against the panel colour for contrast and colour blindness. Bars above and below zero use `gain` and `loss`.
+A heat map is blue (`series[1]`) above zero and `loss` below, stronger further away, always with its scale. Blue and red stay apart for colour-blind eyes; green and red do not.
+Candles are bone when the day closed up and steel when it closed down. Direction there is a shape, not good or bad news.
 
 Corners are 4 on controls and tags and 6 on panels. Never rounder. The space between panels is 12, inside them 14.
 
@@ -55,6 +57,9 @@ All four follow the user's text size.
 - **`ChangeBadge`, `Tag`**: a signed percentage; a short descriptive mark. Tags describe, they are never signals.
 - **`Feed`**: loading, failed, old or present data. A failed refresh keeps the old numbers and says how old they are.
 - **`GoStyle`, `EdgeStyle`**: the one main action; every other button.
+- **`Columns`**: panels side by side are equally tall. On a narrow screen they stack.
+- **`ShareBar`**: parts of a whole as one bar, with every share written under it.
+- **`AccountChart`**: balance after each closed trade against target (green) and floor (orange), and the drawdown under it on the same days. Used in Lab and Time Machine.
 - **`TimeChart`**: one line, a light wash, hairline grid, values on the right, a crosshair, and a readout above that follows it. Never two scales in one chart.
 
 Liquid Glass exists only in the system's own bars: tab bar, its accessory, toolbar and sidebar. Never over data.
@@ -95,7 +100,11 @@ Labels are the real prices. The distance to the stop is written in words.
 - **Crypto:** SOL and the dollar rate, the robots' rules and costs, and one public address. The robots run in the browser, so the app shows no results for them and says so.
 - **News:** time, headline, source, currencies.
 - **My Edge:** the server's numbers with their 95 % ranges, the running result, the breakdown and the log. Few trades gives a clear warning before any number. Expectancy only gets a colour when its whole range is on one side of zero.
-- **Lab, Simulators:** placeholders until round 2. They say what is coming and open the server's page in the browser.
+- **Lab:** what is being tested and how close it is to an answer. Candidates as a table with one chosen, and its evidence against its own limit. The surface is a heat map of rolling Sharpe, strategy by month; the chosen row is also drawn against C1. Then every strategy tried with the three limits it had to pass, the years a decision takes, the locked protocol, and the model's past trades on a test account. With no new trades yet the screen says so and draws no curve.
+- **Simulators:** one choice at the top, three tools. Each says in one sentence what it answers.
+  - **Blind Test:** one signal without pair, date or price, in typical daily moves. Skip and Take look the same, because a colour on one of them would push the answer. The space after the signal is always equally wide, so it does not reveal how long the trade lasted. The score is always shown next to taking every signal. A round shows each signal twice, once upside down, and measures whether the two answers agree.
+  - **Time Machine:** year by month, one mark per starting month (✓, ×, –, ·), and the chosen run as balance against target and floor with the drawdown under it. "Separate periods" stands beside the shares, because nearby months share trades.
+  - **Luck Machine:** the best of many random strategies up to a line. What came after is hidden until the user asks for it.
 - **Token Usage:** tokens per day and week, by kind, and a ledger. The count has no model, feature or price, so the screen does not estimate one.
 - **Login:** the name, framed fields and the terrain.
 - **Menu bar panel:** verdict, a small figure without paths, lights, trades.

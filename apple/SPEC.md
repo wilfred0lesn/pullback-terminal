@@ -1,11 +1,12 @@
 # Native app: fælles aftale
 
 Mål: rigtige apps til macOS og iPhone/iPad. Alle skærme er native SwiftUI. Ingen webside vises i appen.
-Lab og Simulators er pladsholdere til runde 2 og åbner serverens side i browseren.
+Lab og Simulators er også native. Intet i navigationen åbner en webside.
 
 ## Faste regler
 - KUN læsning. Ingen kode må handle, ændre konti, starte /api/refresh eller røre MT5. Login/logout er eneste POST.
-- Appen genberegner aldrig buffer, tabsgrænser eller sandsynligheder. Undtagelse: lotberegneren, som er en tro port af src/lib/lotcalc.ts.
+- Appen genberegner aldrig buffer, tabsgrænser eller sandsynligheder for kontoen. Undtagelser: lotberegneren, som er en tro port af src/lib/lotcalc.ts,
+  og simulatorerne, som regner på modellens gamle handler og aldrig bruges til råd om en ny handel. Status på en kandidat i Lab er altid serverens.
 - Al brugertekst i appen er på engelsk. Serveren sender stadig dansk: alt fra den (`message`, `captions`, `why`, `adviceDk`, `lastError`, login-fejl)
   vises gennem `ServerText.english(_:)` eller `section.text`. Oversatte forbehold skal beholde hele deres betydning, og tal og tider bevares.
   En ukendt tekst vises, som den er; den skjules eller gættes aldrig. Gammel eller manglende data skal kunne ses.
@@ -15,7 +16,7 @@ Lab og Simulators er pladsholdere til runde 2 og åbner serverens side i browser
 - Session = cookien `qs_session` (httpOnly, 30 dage) fra POST /api/login. Gemmes i Keychain, aldrig i UserDefaults eller filer.
   Adgangskoden gemmes ALDRIG. 401 → log ud og vis login. 429 → vent Retry-After.
 - Webvisningen (`TerminalWebView`) er ikke længere i navigationen, men reglerne gælder, hvis den bruges igen, og `TerminalWebStore.follow` sletter stadig dens cookie ved log ud og 401. Kun terminalens egen vært i appen (`WebRules`, brugt af `WebPage.NavigationDeciding`); andre links åbnes i systemets browser. Ingen JS-broer:
-  siden kan ikke kalde ind i appen. Appen lægger ét lille script ind, som gør `window.open` til et almindeligt link og husker navnet på filer, siden laver.
+  siden kan ikke kalde ind i appen. Appen lægger to små scripts ind: ét gør `window.open` til et almindeligt link og husker navnet på filer, siden laver, og ét skjuler terminalens egen bjælke (`WebRules.hideHeader`), så der aldrig er to menuer.
 - `Screen` er alle skærme, `ScreenGroup` sidebjælkens grupper og `Hub` de fem faneblade. De står i Contract.swift, og en test holder dem ens.
 - Kald aldrig noget `WebPage`; det navn er WebKits.
 - Engelsk brugertekst: naturligt, almindelige bogstaver, korte sætninger. Danske kommentarer som i resten af repoet.
@@ -83,6 +84,16 @@ og `AlertRules.events(old:new:oldMt5:newMt5:now:) -> [AppAlert]` (AppAlert: id, 
 `TerminalWebView(path: String)` (apple/Shared/Screens/TerminalWebView.swift, ejes af macOS-skal) virker på begge platforme.
 `Notifier` (apple/Shared/Core/Notifier.swift, ejes af iOS-skal): `static let shared`, `func requestPermission() async -> Bool`, `func send(_ alerts: [AppAlert])`.
 
+## Lab og Simulators
+- Data: `GET /api/lab`, `GET /api/lab/surface` og `GET /api/snapshot` (kun for indloggede). `Desk.market` er fælles for Lab og simulatorerne og hentes højst én gang i timen, fordi modellen kun regnes om én gang i døgnet.
+- `Shared/Core/Market.swift` læser snapshottet, `Lab.swift` kandidater og overflade. `Blind.swift`, `TimeMachine.swift` og `Luck.swift` er tro porte af src/lib/blind.ts, timemachine.ts og luck.ts, også de tilfældige tal bit for bit.
+  Ændres en af dem på serveren, fejler `gen-research.ts --check` i test.sh. Så skal porten rettes og fixtures laves igen, ikke omvendt.
+- `Round4.swift` er resultatet af runde 4. Det er forseglet og sendes ikke af API'et, så appen har en kopi, som testen holder op mod research/results-round4-insample.json.
+- Serveren sender ikke kontoens egne `kCush` og `capPct`. Tidsmaskinen foreslår derfor terminalens anbefalede regelsæt til kontoen (`RiskSet.advised`), og brugeren kan vælge et andet.
+- Blindtestens "One by one" findes kun i appen; "Round of 12" er webterminalens. Svarene ligger i UserDefaults på enheden (`blind.*`), sendes aldrig, og bliver ved log ud, for de siger intet om kontoen. De deles ikke med webterminalens egne svar.
+- Et kort bygges kun af kurserne til og med signaldagen. Hverken skærmen eller VoiceOver må røbe par, dato eller udfald før svaret.
+- Regning ud over få millisekunder er `@concurrent` og kan afbrydes.
+
 ## Uden for appen: widgets, Live Activity og genveje
 - `Glance` (Shared/Core/Glance.swift) er øjebliksbilledet: dom, konti, plads, signaler og alder. `AppModel.share(to:then:)` skriver det i App Group'en efter hver hentning
   og sletter det ved log ud, 401 og serverskift. Ingen session, adresse eller kode i gruppen. Widget'en (apple/Widgets) læser kun filen og har ingen netværkskode.
@@ -93,4 +104,4 @@ og `AlertRules.events(old:new:oldMt5:newMt5:now:) -> [AppAlert]` (AppAlert: id, 
 - App Intents (Shared/System): Room today, Today's verdict og Open pair, og tryk på konti og signaler i Spotlight. Kun læsning og navigation; aldrig /api/refresh. Beløb lægges ikke i Spotlight.
 - App Group på Mac kræver et team-id: macOS afviser gruppen, når appen er signeret uden. Sæt DEVELOPMENT_TEAM i Local.xcconfig og byg med Xcode.
   Uden team skriver appen intet, og widget'en siger "Check". `build-mac.sh` signerer ad hoc og har hverken widget eller genveje med.
-- `--demo --close 45` lukker demodagen om 45 minutter. `--state limit|old|funded|sell|wait|close|login|server` viser de andre tilstande, `--state empty` de nye skærme uden data, `--screen stocks --stock AAPL` en bestemt skærm, `--size 1440x920` vinduet på Mac, og `--account demo-2` vælger konto. Demotal deles kun med widgets i simulatoren.
+- `--demo --close 45` lukker demodagen om 45 minutter. `--state limit|old|funded|sell|wait|close|login|server` viser de andre tilstande, `--state empty` de nye skærme uden data, `--screen stocks --stock AAPL` en bestemt skærm, `--screen simulators --simulator "Time Machine"` en bestemt simulator, `--size 1440x920` vinduet på Mac, og `--account demo-2` vælger konto. Demotal deles kun med widgets i simulatoren.
