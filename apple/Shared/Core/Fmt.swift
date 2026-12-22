@@ -42,7 +42,9 @@ enum Fmt {
     /// 9110.65 → "$9,110.65"
     static func usd(_ x: Double?, digits: Int = 2) -> String { dollars(x, digits, plus: false) }
     /// Beløb til visning: hele beløb vises uden ".00". Er der cent, vises de altid.
+    /// Nul har intet fortegn.
     static func money(_ x: Double?, plus: Bool = false) -> String {
+        let plus = plus && x.map { abs($0) >= 0.005 } ?? true
         let whole = x.map { abs($0 - $0.rounded()) < 0.005 } ?? false
         return plus ? signedUsd(x, digits: whole ? 0 : 2) : usd(x, digits: whole ? 0 : 2)
     }

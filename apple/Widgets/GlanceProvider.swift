@@ -55,7 +55,7 @@ struct GlanceProvider: TimelineProvider {
 
     /// Landskabet hører til kontoen og tegnes én gang pr. størrelse (Terrain husker det)
     @MainActor private static func terrain(_ g: Glance?, _ size: CGSize?, _ scale: Int) async -> CGImage? {
-        guard let size, let a = g?.closest, Altitude(a) != nil else { return nil }
-        return await Terrain.image(AltitudeStill.ground(size, seed: a.id, scale: scale))
+        guard let size, let a = g?.closest.flatMap(Altitude.init) else { return nil }
+        return await Terrain.image(AltitudeStill.ground(size, a, scale: scale))
     }
 }

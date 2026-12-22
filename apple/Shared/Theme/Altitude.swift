@@ -130,9 +130,9 @@ struct AltitudeStill: View {
     var scale: CGFloat = 2
 
     /// Terrænets mål i en figur på den størrelse. Skal passe med det, `body` lægger ud.
-    static func ground(_ size: CGSize, seed: String, scale: Int) -> Terrain.Key {
-        let floorY = (size.height * Plan.compactFloor).rounded()
-        return Terrain.Key(seed: seed, width: Int(size.width), height: Int(size.height - floorY), clear: Int(Plan.compactColumn) - 14, scale: scale)
+    static func ground(_ size: CGSize, _ a: Altitude, scale: Int) -> Terrain.Key {
+        let plan = Plan(a: a, size: size, compact: true, wide: false, unit: 1)
+        return Terrain.Key(seed: a.seed, width: Int(size.width), height: Int(size.height - plan.floorY), clear: Int(plan.column) - 14, scale: scale)
     }
 
     var body: some View {
@@ -158,11 +158,31 @@ private struct Plan: Equatable {
     let size: CGSize
     let compact, wide: Bool
     let unit: CGFloat
+    /// Spalten med beløb til højre. Et beløb med cents eller seks cifre får den til at vokse, så intet når skærmens kant.
+    let column: CGFloat
+
+    init(a: Altitude, size: CGSize, compact: Bool, wide: Bool, unit: CGFloat) {
+        self.a = a
+        self.size = size
+        self.compact = compact
+        self.wide = wide
+        self.unit = unit
+        let big = (compact ? 12 : wide ? 17 : 14) * unit
+        let widest = [a.now, a.floor, a.target ?? a.start, a.dayLimit].compactMap { $0 }.map { Self.width(QS.money($0), big) }.max() ?? 0
+        // Faste cifre er lidt bredere end dem, der måles her
+        column = max((compact ? 78 : wide ? 150 : 104) * unit, (Self.labelX(compact: compact, wide: wide) + widest * 1.05 + (compact ? 2 : 14)).rounded(.up))
+    }
+
+    /// Fra skalaen til beløbene
+    static func labelX(compact: Bool, wide: Bool) -> CGFloat { compact ? 10 : wide ? 32 : 28 }
+
+    static func width(_ text: String, _ size: CGFloat) -> CGFloat {
+        let font = CTFontCreateUIFontForLanguage(.emphasizedSystem, size, nil) ?? CTFontCreateWithName("Helvetica-Bold" as CFString, size, nil)
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font]))
+        return CTLineGetTypographicBounds(line, nil, nil, nil)
+    }
 
     var inset: CGFloat { compact ? 0 : wide ? 32 : 20 }
-    /// Spalten med beløb til højre
-    static let compactColumn: CGFloat = 78
-    var column: CGFloat { (compact ? Self.compactColumn : wide ? 150 : 104) * unit }
     var end: CGFloat { size.width - column }
     var planeX: CGFloat { (size.width * (wide ? 0.32 : 0.30)).rounded() }
     var topY: CGFloat { compact ? 12 : wide ? 44 : (chance.count > 1 ? 50 : 34) * unit }
@@ -170,9 +190,7 @@ private struct Plan: Equatable {
     /// Teksten om chancen. Når den ellers ville løbe ind i beløbene, deles den ved kommaet.
     var chance: [String] {
         guard !compact, let text = a.chance else { return [] }
-        let font = CTFontCreateUIFontForLanguage(.emphasizedSystem, chanceSize, nil) ?? CTFontCreateWithName("Helvetica-Bold" as CFString, chanceSize, nil)
-        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font]))
-        guard CTLineGetTypographicBounds(line, nil, nil, nil) > end + 6 - inset, let cut = text.range(of: ", ") else { return [text] }
+        guard Self.width(text, chanceSize) > end + 6 - inset, let cut = text.range(of: ", ") else { return [text] }
         return [String(text[..<cut.lowerBound]) + ",", String(text[cut.upperBound...])]
     }
     static let compactFloor: CGFloat = 0.74
@@ -320,7 +338,7 @@ private struct Plan: Equatable {
         let u = plan.unit, big = (plan.compact ? 12 : plan.wide ? 17 : 14) * u, small = (plan.compact ? 10 : plan.wide ? 12.5 : 11) * u
         let tall = big + small + (plan.compact ? 5 : 7)
         let spots = Self.spread(marks.map { plan.y($0.v) }, gap: tall, in: (tall / 2 - 4)...(plan.size.height - tall / 2))
-        let x = end + (plan.compact ? 10 : plan.wide ? 32 : 28)
+        let x = end + Plan.labelX(compact: plan.compact, wide: plan.wide)
         for (m, spot) in zip(marks, spots) {
             let yy = plan.y(m.v)
             // Måtte teksten flytte sig, viser en streg, hvor beløbet hører til
@@ -374,12 +392,17 @@ private struct Plan: Equatable {
             c.stroke(p, with: .color(ink.opacity(0.75)), lineWidth: 0.9)
         }
         let u = plan.unit
-        let number = c.resolve(Text(QS.money(abs(room))).font(.system(size: (plan.compact ? 15 : plan.wide ? 34 : 20) * u, weight: .bold)).monospacedDigit().foregroundStyle(ink))
+        func amount(_ size: CGFloat) -> GraphicsContext.ResolvedText {
+            c.resolve(Text(QS.money(abs(room))).font(.system(size: size * u, weight: .bold)).monospacedDigit().foregroundStyle(ink))
+        }
+        var number = amount(plan.compact ? 15 : plan.wide ? 34 : 20)
         let name = c.resolve(Text(text).font(.system(size: (plan.compact ? 10 : plan.wide ? 14 : 11) * u, weight: .medium)).foregroundStyle(room <= 0 ? QS.orange : QS.dim))
-        let ns = number.measure(in: plan.size), ts = name.measure(in: plan.size)
-        let tall = ns.height + ts.height - 3
+        let ts = name.measure(in: plan.size)
         // Teksten står midt på stregen. Er stregen for kort, står den lige over flyet, fri af sporet og vejene.
         let low = max(jet.y, from.y) + 8, high = limit - 4
+        // Hellere et lidt mindre tal ved stregen end et stort tal oppe i teksten om chancen
+        if plan.wide, below, let size = [34, 28, 22].first(where: { high - low >= amount($0).measure(in: plan.size).height + ts.height - 3 }) { number = amount(size) }
+        let ns = number.measure(in: plan.size), tall = ns.height + ts.height - 3
         let fits = below && high - low >= tall
         let across = max(ns.width, ts.width)
         // Er der ikke plads til venstre for stregen, står teksten til højre, hvor den lille figur ingen veje har

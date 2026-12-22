@@ -64,6 +64,8 @@ func fixture(_ name: String) throws -> Dashboard {
         T.equal(Fmt.signedUsd(12.5), "+$12.50")
         T.equal(Fmt.signedUsd(-12.5), "-$12.50")
         T.equal(Fmt.signedUsd(-0.001), "+$0.00")
+        T.equal(Fmt.money(0, plus: true), "$0")
+        T.equal(Fmt.money(42, plus: true), "+$42")
         T.equal(Fmt.pct(2.2, digits: 1), "2.2%")
         T.equal(Fmt.share(0.24), "24%")
         T.equal(Fmt.price(1.0835, digits: 5), "1.08350")
