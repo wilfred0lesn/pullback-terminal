@@ -1,21 +1,68 @@
-# Altitude: the design of Pullback Terminal
+# The design of Pullback Terminal
 
-One idea, used everywhere: **the account is an aircraft, and the loss floor is the ground.**
-Height is money. Nothing in the app may look as if it came from another idea.
-Approved reference: the Overview prototype (one word, one figure, one row of lights, one trade).
+A dark command console for one trader. It is calm when nothing is wrong and impossible to misread when something is.
+One idea carries it: **the account is an aircraft, and the loss floor is the ground.** Height is money.
 
-## The five rules
-1. **One figure per screen.** A screen has one drawing that carries its data. Everything else is type and thin rules.
-2. **No containers.** No cards, tiles, boxes, panels or grouped backgrounds. Black runs edge to edge. Space and hairlines separate things.
-3. **Three inks.** Bone `EDE6D6`, dim `9A968C`, international orange `FF5A1F`. Black behind. Ice `7FB6D9` is allowed only on the words Sold/Sell, and bone on Bought/Buy.
-   Orange means one thing: a limit, a stop, or something that needs you now. Profit is not green and loss is not red: the sign and the position on the scale say it.
-4. **Two voices.** SF Pro Expanded Black for the verdict and for pair names. SF Pro for everything else, with tabular figures. No monospace, no third style.
+The look belongs to a family of serious operations software: near-black surfaces, thin lines, small tracked labels, precise numbers.
+It is our own design. Never copy another company's logo, brand, names or page layouts.
+
+## The rules
+1. **Answer first.** The screens about the account start with one word (the verdict) and one sentence. Every other screen starts with a strip of key numbers.
+2. **Panels hold data, never decoration.** A panel is a flat surface with a hairline and a title. No shadows, gradients, glow or textures.
+3. **Colour means something.** See the table. If a colour has no meaning in a place, use bone or steel.
+4. **Numbers are monospaced.** Prices, amounts, percentages, R, times and readings. Words are not.
 5. **Every mark is data.** If a line, dot or tick does not encode a value, delete it. The terrain is the only scenery, and its summit is the exact floor.
+6. **Say what is not known.** Old, missing or uncertain numbers are shown as that. A range belongs to its number, not to a footnote.
 
-## Banned
-Gradients as decoration, glow, blur, shadows, textures, noise, flip clocks, ring gauges, dot matrices, heat squares, coloured status pills,
-an icon in front of every line, checkmark lists, rows of equal boxes, all-caps labels, badges for show, and any effect that is there to impress.
-Glass exists only in the system's own bars.
+## Surfaces and ink (`Theme.swift`, `QS`)
+| Name | Value | Use |
+|---|---|---|
+| `bg` | `07080A` | the canvas |
+| `base` | `0B0D10` | input fields and choices, sunk into a panel |
+| `panel` | `101318` | panels |
+| `raised` | `181C23` | the chosen item, a row under the pointer |
+| `rule`, `edge` | white 10 %, 18 % | hairlines, the edge of a button |
+| `bone` | `EFEAE0` | primary text |
+| `dim` | `929AA6` | names, units, secondary text |
+
+| Colour | Value | Means |
+|---|---|---|
+| `orange` | `FF5A1F` | the active choice, the screen's one action, a limit, or something that needs you now |
+| `up` | `3ECF9A` | positive, on, online |
+| `down` | `F25F6B` | a loss, a fall, a broken limit |
+| `amber` | `F2B33D` | uncertain, few data, not final |
+| `ice` | `6FC3DC` | the words Sell and Sold |
+
+Green and red never stand alone: the sign, the word or the direction says the same.
+Charts use `series` in order (`F0592B`, `2E9DBD`, `B08D2E`), at most three. They are checked against the panel colour for contrast and colour blindness. Bars above and below zero use `gain` and `loss`.
+
+Corners are 4 on controls and tags and 6 on panels. Never rounder. The space between panels is 12, inside them 14.
+
+## Four voices
+- `qsVoice`: SF Pro Expanded Black. The verdict, pair names and a stock's symbol. Nothing else.
+- `qsLabel`: small capitals with open tracking. Panel titles, column heads, names of key numbers, sidebar groups.
+- `qsMono`: SF Mono. All numbers and readings.
+- `qsText`: SF Pro. Sentences and names.
+
+All four follow the user's text size.
+
+## Parts (`Console.swift`, `Parts.swift`)
+- **`KPIStrip`**: four to six numbers at the top of a screen. Name, value, one short detail. One row on a Mac, two columns on a phone.
+- **`Panel`**: title on the left, source, count or a choice on the right.
+- **`Telemetry`**: name on the left, reading on the right, a hairline between rows.
+- **`Pip`**: a six-point dot. Solid when the state is known. It pulses only while something is loading, and never with Reduce Motion.
+- **`Choice`**: a few words in one frame. The chosen one is raised with an orange line under it.
+- **`ChangeBadge`, `Tag`**: a signed percentage; a short descriptive mark. Tags describe, they are never signals.
+- **`Feed`**: loading, failed, old or present data. A failed refresh keeps the old numbers and says how old they are.
+- **`GoStyle`, `EdgeStyle`**: the one main action; every other button.
+- **`TimeChart`**: one line, a light wash, hairline grid, values on the right, a crosshair, and a readout above that follows it. Never two scales in one chart.
+
+Liquid Glass exists only in the system's own bars: tab bar, its accessory, toolbar and sidebar. Never over data.
+
+## Navigation
+One place for everything, never two menus on top of each other. Nothing opens as a web page inside the app.
+- **Mac and iPad sidebar:** Trading (Overview, Signals, Accounts, Lot Calculator), Markets (Stocks, Crypto, News), Research (My Edge, Lab, Simulators), System (Token Usage, Settings). ⌘1 to ⌘9 follow that order. The top shows the mark and the connection.
+- **iPhone tabs:** Overview, Signals, Markets, Research, Accounts. A tab with more screens has one segmented control in the system bar. Settings is the gear, top right. Everything is one or two taps away.
 
 ## The figure
 - Linear money scale. Target at the top, floor at the summit, the day limit as an orange dashed line, now = the aircraft. Labels on the right, never overlapping; if two values are close, move the label and keep the line true.
@@ -29,30 +76,34 @@ Glass exists only in the system's own bars.
 
 ## The verdict
 One word, taken from the same logic as the to-do list: Stop (the daily limit or the floor is reached), Close, Sell, Buy, Hold (trades open, nothing to do), Wait (no trades, nothing to do), Check (data or MT5 needs a look).
-One sentence below it says exactly what and why. More actions follow as plain sentences, most urgent first.
+One sentence says exactly what and why. More actions follow as plain sentences, most urgent first.
 Anything that needs action counts for every account and names it. With nothing to do, the sentence is about the selected account and mentions open trades on the others; those trades are shown too.
 
 ## The lights
-A runway of lights shows the trading day. Passed lights are dim, the remaining ones are lit, and the threshold is the close. Remaining lights are bone; they turn orange in the last hour. One light goes out at a time.
+A runway of lights shows the trading day. Passed lights are dim, the remaining ones are lit, and the threshold is the close. They turn orange in the last hour. One light goes out at a time.
 
 ## The tape
 Each trade is a tape with ticks at 0.1R, the same scale for every trade, stop at the left in orange. The aircraft mark is the price now; signals show an open mark at entry and a tick at the expected exit.
 Labels are the real prices. The distance to the stop is written in words.
 
 ## Screens
-- **Overview:** verdict, figure, lights, trades.
-- **Signals:** verdict for the signals (Take, Skip, None, or Stop when a loss limit is reached). Each signal is a pair name in Expanded Black, a tape, and one sentence. Lots is the largest number because it is what the user types into MT5.
-- **Accounts:** the same figure at full height, then a specification sheet like a car poster: small label, value, three columns on a phone and up to six on a Mac, hairline between rows. Server caveats in full below.
-- **Calculator:** the answer is the figure: lots in Expanded Black, live while typing. Inputs are values on hairlines, not boxes. A tape shows the stop against the room left. Loss today and balance come from the server with open trades at their stops; without them the screen says what is missing and gives no answer. The warning is one orange sentence.
-- **News:** time in the left column, headline, source. Type only.
-- **Login:** the terrain and the name. Fields on hairlines.
+- **Overview:** verdict, key numbers, figure, trades and signals, session, MT5 link, data link.
+- **Signals:** verdict for the signals (Take, Skip, None, or Stop when a loss limit is reached), then one panel per signal. Lots is the largest number because it is what the user types into MT5.
+- **Accounts:** key numbers, the figure, and every number behind it as telemetry: capital, risk, loss limits. Server caveats in full below.
+- **Lot Calculator:** the answer is the headline, live while typing. Loss today and balance come from the server with open trades at their stops; without them the screen says what is missing and gives no answer.
+- **Stocks:** breadth on top, then Watchlist, Movers, Sectors or Screener. A stock opens with its price, fundamentals, technicals and the server's analyses. "Broad", "Mixed" and "Weak" only name the share of stocks above their 200-day average, and the share stands beside the word.
+- **Crypto:** SOL and the dollar rate, the robots' rules and costs, and one public address. The robots run in the browser, so the app shows no results for them and says so.
+- **News:** time, headline, source, currencies.
+- **My Edge:** the server's numbers with their 95 % ranges, the running result, the breakdown and the log. Few trades gives a clear warning before any number. Expectancy only gets a colour when its whole range is on one side of zero.
+- **Lab, Simulators:** placeholders until round 2. They say what is coming and open the server's page in the browser.
+- **Token Usage:** tokens per day and week, by kind, and a ledger. The count has no model, feature or price, so the screen does not estimate one.
+- **Login:** the name, framed fields and the terrain.
 - **Menu bar panel:** verdict, a small figure without paths, lights, trades.
-- **Widgets:** the verdict, room today on the account closest to its limit, and the age of the numbers. Small: the room as a tape, limit at the left in orange, ticks at a tenth of the day limit. Medium: the figure without paths, standing on the account's own terrain. Lock Screen: type and the tape.
-- **Live Activity:** the verdict, room today, the countdown and the lights, on the Lock Screen and in the Dynamic Island. Compact: the room and ten lights. The lights go out and turn orange by themselves, also when the app is asleep.
-- **More:** a plain typographic list with one line of explanation per page.
+- **Widgets:** the verdict, room today on the account closest to its limit, and the age of the numbers. Small: the room as a tape. Medium: the figure without paths, on the account's own terrain. Lock Screen: type and the tape.
+- **Live Activity:** the verdict, room today, the countdown and the lights, on the Lock Screen and in the Dynamic Island. The lights go out and turn orange by themselves, also when the app is asleep.
 
 ## Motion
 On launch the aircraft flies in along its trail once (0.9 s, no bounce) and the paths open. After that only real changes move. Reduce Motion: none of it.
 
 ## Test for every screen
-Cover the numbers: does it still belong to this app and no other? Remove one element: is it worse? If not, leave it out.
+Can the most important number be read in one second? Is every colour explained by the table? Remove one element: is it worse? If not, leave it out.

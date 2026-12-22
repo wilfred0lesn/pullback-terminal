@@ -1,7 +1,7 @@
 # Native app: fælles aftale
 
-Mål: rigtige apps til macOS og iPhone/iPad. Overblik, Signaler, Konti, Lotberegner og Nyheder er native SwiftUI.
-De tunge sider (Lab, Min kant, Aktier osv.) vises i en indbygget webvisning (SwiftUI `WebView` + `WebKit.WebPage`) med samme login.
+Mål: rigtige apps til macOS og iPhone/iPad. Alle skærme er native SwiftUI. Ingen webside vises i appen.
+Lab og Simulators er pladsholdere til runde 2 og åbner serverens side i browseren.
 
 ## Faste regler
 - KUN læsning. Ingen kode må handle, ændre konti, starte /api/refresh eller røre MT5. Login/logout er eneste POST.
@@ -14,9 +14,10 @@ De tunge sider (Lab, Min kant, Aktier osv.) vises i en indbygget webvisning (Swi
   Er den tom, spørger login-skærmen om adressen. Kun https (http kun for localhost).
 - Session = cookien `qs_session` (httpOnly, 30 dage) fra POST /api/login. Gemmes i Keychain, aldrig i UserDefaults eller filer.
   Adgangskoden gemmes ALDRIG. 401 → log ud og vis login. 429 → vent Retry-After.
-- Webvisning: kun terminalens egen vært i appen (`WebRules`, brugt af `WebPage.NavigationDeciding`); andre links åbnes i systemets browser. Ingen JS-broer:
+- Webvisningen (`TerminalWebView`) er ikke længere i navigationen, men reglerne gælder, hvis den bruges igen, og `TerminalWebStore.follow` sletter stadig dens cookie ved log ud og 401. Kun terminalens egen vært i appen (`WebRules`, brugt af `WebPage.NavigationDeciding`); andre links åbnes i systemets browser. Ingen JS-broer:
   siden kan ikke kalde ind i appen. Appen lægger ét lille script ind, som gør `window.open` til et almindeligt link og husker navnet på filer, siden laver.
-- Appens egen liste over websider hedder `TerminalPage`. Kald aldrig noget `WebPage`; det navn er WebKits.
+- `Screen` er alle skærme, `ScreenGroup` sidebjælkens grupper og `Hub` de fem faneblade. De står i Contract.swift, og en test holder dem ens.
+- Kald aldrig noget `WebPage`; det navn er WebKits.
 - Engelsk brugertekst: naturligt, almindelige bogstaver, korte sætninger. Danske kommentarer som i resten af repoet.
 - Ingen tredjepartspakker i apple/.
 
@@ -32,7 +33,7 @@ De tunge sider (Lab, Min kant, Aktier osv.) vises i en indbygget webvisning (Swi
 - Animerede tegninger bruger `@Animatable`; det, der ikke skal glide, mærkes `@AnimatableIgnored`.
 - Begge apps skal bygge uden advarsler.
 - Glas er kun systemets egne linjer: faneblade, `tabViewBottomAccessory`, sidebjælke og værktøjslinje. Giv dem ingen egen baggrund, og brug aldrig `.glassEffect` på indhold.
-  Rullende skærme har `.scrollEdgeEffectStyle(.soft, for: .top)`. På iOS er de fem skærme `.hard` dér, hvor der ligger noget under linjen, og lister `.hard` forneden, så store ord og tal ikke skinner igennem. Noget fast øverst sættes med `.safeAreaBar`, ellers virker udtoningen ikke.
+  Rullende skærme har `.scrollEdgeEffectStyle(.soft, for: .top)`. På iOS er skærmene `.hard` dér, hvor der ligger noget under linjen, og lister `.hard` forneden, så store ord og tal ikke skinner igennem. Noget fast øverst sættes med `.safeAreaBar`, ellers virker udtoningen ikke.
 - Alt ligger i ét modul: macOS = Shared/** + macOS/**, iOS = Shared/** + iOS/**. Shared skal kompilere på begge; brug #if os(...).
 
 ## AppModel (apple/Shared/Core/AppModel.swift, ejes af Kerne)
@@ -67,9 +68,18 @@ De tunge sider (Lab, Min kant, Aktier osv.) vises i en indbygget webvisning (Swi
 Rene hjælpere i Shared/Core (Kerne ejer): `mt5Problem(_:now:)`, `LotCalc`, `Pairs`, `Fmt` (engelsk format: usd "$9,640.00", signedUsd, pct "24%", share, r "+0.35R", countdown, age, day "Mon 7 Dec"; price og lots uden tusindkomma som i MT5; tider er 24-timers dansk tid, "23:00"; kurser læses med Fmt.parse, beløb med Fmt.parseMoney, og begge tager komma og punktum), `ServerText`,
 og `AlertRules.events(old:new:oldMt5:newMt5:now:) -> [AppAlert]` (AppAlert: id, title, body) for nye signaler, positioner der skal lukkes, og MT5 der ikke kan handle.
 
+## Desk (apple/Shared/Core/Desk.swift): Stocks, Crypto, My Edge og Token Usage
+- `model.desk` har ét `Remote<Value>` pr. kald: `value`, `problem`, `loading`, `fetchedAt`. Hentes, når skærmen åbnes, og højst hvert femte minut; ⌘R henter altid. Ingen fast takt.
+- En fejl beholder de gamle tal og rører ikke dashboardet. 401 logger ud. Alt ryddes ved log ud, og et sent svar til den forrige bruger smides væk.
+- Afkodningen er tilgivende (`Decoding.swift`): et ukendt felt eller en ødelagt række springes over. Handler, der ikke kan læses, tælles og nævnes. Tokens er strenge: en dag, der mangler, ville give en forkert sum.
+- Endpoints, alle GET: `/api/equity/{snapshot,watchlist,analysis,bars}`, `/api/crypto/{rates,sol-price,solana}`, `/api/personal` og siden `/tokens`.
+  Der findes intet API til tokens, så `TokenPage` læser tallene i sidens indlejrede data. Skifter formatet, siger skærmen det. Data har ikke model, funktion eller pris.
+- Krypto-robotternes konti findes kun i browseren. Appen viser regler og udgifter (`CryptoBot`, `CryptoFee`), som skal følge src/lib/crypto.
+- Wallet: kun en offentlig adresse, på enheden. Alt, der ligner en nøgle eller seed phrase, afvises, før det gemmes eller sendes.
+- `Tests/gen-desk.ts` laver testens svar og tekster med den rigtige TypeScript. `test.sh` fejler, når serverens form eller tekster er ændret.
+
 ## Skærme (apple/Shared/Screens, ejes af Skærme)
-`RootLoginView()`, `OverviewScreen()`, `SignalsScreen()`, `AccountsScreen()`, `CalculatorScreen()`, `NewsScreen()`,
-`ScreenView(screen: Screen)` (vælger skærm). `StatusStrip()` (kun iPhone og smalle iPad-vinduer: dommens ord og tallenes alder) ligger over fanebladene. Alle bruger `@Environment(AppModel.self) private var model`.
+`ScreenView(screen: Screen)` vælger skærm; den er den eneste vej ind i dem fra skallerne. Skærmene har aldrig deres egen menu, og detaljer åbnes med `navigationDestination`. `StatusStrip()` (kun iPhone og smalle iPad-vinduer: dommens ord og tallenes alder) ligger over fanebladene. Alle bruger `@Environment(AppModel.self) private var model`.
 `TerminalWebView(path: String)` (apple/Shared/Screens/TerminalWebView.swift, ejes af macOS-skal) virker på begge platforme.
 `Notifier` (apple/Shared/Core/Notifier.swift, ejes af iOS-skal): `static let shared`, `func requestPermission() async -> Bool`, `func send(_ alerts: [AppAlert])`.
 
@@ -83,4 +93,4 @@ og `AlertRules.events(old:new:oldMt5:newMt5:now:) -> [AppAlert]` (AppAlert: id, 
 - App Intents (Shared/System): Room today, Today's verdict og Open pair, og tryk på konti og signaler i Spotlight. Kun læsning og navigation; aldrig /api/refresh. Beløb lægges ikke i Spotlight.
 - App Group på Mac kræver et team-id: macOS afviser gruppen, når appen er signeret uden. Sæt DEVELOPMENT_TEAM i Local.xcconfig og byg med Xcode.
   Uden team skriver appen intet, og widget'en siger "Check". `build-mac.sh` signerer ad hoc og har hverken widget eller genveje med.
-- `--demo --close 45` lukker demodagen om 45 minutter. `--state limit|old|funded|sell|wait|close|login|server` viser de andre tilstande, og `--account demo-2` vælger konto. Demotal deles kun med widgets i simulatoren.
+- `--demo --close 45` lukker demodagen om 45 minutter. `--state limit|old|funded|sell|wait|close|login|server` viser de andre tilstande, `--state empty` de nye skærme uden data, `--screen stocks --stock AAPL` en bestemt skærm, `--size 1440x920` vinduet på Mac, og `--account demo-2` vælger konto. Demotal deles kun med widgets i simulatoren.
