@@ -83,4 +83,4 @@ og `AlertRules.events(old:new:oldMt5:newMt5:now:) -> [AppAlert]` (AppAlert: id, 
 - App Intents (Shared/System): Room today, Today's verdict og Open pair, og tryk på konti og signaler i Spotlight. Kun læsning og navigation; aldrig /api/refresh. Beløb lægges ikke i Spotlight.
 - App Group på Mac kræver et team-id: macOS afviser gruppen, når appen er signeret uden. Sæt DEVELOPMENT_TEAM i Local.xcconfig og byg med Xcode.
   Uden team skriver appen intet, og widget'en siger "Check". `build-mac.sh` signerer ad hoc og har hverken widget eller genveje med.
-- `--demo --close 45` lukker demodagen om 45 minutter. Demotal deles kun med widgets i simulatoren.
+- `--demo --close 45` lukker demodagen om 45 minutter. `--state limit|old|funded|sell|wait|close|login|server` viser de andre tilstande, og `--account demo-2` vælger konto. Demotal deles kun med widgets i simulatoren.

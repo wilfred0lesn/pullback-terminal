@@ -114,12 +114,17 @@ protocol SessionAPI: TerminalAPI {
     /// Indbygget testdata, ingen netværk
     static func demo() -> AppModel {
         let m = AppModel(api: DemoAPI())
-        let now = Date()
+        if DemoData.state == .server || DemoData.state == .login {
+            m.phase = DemoData.state == .server ? .needsServer : .loggedOut
+            return m
+        }
+        let now = Date().addingTimeInterval(-DemoData.age)
         m.dashboard = DemoData.dashboard(now: now)
         m.mt5 = DemoData.mt5(now: now)
         m.news = DemoData.news(now: now)
         m.lastUpdated = now
         m.mt5CheckedAt = now
+        m.selectedAccountId = DemoData.account
         m.phase = .loggedIn
         return m
     }

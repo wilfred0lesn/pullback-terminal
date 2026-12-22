@@ -4,17 +4,45 @@ import Foundation
 struct DemoAPI: TerminalAPI {
     func login(username _: String?, passcode _: String) async throws {}
     func logout() async {}
-    func dashboard() async throws -> Dashboard { DemoData.dashboard(now: Date()) }
-    func mt5() async throws -> Mt5Watch? { DemoData.mt5(now: Date()) }
+    func dashboard() async throws -> Dashboard {
+        // Gamle tal bliver kun ved med at være gamle, hvis serveren ikke svarer
+        if DemoData.state == .old { throw APIError.offline }
+        return DemoData.dashboard(now: Date())
+    }
+    func mt5() async throws -> Mt5Watch? {
+        if DemoData.state == .old { throw APIError.offline }
+        return DemoData.mt5(now: Date())
+    }
     func news() async throws -> NewsData { DemoData.news(now: Date()) }
 }
 
 enum DemoData {
     private static let hour: TimeInterval = 3600
+
+    /// Kun til skærmbilleder: `--demo --state limit`
+    enum State: String {
+        case normal
+        case limit      // under dagens grænse
+        case old        // serveren svarer ikke, og tallene er 23 minutter gamle
+        case funded     // funded konto uden mål
+        case sell, wait, close
+        case server, login
+    }
+    static let state = option("--state").flatMap(State.init(rawValue:)) ?? .normal
+    /// `--account demo-2`
+    static let account = option("--account")
+    /// Hvor gamle tallene er ved start
+    static var age: TimeInterval { state == .old ? 23 * 60 : 0 }
+
+    private static func option(_ name: String) -> String? {
+        let a = CommandLine.arguments
+        guard let i = a.firstIndex(of: name), a.indices.contains(i + 1) else { return nil }
+        return a[i + 1]
+    }
+
     /// Kun til skærmbilleder: `--demo --close 45` lukker dagen om 45 minutter
     private static let closeIn: TimeInterval = {
-        let a = CommandLine.arguments
-        guard let i = a.firstIndex(of: "--close"), a.indices.contains(i + 1), let minutes = Double(a[i + 1]) else { return 3 * hour + 12 * 60 }
+        guard let minutes = option("--close").flatMap(Double.init) else { return 3 * hour + 12 * 60 }
         return minutes * 60
     }()
 
@@ -31,24 +59,69 @@ enum DemoData {
                                   refreshing: false, lastError: nil, pairs: [], nextCron: nil)
         let session = SessionInfo(phase: "open", marketOpen: true, forming: Fmt.isoDay(now), lastClosed: yesterday, nextClose: instant(close),
                                   rolloverWindow: TimeWindow(start: instant(close), end: instant(close.addingTimeInterval(hour))), activeRollover: nil, adviceDk: nil)
-        let signal = SignalToday(sym: "EURUSD", side: 1, sig: 1, signalDay: yesterday, entryRef: 1.085, stop: 1.0772, dist: 0.0078, digits: 5, pip: 0.0001, tpZone: 1.0891,
+        let buy = SignalToday(sym: "EURUSD", side: 1, sig: 1, signalDay: yesterday, entryRef: 1.085, stop: 1.0772, dist: 0.0078, digits: 5, pip: 0.0001, tpZone: 1.0891,
                                  timeStopDay: Fmt.isoDay(now.addingTimeInterval(14 * 24 * hour)))
-        return Dashboard(version: 1, asOf: instant(now), freshness: .ok(fresh), session: .ok(session), signals: .ok([signal]), accounts: .ok([small(now), large()]))
+        let sell = SignalToday(sym: "GBPUSD", side: -1, sig: -1, signalDay: yesterday, entryRef: 1.2715, stop: 1.2801, dist: 0.0086, digits: 5, pip: 0.0001, tpZone: 1.2668,
+                               timeStopDay: Fmt.isoDay(now.addingTimeInterval(14 * 24 * hour)))
+        let signals: Section<[SignalToday]> = switch state {
+        case .wait, .funded: .empty(reason: "no_signals", message: "No new signals")
+        case .sell: .ok([sell, buy])
+        default: .ok([buy])
+        }
+        return Dashboard(version: 1, asOf: instant(now), freshness: .ok(fresh), session: .ok(session), signals: signals, accounts: .ok([first(now), large()]))
     }
 
-    private static func small(_ now: Date) -> DashboardAccount {
+    private static func first(_ now: Date) -> DashboardAccount {
+        switch state {
+        case .limit: limit()
+        case .funded: funded()
+        case .wait: small(now, open: false)
+        default: small(now)
+        }
+    }
+
+    private static let demoCaptions = ["Demo: made-up numbers.", "The daily loss limit is measured from the balance at midnight server time (23:00 Copenhagen time for most of the year)."]
+
+    /// Et stop har kostet mere end dagens grænse
+    private static func limit() -> DashboardAccount {
+        let buffer = AccountBuffer(balanceUsd: 9112.4, acctSize: 10000, hardFloorUsd: 9000, softFloorUsd: 9015, cushionUsd: 97.4, riskPerNewTradeUsd: 24.35, needToTargetUsd: 1387.6,
+                                   openRiskUsd: 0, floatingUsd: 0, slotsUsed: 0, maxOpen: 1, capped: false, stressRoomUsd: 97.4, stressCapped: false)
+        let limits = LossLimits(dayStartBalanceUsd: 9640, dayStartDk: "23:00", currentValueUsd: 9112.4, dailyLossLimitUsd: 500, dailyLossFloorUsd: 9140, dailyLossRoomUsd: -27.6,
+                                maxLossFloorUsd: 9000, maxLossRoomUsd: 112.4, openRiskUsd: 0, dailyLossRoomAtStopsUsd: -27.6, maxLossRoomAtStopsUsd: 112.4, includesFloating: true, captions: demoCaptions)
+        let pass = PassProbability(metric: "pass", p: 0.06, lo: 0.01, hi: 0.19, edgeR: EdgeR(mean: 0.0386, lo: -0.0426, hi: 0.1197, n: 294), horizonTrades: 49,
+                                   captions: ["Horizon: the next 49 trades.", "Demo: made-up numbers, not a simulation of a real account."])
+        let sig = AccountSignal(sym: "EURUSD", side: 1, lots: 0.03, riskUsd: 23.4, sizingOk: true, taken: false, clash: nil, gapAdjusted: false, rank: 1)
+        return DashboardAccount(id: "demo-1", name: "Demo 10k", phase: "Verification", accType: "Swing", buffer: .ok(buffer), limits: .ok(limits), pass: .ok(pass),
+                                positions: .empty(reason: "no_open_positions", message: "No open positions"), signals: .ok([sig]))
+    }
+
+    private static func funded() -> DashboardAccount {
+        let buffer = AccountBuffer(balanceUsd: 10412, acctSize: 10000, hardFloorUsd: 9000, softFloorUsd: 9015, cushionUsd: 1397, riskPerNewTradeUsd: 208, needToTargetUsd: nil,
+                                   openRiskUsd: 0, floatingUsd: 0, slotsUsed: 0, maxOpen: 1, capped: true, stressRoomUsd: 412, stressCapped: false)
+        let limits = LossLimits(dayStartBalanceUsd: 10356, dayStartDk: "23:00", currentValueUsd: 10412, dailyLossLimitUsd: 500, dailyLossFloorUsd: 9856, dailyLossRoomUsd: 556,
+                                maxLossFloorUsd: 9000, maxLossRoomUsd: 1412, openRiskUsd: 0, dailyLossRoomAtStopsUsd: 556, maxLossRoomAtStopsUsd: 1412, includesFloating: true, captions: demoCaptions)
+        let pass = PassProbability(metric: "survive", p: 0.71, lo: 0.48, hi: 0.88, edgeR: EdgeR(mean: 0.0386, lo: -0.0426, hi: 0.1197, n: 294), horizonTrades: 49,
+                                   captions: ["Horizon: the next 49 trades.", "Demo: made-up numbers, not a simulation of a real account."])
+        return DashboardAccount(id: "demo-1", name: "Demo 10k", phase: "Funded", accType: "Swing", buffer: .ok(buffer), limits: .ok(limits), pass: .ok(pass),
+                                positions: .empty(reason: "no_open_positions", message: "No open positions"), signals: .empty(reason: "no_signals", message: "No new signals"))
+    }
+
+    private static func small(_ now: Date, open: Bool = true) -> DashboardAccount {
         let buffer = AccountBuffer(balanceUsd: 9640, acctSize: 10000, hardFloorUsd: 9000, softFloorUsd: 9015, cushionUsd: 505, riskPerNewTradeUsd: 126.25, needToTargetUsd: 860,
                                    openRiskUsd: 120, floatingUsd: 42, slotsUsed: 1, maxOpen: 1, capped: false, stressRoomUsd: 100.45, stressCapped: false)
         let limits = LossLimits(dayStartBalanceUsd: 9640, dayStartDk: "23:00", currentValueUsd: 9682, dailyLossLimitUsd: 500, dailyLossFloorUsd: 9140, dailyLossRoomUsd: 542,
                                 maxLossFloorUsd: 9000, maxLossRoomUsd: 682, openRiskUsd: 120, dailyLossRoomAtStopsUsd: 380, maxLossRoomAtStopsUsd: 520, includesFloating: true,
-                                captions: ["Demo: made-up numbers.", "The daily loss limit is measured from the balance at midnight server time (23:00 Copenhagen time for most of the year)."])
+                                captions: demoCaptions)
         let pass = PassProbability(metric: "pass", p: 0.24, lo: 0.09, hi: 0.46, edgeR: EdgeR(mean: 0.0386, lo: -0.0426, hi: 0.1197, n: 294), horizonTrades: 49,
                                    captions: ["Horizon: the next 49 trades.", "Demo: made-up numbers, not a simulation of a real account."])
+        let leave = state == .close
         let pos = PositionItem(tradeId: "demo-t1", sym: "USDJPY", side: -1, lots: 0.2, entryPx: 154.32, stopPx: 155.246, riskUsd: 120, openedAt: Fmt.isoDay(now.addingTimeInterval(-48 * hour)),
-                               nowPx: 153.996, pnlUsd: 42, r: 0.35, status: "hold", why: "", exitAtClose: false, pendingReason: nil)
+                               nowPx: 153.996, pnlUsd: 42, r: 0.35, status: leave ? "exit" : "hold", why: leave ? "The time stop is reached." : "", exitAtClose: false, pendingReason: nil)
+        let short = AccountSignal(sym: "GBPUSD", side: -1, lots: 0.14, riskUsd: 120.4, sizingOk: true, taken: false, clash: nil, gapAdjusted: false, rank: 1)
         let sig = AccountSignal(sym: "EURUSD", side: 1, lots: 0.16, riskUsd: 124.8, sizingOk: true, taken: false, clash: "USD", gapAdjusted: false, rank: 0)
         return DashboardAccount(id: "demo-1", name: "Demo 10k", phase: "Verification", accType: "Swing", buffer: .ok(buffer), limits: .ok(limits), pass: .ok(pass),
-                                positions: .ok([pos]), signals: .ok([sig]))
+                                positions: open ? .ok([pos]) : .empty(reason: "no_open_positions", message: "No open positions"),
+                                signals: state == .sell ? .ok([short, sig]) : open ? .ok([sig]) : .empty(reason: "no_signals", message: "No new signals"))
     }
 
     /// Den anden konto viser, hvordan manglende data ser ud
