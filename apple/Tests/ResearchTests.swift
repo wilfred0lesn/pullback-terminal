@@ -305,6 +305,13 @@ private struct WebRound4: Decodable {
         T.check(near(Round4.control.sharpe, web.control.sharpe, 6e-5) && near(Round4.pbo, web.pbo, 6e-5) && near(Round4.bar, web.bar, 6e-7), "kontrol")
         T.equal([Round4.from, Round4.to, Round4.seal, Round4.frozen], [web.from, web.to, web.protocol_, web.frozen])
     }
+    await T.run("tallene, appen har en kopi af, er stadig serverens") {
+        struct Web: Decodable { let costs: [String: Double]; let edge, monitor: [Double]; let seal: String }
+        let web: Web = try read("research-constants.json"), m = Lab.Monitor.self
+        T.equal(PairCost.pips, web.costs); T.equal(m.seal, web.seal)
+        T.check(zip([ModelEdge.mean, ModelEdge.lo, ModelEdge.hi, Double(ModelEdge.n)], web.edge).allSatisfy { near($0, $1) }, "kanten")
+        T.equal([m.sigma, m.alpha, m.beta, m.edge, m.perYear], web.monitor)
+    }
     await T.run("lab: alle serverens tekster er oversat") {
         let texts: [String] = try read("research-texts.json")
         func numbers(_ s: String) -> [String] { s.matches(of: /\d+(?:\.\d+)?/).map { String($0.0) }.sorted() }

@@ -157,6 +157,8 @@ private struct FreshnessSubtitle: ViewModifier {
         case .crypto: model.desk.sol.fetchedAt
         case .edge: model.desk.personal.fetchedAt
         case .tokens: model.desk.tokens.fetchedAt
+        case .lab: model.desk.lab.fetchedAt
+        case .simulators: model.desk.market.fetchedAt
         case .news: model.news.map { Date(timeIntervalSince1970: $0.asof / 1000) }
         default: Date?.none
         }

@@ -51,6 +51,8 @@ enum DemoData {
     static let screen = option("--screen").flatMap(Screen.init(rawValue:))
     /// `--stock AAPL` åbner aktien på Stocks
     static let stock = option("--stock")
+    /// `--simulator "Time Machine"`
+    static let simulator = option("--simulator")
     /// `--size 1480x940`: vinduets størrelse på Mac
     static let size: (width: Double, height: Double)? = option("--size").flatMap {
         let n = $0.split(separator: "x").compactMap { Double($0) }

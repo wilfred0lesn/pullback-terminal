@@ -151,5 +151,5 @@ enum PairCost {
 
 /// Modellens låste kant uden for træningsdata: OOS_EDGE i src/lib/dashboard-calc.ts. Dashboardet sender samme tal med hver konto.
 enum ModelEdge {
-    static let mean = 0.03855823309836932, lo = -0.0425697, hi = 0.1196862, n = 294
+    static let mean = 0.03855823309836932, lo = -0.04256821878432355, hi = 0.11968468498106219, n = 294
 }

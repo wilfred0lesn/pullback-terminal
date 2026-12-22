@@ -165,14 +165,14 @@ enum TimeMachine {
             fresh ? TimeMachine.challenge(f, rules, start: start, months: months, shift: shift(f)) : TimeMachine.replay(f, rules, balance: balance, start: start, months: months, shift: shift(f))
         }
     }
-    struct Board: Sendable { let setup: Setup; let runs: [Run]; let tally: Tally; let other: Tally }
+    struct Board: Sendable { let setup: Setup; let runs: [Run]; let tally: Tally; let other: Tally; let last: Int }
 
     /// Uden for hovedtråden: cirka 150 startmåneder gange alle handler
     @concurrent static func board(_ f: Feed, _ s: Setup) async -> Board {
         var other = s
         other.fresh.toggle()
         let starts = f.starts, runs = starts.map { s.run(f, $0) }
-        return Board(setup: s, runs: runs, tally: tally(runs, months: s.months, last: f.last), other: tally(starts.map { other.run(f, $0) }, months: s.months, last: f.last))
+        return Board(setup: s, runs: runs, tally: tally(runs, months: s.months, last: f.last), other: tally(starts.map { other.run(f, $0) }, months: s.months, last: f.last), last: f.last)
     }
 
     /// Saldoen dag for dag og faldet fra den hidtidige top, i procent af kontoen. Anden fase begynder forfra.

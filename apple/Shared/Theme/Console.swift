@@ -45,7 +45,8 @@ extension Panel where Accessory == EmptyView {
 extension View {
     /// Panelets flade og kant
     func surface() -> some View {
-        frame(maxWidth: .infinity, alignment: .leading)
+        // Højden følger naboen i Columns. Alene i en rullende side er den bare indholdets egen.
+        frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(QS.panel)
             .clipShape(.rect(cornerRadius: QS.panelCorner))
             .overlay { RoundedRectangle(cornerRadius: QS.panelCorner).strokeBorder(QS.rule).allowsHitTesting(false) }
@@ -58,7 +59,7 @@ struct Deck<Content: View>: View {
     var body: some View { VStack(alignment: .leading, spacing: 12) { content }.padding(.top, 12).qsInset() }
 }
 
-/// To paneler ved siden af hinanden, når der er plads
+/// To paneler ved siden af hinanden og lige høje, når der er plads
 struct Columns<Content: View>: View {
     var from: Room = .mid
     @ViewBuilder let content: Content
@@ -66,7 +67,7 @@ struct Columns<Content: View>: View {
     var body: some View {
         let wide = room == .wide || (from == .mid && room == .mid)
         let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 12)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
-        layout { content }
+        layout { content }.fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -351,8 +352,8 @@ struct Readout: View {
 
 extension View {
     /// Tynde streger og små tal på begge akser. `y` skriver værdien. `numbers`: den vandrette akse er tal og ikke datoer.
-    /// Det skal siges, for Charts læser gerne et tal som en dato.
-    func qsAxes(ticks: Int = 5, dates: Date.FormatStyle = Fmt.axisMonth, numbers: Bool = false, y: @escaping (Double) -> String) -> some View {
+    /// Det skal siges, for Charts læser gerne et tal som en dato. `labels`: samme plads til tallene i to diagrammer under hinanden, så dagene flugter.
+    func qsAxes(ticks: Int = 5, dates: Date.FormatStyle = Fmt.axisMonth, numbers: Bool = false, labels: CGFloat? = nil, y: @escaping (Double) -> String) -> some View {
         // Charts sætter dagenes og månedernes streger ved midnat i enhedens tidszone. Læst i GMT ville 1. december hedde november.
         var dates = dates
         if dates.timeZone == .gmt { dates.timeZone = .current }
@@ -360,7 +361,7 @@ extension View {
         return chartYAxis {
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { v in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)).foregroundStyle(QS.rule)
-                AxisValueLabel { if let x = v.as(Double.self) { Text(y(x)).qsMono(10).foregroundStyle(QS.dim) } }
+                AxisValueLabel { if let x = v.as(Double.self) { Text(y(x)).qsMono(10).foregroundStyle(QS.dim).frame(minWidth: labels, alignment: .leading) } }
             }
         }
         .chartXAxis {

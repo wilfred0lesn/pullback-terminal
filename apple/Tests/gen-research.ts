@@ -9,10 +9,12 @@ import { round4Summary, STREAM_META } from "../../src/components/lab/round4";
 import { byFamily, C1_EDGE, C1_RATE, c1Row, yearsToDecision } from "../../src/components/lab/surfaceData";
 import { makeSurfaceMock } from "../../src/components/lab/surfaceMock";
 import * as B from "../../src/lib/blind";
-import { recommendedRules } from "../../src/lib/config";
+import { COST_PIPS, recommendedRules } from "../../src/lib/config";
+import { edgeBand, OOS_EDGE } from "../../src/lib/dashboard-calc";
 import { DEMO_NOW, demoSeries } from "../../src/lib/labui/fixtures";
 import * as L from "../../src/lib/luck";
 import { buildSnapshot } from "../../src/lib/snapshot";
+import { MONITOR } from "../../src/lib/quant/forward/monitor";
 import * as M from "../../src/lib/timemachine";
 
 const root = join(__dirname, "..", "..");
@@ -102,6 +104,10 @@ const surface = { body: { ok: true, ...mock }, order: byFamily(mock.streams).map
 const s4 = round4Summary(json("research/results-round4-insample.json"))!;
 const round4 = { rows: s4.rows, control: s4.control, bar: s4.c1Bar, pbo: s4.pbo, from: s4.evalFrom, to: s4.evalTo, protocol: s4.protocolSha256, frozen: s4.frozenSha256 };
 
+// De tal, appen har en kopi af
+const band = edgeBand();
+const constants = { costs: COST_PIPS, edge: [OOS_EDGE.mean, band.lo, band.hi, OOS_EDGE.n], monitor: [MONITOR.sigma, MONITOR.alpha, MONITOR.beta, C1_EDGE, C1_RATE], seal: MONITOR.sealSha256 };
+
 // ── Teksterne: de forseglede om kandidaterne, navnene på strømmene og begrundelserne i lab-evaluate.ts med eksempeltal
 const texts = new Set<string>(STREAM_META.map((s) => s.label));
 (json("research/lab-surface.json").streams as { label: string }[]).forEach((s) => texts.add(s.label));
@@ -123,7 +129,7 @@ for (const f of ["Terminal", "lab/LabTerminal", "blind/BlindTerminal", "stocks/S
 
 const out = {
   "research-snapshot.json": { ok: true, snapshot: sent },
-  "research-blind.json": blind, "research-time.json": time, "research-luck.json": luck, "research-lab.json": lab, "research-surface.json": surface, "research-round4.json": round4, "research-texts.json": [...texts].sort(),
+  "research-blind.json": blind, "research-time.json": time, "research-luck.json": luck, "research-lab.json": lab, "research-surface.json": surface, "research-round4.json": round4, "research-constants.json": constants, "research-texts.json": [...texts].sort(),
 };
 let stale = false;
 for (const [name, value] of Object.entries(out)) {

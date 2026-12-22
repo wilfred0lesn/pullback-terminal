@@ -177,7 +177,7 @@ private struct PassPanel: View {
                 }
                 ForEach(grid.riskPcts, id: \.self) { risk in
                     GridRow {
-                        Text(Fmt.pct(risk, digits: 2)).qsMono(12).foregroundStyle(QS.dim)
+                        Text(Fmt.pct(risk, digits: 2)).qsMono(12).foregroundStyle(QS.dim).padding(.trailing, 8)
                         ForEach(grid.edgeFracs, id: \.self) { e in
                             let c = grid.cell(e, risk), chosen = grid.chosen.map { $0.edgeFrac == e && $0.riskPct == risk } ?? false
                             Text(Fmt.share(c?.pPass)).qsMono(12, .semibold).frame(maxWidth: .infinity, minHeight: 26)
