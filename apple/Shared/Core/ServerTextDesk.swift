@@ -1,4 +1,4 @@
-// Engelske udgaver af serverens danske tekster om aktier, egne handler og krypto.
+// Engelske udgaver af serverens danske tekster om aktier, egne handler, krypto og Lab.
 // En lang note er bygget af faste sætninger med tal i. Hver sætning oversættes for sig, og en ukendt sætning bliver stående på dansk:
 // den vises hellere uoversat end gættet. apple/Tests/gen-desk.ts samler teksterne, og testen kræver dem alle oversat.
 import Foundation
@@ -28,6 +28,12 @@ extension ServerText {
         // Hjælpetekster
         "intet interval: én dags udsving er for støjende": "no interval: a single day is too noisy", "tab overskredet ca. 1 dag ud af 20": "loss exceeded on about 1 day in 20", "gennemsnitstab de dage": "average loss on those days",
         "0 = normalfordeling": "0 = normal distribution", "data der skal til for et interval på ±0.5": "data needed for an interval of ±0.5", "i ATR(14)": "in ATR(14)",
+        // Lab: strømmene på Sharpe-overfladen
+        "C1 (lag)": "C1 with lag", "C1 som i dag": "C1 as traded today", "C1 vol-styret": "C1, vol scaled", "TSMOM 12m vol-styret": "TSMOM 12m, vol scaled", "Carry vol-styret": "Carry, vol scaled",
+        "Carry+trend vol-styret": "Carry + trend, vol scaled", "XS-mom vol-styret": "XS-mom, vol scaled", "C1 på 28 par": "C1 on 28 pairs", "Vol-filtreret carry": "Vol-filtered carry",
+        "C1 som i dag (kontrol)": "C1 as traded today (control)", "C1-20 med lag": "C1-20 with lag", "50/50 C1 + bedste partner": "50/50 C1 + best partner", "Ensemble lige-risiko (4)": "Equal-risk ensemble (4)",
+        "TSMOM 1 md": "TSMOM 1 month", "TSMOM 3 mdr": "TSMOM 3 months", "TSMOM 12 mdr": "TSMOM 12 months", "XS-momentum 1 md": "XS-momentum 1 month", "XS-momentum 3 mdr": "XS-momentum 3 months", "XS-momentum 12 mdr": "XS-momentum 12 months",
+        "Vol-styret C1": "C1, vol scaled", "Vol-styret TSMOM 12": "TSMOM 12, vol scaled", "Vol-styret XS-mom 1": "XS-mom 1, vol scaled", "Vol-styret carry + trend": "Carry + trend, vol scaled", "Vol-styret carry HML3": "Carry HML3, vol scaled",
     ]
 
     /// Sætninger og faste bidder med tal i
@@ -87,5 +93,36 @@ extension ServerText {
          "Each trade risks a fixed percentage of the account size. Edge 50% is the standard estimate, because few trades almost always overstate the edge. Edge 0% shows what luck alone gives."),
         (#"Handler i samme dag simuleres én ad gangen \(ikke samtidigt\), og FTMO's minimum på 4 handelsdage er ikke modelleret\."#,
          "Trades on the same day are simulated one at a time (not simultaneously), and FTMO's minimum of 4 trading days is not modelled."),
+        // Lab: hvad kandidaten ændrer
+        (#"Alt andet som C1\."#, "Everything else as C1."),
+        (#"C1 med Moreira-Muir-vægt pr\. handel \((.+), månedlig\) — samme entries som C1\."#, "C1 with a Moreira-Muir weight per trade ($1, monthly). Same entries as C1."),
+        (#"Lige-risiko 50/50 af C1 \(med lag\) og (T\d+) \(in-sample-bedste partner\)\."#, "Equal-risk 50/50 of C1 (with lag) and $1 (the best partner in-sample)."),
+        (#"C1 uændret på alle (\d+) par \((\d+) ekstra par: ([A-Z, ]+)\)\."#, "C1 unchanged on all $1 pairs ($2 extra pairs: $3)."),
+        (#"Kontinuerlig strategi \(testdata\): månedligt afkast skaleret til (\d+) % årlig vol, uden handler\."#, "Continuous strategy (test data): monthly return scaled to $1% yearly volatility, without trades."),
+        (#"\(testdata\)\."#, "(test data)."),
+        // Lab: hvor den kommer fra
+        (#"Runde (\d+): samme retning i træning, hold-out og friske par \(samlet parret t ([\d.]+), n (\d+)\), men den forhåndsregistrerede grænse på friske data blev ikke nået \(t ([\d.]+) < ([\d.]+)\)\."#,
+         "Round $1: same direction in training, hold-out and fresh pairs (pooled paired t $2, n $3), but the pre-registered limit on fresh data was not reached (t $4 < $5)."),
+        (#"Fundet blandt ca\. (\d+) afprøvede varianter, så den tidligere evidens er selektionsbiased\."#, "Found among about $1 tried variants, so the earlier evidence has selection bias."),
+        (#"Runde (\d+) in-sample (\S+): Sharpe (\S+), Romano-Wolf p (\S+), DSR (\S+); ikke adopterbar \(gates ikke bestået\)\."#,
+         "Round $1 in-sample $2: Sharpe $3, Romano-Wolf p $4, DSR $5; not adoptable (gates not passed)."),
+        (#"Parret in-sample: mean\(d\) (\S+)R, t (\S+), n (\d+)\."#, "Paired in-sample: mean(d) $1R, t $2, n $3."),
+        (#"Måned \((\d+) % vol\): (\S+) pp ± ([\d.]+)\."#, "Month ($1% vol): $2 pp ± $3."),
+        (#"De (\d+) ekstra par in-sample: E\[R\] (\S+), n (\d+)\."#, "The $1 extra pairs in-sample: E[R] $2, n $3."),
+        // Lab: hvorfor status er, som den er (scripts/lab-evaluate.ts)
+        (#"Forseglet ved runde (\d+)-frysning; ingen forward-data endnu\."#, "Sealed when round $1 was frozen; no forward data yet."),
+        (#"Ingen forward-handler endnu \(data til (\S+)\)\."#, "No forward trades yet (data to $1)."),
+        (#"Ingen forward-data endnu \(data til (\S+)\)\."#, "No forward data yet (data to $1)."),
+        (#"Venter på første kig ved (\d+) par\."#, "Waiting for the first look at $1 pairs."),
+        (#"Kig (\d+) ved n = (\d+): mean (\S+) > 0 og t (\S+) ≥ ([\d.]+)\."#, "Look $1 at n = $2: mean $3 > 0 and t $4 ≥ $5."),
+        (#"Kig (\d+) ved n = (\d+): mean (\S+) ≤ 0\."#, "Look $1 at n = $2: mean $3 ≤ 0."),
+        (#"Kig (\d+) ved n = (\d+): t (\S+) < ([\d.]+); fortsætter\."#, "Look $1 at n = $2: t $3 < $4; continuing."),
+        (#"(\d+) kig uden at nå t ≥ ([\d.]+)\."#, "$1 looks without reaching t ≥ $2."),
+        (#"SPRT i gang; ingen forward-data endnu\."#, "SPRT running; no forward data yet."),
+        (#"SPRT krydsede øvre grænse \(log-LR (\S+) ≥ (\S+)\) efter (\d+) observationer\."#, "The SPRT crossed its upper limit (log-LR $1 ≥ $2) after $3 observations."),
+        (#"SPRT krydsede nedre grænse \(log-LR (\S+) ≤ (\S+)\) efter (\d+) observationer\."#, "The SPRT crossed its lower limit (log-LR $1 ≤ $2) after $3 observations."),
+        (#"SPRT i gang: log-LR (\S+) mellem (\S+) og ([-\d.]+\d)\."#, "SPRT running: log-LR $1 between $2 and $3."),
+        (#"Afvist ved registrering: in-sample E\[R\] på de (\d+) ekstra par ≤ 0, så en SPRT mod en positiv kant kan ikke defineres\."#,
+         "Rejected at registration: in-sample E[R] on the $1 extra pairs ≤ 0, so an SPRT against a positive edge cannot be defined."),
     ].map { (try! NSRegularExpression(pattern: $0.0), $0.1) }
 }

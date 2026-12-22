@@ -34,6 +34,12 @@ protocol TerminalAPI: Sendable {
     func personal() async throws -> Personal
     /// nil = der er ikke lagt en optælling op endnu
     func tokenUsage() async throws -> TokenUsage?
+
+    // Forskning
+    func lab() async throws -> LabStatus
+    func labSurface() async throws -> LabSurface
+    /// Kurser og modellens handler til simulatorerne. nil = serveren har ikke beregnet noget endnu.
+    func modelSnapshot() async throws -> ModelSnapshot?
 }
 
 /// Alle appens skærme. Alt er native; der er ingen websider i navigationen.

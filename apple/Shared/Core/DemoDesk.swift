@@ -1,8 +1,8 @@
-// Opdigtede tal til de nye skærme. Bygges som serverens JSON og læses med de rigtige afkodere, så demoen også prøver dem.
+// Opdigtede tal til de nye skærme. Lab og simulatorerne har deres i DemoResearch.swift. Bygges som serverens JSON og læses med de rigtige afkodere, så demoen også prøver dem.
 import Foundation
 
 enum DemoDesk {
-    private struct Dice {
+    struct Dice {
         var s: UInt64
         init(_ seed: String) { s = seed.utf8.reduce(UInt64(1469)) { $0 &* 31 &+ UInt64($1) } }
         mutating func next() -> Double { s = s &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407; return Double((s >> 33) & 0xFFFFFF) / Double(0xFFFFFF) }
@@ -11,11 +11,11 @@ enum DemoDesk {
     }
 
     /// Demodata er bygget i filen her, så en fejl er en programfejl
-    private static func decode<T: Decodable>(_ json: [String: Any], _: T.Type = T.self) -> T {
+    static func decode<T: Decodable>(_ json: [String: Any], _: T.Type = T.self) -> T {
         do { return try JSONDecoder().decode(T.self, from: JSONSerialization.data(withJSONObject: json)) } catch { fatalError("Demo: \(error)") }
     }
-    private static func r2(_ x: Double) -> Double { (x * 100).rounded() / 100 }
-    private static func r4(_ x: Double) -> Double { (x * 10_000).rounded() / 10_000 }
+    static func r2(_ x: Double) -> Double { (x * 100).rounded() / 100 }
+    static func r4(_ x: Double) -> Double { (x * 10_000).rounded() / 10_000 }
 
     /// Hverdage, ældste først, til og med i går
     private static func weekdays(_ n: Int, now: Date) -> [String] {

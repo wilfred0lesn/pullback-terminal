@@ -43,6 +43,20 @@ enum WebRules {
         return name.isEmpty || name.hasPrefix(".") || name == "/" ? "file" : name
     }
 
+    /// Appen har sin egen menu, så terminalens bjælke øverst (skærme, konto og log ud) skjules, hvis en side alligevel vises.
+    /// Sidens egne afsnit (.fnbar) bliver. Arket lægges ved siden af dokumentet og ikke i det: så ser React ingen fremmede elementer,
+    /// og intet kan nå at blinke frem. Vagten finder bjælken, hvis en side senere skifter arkene ud.
+    static let hideHeader = """
+    (() => {
+      const css = "header.topbar, nav.screen-tabs { display: none !important; }";
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(css);
+      const add = () => { if (!document.adoptedStyleSheets.includes(sheet)) document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]; };
+      add();
+      document.addEventListener("DOMContentLoaded", add);
+    })();
+    """
+
     static func isLogin(_ url: URL) -> Bool { url.path == "/login" || url.path == "/register" }
 
     private static func origin(_ u: URL) -> String? {

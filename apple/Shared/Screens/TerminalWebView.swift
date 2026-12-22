@@ -121,6 +121,7 @@ import WebKit
         c.mediaPlaybackBehavior = .allowsInlinePlayback
         #endif
         c.userContentController.addUserScript(Self.shim)
+        c.userContentController.addUserScript(WKUserScript(source: WebRules.hideHeader, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let page = WebPage(configuration: c, navigationDecider: Decider(browser: self), dialogPresenter: Dialogs(browser: self))
         watching = [
             Task { [weak self] in

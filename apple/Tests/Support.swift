@@ -158,4 +158,7 @@ final class FakeAPI: SessionAPI, @unchecked Sendable {
     func solWallet(_: String, before _: String?) async throws -> SolPage { try await desk("wallet", DemoDesk.wallet(now: Date())) }
     func personal() async throws -> Personal { try await desk("personal", DemoDesk.personal(now: Date())) }
     func tokenUsage() async throws -> TokenUsage? { try await desk("tokens", DemoDesk.tokens(now: Date())) }
+    func lab() async throws -> LabStatus { try await desk("lab", DemoDesk.lab(now: Date())) }
+    func labSurface() async throws -> LabSurface { try await desk("surface", DemoDesk.surface(now: Date())) }
+    func modelSnapshot() async throws -> ModelSnapshot? { try await desk("market", DemoDesk.model(now: Date())) }
 }

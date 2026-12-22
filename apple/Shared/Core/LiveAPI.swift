@@ -200,6 +200,16 @@ final class LiveAPI: SessionAPI, @unchecked Sendable {
         try await TokenPage.read(get("/tokens", accept: "text/html"))
     }
 
+    // MARK: Forskning
+
+    func lab() async throws -> LabStatus { try await Self.decode(LabStatus.self, get("/api/lab")) }
+    func labSurface() async throws -> LabSurface { try await Self.decode(LabSurface.self, get("/api/lab/surface")) }
+    func modelSnapshot() async throws -> ModelSnapshot? {
+        struct Body: Decodable { let snapshot: ModelSnapshot? }
+        // Alle par med 260 dage og alle modellens handler fylder en del
+        return try await Self.decode(Body.self, get("/api/snapshot", timeout: 40)).snapshot
+    }
+
     // MARK: Transport
 
     private func request(_ base: URL, _ path: String, _ session: Session? = nil, query: [URLQueryItem] = [], timeout: TimeInterval = 20, accept: String = "application/json") -> URLRequest {

@@ -1,4 +1,4 @@
-// Data til Stocks, Crypto, My Edge og Token Usage. Hentes, når en skærm åbnes, og ikke på et ur: tallene ændrer sig højst få gange i døgnet.
+// Data til Stocks, Crypto, My Edge, Lab, Simulators og Token Usage. Hentes, når en skærm åbnes, og ikke på et ur: tallene ændrer sig højst få gange i døgnet.
 // AppModel ejer den og rydder den ved log ud. Gamle tal bliver stående, når en hentning fejler, og `problem` siger det.
 import Foundation
 import Observation
@@ -69,6 +69,12 @@ import Observation
     let sol = Remote<SolPrices>()
     let personal = Remote<Personal>()
     let tokens = Remote<TokenUsage?>()
+    let lab = Remote<LabStatus>()
+    let surface = Remote<LabSurface>()
+    /// Fælles for Lab og de tre simulatorer
+    let market = Remote<ModelSnapshot?>()
+    /// Brugerens svar i blindtesten. Kun på denne enhed.
+    let blind: BlindBook
 
     /// Den offentlige adresse, brugeren har skrevet. Kun på denne enhed, og slettes ved log ud.
     private(set) var walletAddress: String?
@@ -92,9 +98,11 @@ import Observation
         self.api = api
         self.defaults = defaults
         self.signedOut = signedOut
+        blind = BlindBook(defaults: defaults)
         if let saved = defaults?.string(forKey: Self.walletKey), case .address(let a) = SolAddress(saved) { walletAddress = a }
         snapshot.signedOut = signedOut; watchlist.signedOut = signedOut; rates.signedOut = signedOut
         sol.signedOut = signedOut; personal.signedOut = signedOut; tokens.signedOut = signedOut
+        lab.signedOut = signedOut; surface.signedOut = signedOut; market.signedOut = signedOut
     }
 
     func stock(_ sym: String) -> StockFile {
@@ -120,8 +128,21 @@ import Observation
             _ = await (a, b)
         case .edge: await personal.load(maxAge: age) { try await api.personal() }
         case .tokens: await tokens.load(maxAge: age) { try await api.tokenUsage() }
+        case .lab:
+            async let a: Void = lab.load(maxAge: age) { try await api.lab() }
+            async let b: Void = surface.load(maxAge: age) { try await api.labSurface() }
+            async let c: Void = loadMarket(force: force)
+            _ = await (a, b, c)
+        case .simulators: await loadMarket(force: force)
         default: break
         }
+    }
+
+    /// Modellen regnes om én gang i døgnet, og svaret er stort
+    private func loadMarket(force: Bool) async {
+        let api = api
+        await market.load(maxAge: force ? 0 : 3600) { try await api.modelSnapshot() }
+        if let s = market.value ?? nil { blind.settle(s) }
     }
 
     func load(stock sym: String, force: Bool = false) async {
@@ -177,6 +198,7 @@ import Observation
 
     func clear() {
         snapshot.clear(); watchlist.clear(); rates.clear(); sol.clear(); personal.clear(); tokens.clear()
+        lab.clear(); surface.clear(); market.clear()
         for s in stocks.values { s.bars.clear(); s.analysis.clear() }
         stocks = [:]
         forgetWallet()
@@ -186,5 +208,6 @@ import Observation
     func fill(now: Date) {
         snapshot.set(DemoDesk.snapshot(now: now)); watchlist.set(DemoDesk.watchlist()); rates.set(DemoDesk.rates(now: now)); sol.set(DemoDesk.sol(now: now))
         personal.set(DemoDesk.personal(now: now)); tokens.set(DemoDesk.tokens(now: now))
+        lab.set(DemoDesk.lab(now: now)); surface.set(DemoDesk.surface(now: now)); market.set(DemoDesk.model(now: now))
     }
 }

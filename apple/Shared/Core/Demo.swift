@@ -26,6 +26,9 @@ struct DemoAPI: TerminalAPI {
     func solWallet(_: String, before _: String?) async throws -> SolPage { try guardOld(); return DemoDesk.wallet(now: Date()) }
     func personal() async throws -> Personal { try guardOld(); return none ? DemoDesk.noTrades() : DemoDesk.personal(now: Date()) }
     func tokenUsage() async throws -> TokenUsage? { try guardOld(); return none ? nil : DemoDesk.tokens(now: Date()) }
+    func lab() async throws -> LabStatus { try guardOld(); return none ? DemoDesk.noLab() : DemoDesk.lab(now: Date()) }
+    func labSurface() async throws -> LabSurface { try guardOld(); return none ? DemoDesk.noSurface() : DemoDesk.surface(now: Date()) }
+    func modelSnapshot() async throws -> ModelSnapshot? { try guardOld(); return none ? nil : DemoDesk.model(now: Date()) }
 }
 
 enum DemoData {
