@@ -5,6 +5,9 @@ import WidgetKit
 @main struct PullbackWidgets: WidgetBundle {
     var body: some Widget {
         VerdictWidget()
+        #if os(iOS)
+        SessionLiveActivity()
+        #endif
     }
 }
 

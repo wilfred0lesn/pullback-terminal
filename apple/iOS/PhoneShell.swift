@@ -56,6 +56,7 @@ enum Place: Hashable {
     private func shareGlance() {
         model.share(to: .shared) { g in
             WidgetSync.shared.changed(g)
+            SessionTracker.shared.changed(g)
         }
     }
 
@@ -102,7 +103,7 @@ enum Place: Hashable {
         alertsOn = ok
         UserDefaults.standard.set(ok, forKey: Self.alertsKey)
         connectAlerts()
-        if !ok { BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.refreshTask) }
+        if !wantsBackground { BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.refreshTask) }
     }
 
     func checkPermission() async {
@@ -120,9 +121,12 @@ enum Place: Hashable {
 
     // MARK: Baggrund
 
+    /// Til beskeder, og så en kørende Live Activity kan følge med og slutte ved close
+    private var wantsBackground: Bool { !demo && model.phase == .loggedIn && (alertsOn || SessionTracker.shared.running) }
+
     /// Et ønske, ikke en aftale: iOS vælger selv tidspunktet og kan lade helt være
     private func schedule() {
-        guard !demo, alertsOn, model.phase == .loggedIn else { return }
+        guard wantsBackground else { return }
         let r = BGAppRefreshTaskRequest(identifier: Self.refreshTask)
         r.earliestBeginDate = Date(timeIntervalSinceNow: Self.refreshEvery)
         try? BGTaskScheduler.shared.submit(r)
@@ -130,7 +134,7 @@ enum Place: Hashable {
 
     /// Én hentning af dashboard og MT5. Nye hændelser går gennem AlertRules i modellen og videre til Notifier.
     func backgroundRefresh() async {
-        guard !demo, alertsOn, model.phase == .loggedIn else { return }
+        guard wantsBackground else { return }
         // Bed om næste gang først, så kæden ikke knækker, hvis denne bliver afbrudt
         schedule()
         var done = false
@@ -140,9 +144,10 @@ enum Place: Hashable {
         while !done, !Task.isCancelled, Date() < deadline { try? await Task.sleep(for: .milliseconds(200)) }
         if !done { work.cancel() }
         // Kun et 401 logger ud. En fejl på nettet eller serveren giver bare et nyt forsøg næste gang.
-        if model.phase == .loggedOut {
+        if model.phase == .loggedOut, alertsOn {
             Notifier.shared.send([AppAlert(id: "logout-\(Fmt.isoDay(Date()))", title: "You are logged out", body: "Log in again to get alerts.")])
         }
         await Notifier.shared.flush()
+        await SessionTracker.shared.settle()
     }
 }

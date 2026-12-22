@@ -11,6 +11,12 @@ struct DemoAPI: TerminalAPI {
 
 enum DemoData {
     private static let hour: TimeInterval = 3600
+    /// Kun til skærmbilleder: `--demo --close 45` lukker dagen om 45 minutter
+    private static let closeIn: TimeInterval = {
+        let a = CommandLine.arguments
+        guard let i = a.firstIndex(of: "--close"), a.indices.contains(i + 1), let minutes = Double(a[i + 1]) else { return 3 * hour + 12 * 60 }
+        return minutes * 60
+    }()
 
     private static func instant(_ d: Date) -> Instant { Instant(ms: (d.timeIntervalSince1970 * 1000).rounded(), dkClock: Fmt.clock(d), dkStamp: Fmt.stamp(d)) }
 
@@ -18,7 +24,7 @@ enum DemoData {
 
     static func dashboard(now: Date) -> Dashboard {
         let refreshed = now.addingTimeInterval(-7 * 60)
-        let close = now.addingTimeInterval(3 * hour + 12 * 60)
+        let close = now.addingTimeInterval(closeIn)
         let yesterday = Fmt.isoDay(now.addingTimeInterval(-24 * hour))
         let fresh = DataFreshness(lastRefreshOkAt: refreshed.timeIntervalSince1970 * 1000, lastRefreshOkDk: Fmt.clock(refreshed), lastRefreshOk: instant(refreshed),
                                   snapshotAsof: refreshed.timeIntervalSince1970 * 1000, lastClosed: yesterday, dataFinal: true, stalePairs: [], stale: false,

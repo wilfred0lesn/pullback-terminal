@@ -43,6 +43,7 @@ targets:
         LSApplicationCategoryType: public.app-category.finance
         QSServerURL: $(QS_SERVER_URL)
         QSAppGroup: $(QS_APP_GROUP)
+        NSSupportsLiveActivities: true
         NSFaceIDUsageDescription: Face ID is only used to unlock the app, if you turn the lock on.
         BGTaskSchedulerPermittedIdentifiers: [dk.pullback.terminal.refresh]
         UIBackgroundModes: [fetch]
@@ -117,6 +118,7 @@ targets:
       - path: Shared/Theme/Terrain.swift
       - path: Shared/Theme/Lights.swift
       - path: Shared/Theme/RoomTape.swift
+      - path: Shared/System/SessionActivity.swift
     dependencies:
       - sdk: WidgetKit.framework
       - sdk: SwiftUI.framework
