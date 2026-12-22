@@ -42,7 +42,7 @@ struct VerdictView: View {
     }
 
     @ViewBuilder private func line(_ i: TodoItem) -> some View {
-        let text = Text("\(i.title). ").foregroundStyle(i.needsYou ? QS.orange : QS.bone) + Text(i.detail).foregroundStyle(QS.dim)
+        let text = Text("\(Text("\(i.title).").foregroundStyle(i.needsYou ? QS.orange : QS.bone)) \(Text(i.detail).foregroundStyle(QS.dim))")
         let label = text.qsText(wide ? 15 : 13, .medium).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
         if let open, let s = i.screen {
             Button { open(s) } label: { label }.buttonStyle(PressStyle()).accessibilityHint("Opens \(s.title)")

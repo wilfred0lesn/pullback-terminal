@@ -3,8 +3,8 @@ import ServiceManagement
 import SwiftUI
 
 struct SettingsView: View {
-    @EnvironmentObject private var shell: Shell
-    @EnvironmentObject private var model: AppModel
+    @Environment(Shell.self) private var shell
+    @Environment(AppModel.self) private var model
     @AppStorage(Shell.alertsKey) private var alerts = false
     @State private var server = ""
     @State private var serverNote: String?

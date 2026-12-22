@@ -141,25 +141,30 @@ final class LiveAPI: SessionAPI, @unchecked Sendable {
     }
 
     func dashboard() async throws -> Dashboard {
-        struct Head: Decodable { struct V: Decodable { let version: Int }; let dashboard: V }
         struct Body: Decodable { let dashboard: Dashboard }
         let data = try await get("/api/dashboard")
+        try await Self.checkVersion(data)
+        return try await Self.decode(Body.self, data).dashboard
+    }
+
+    /// En nyere server skal give en klar besked og ikke en fejl om et felt, der mangler
+    @concurrent private static func checkVersion(_ data: Data) async throws {
+        struct Head: Decodable { struct V: Decodable { let version: Int }; let dashboard: V }
         if let v = try? JSONDecoder().decode(Head.self, from: data).dashboard.version, v != 1 {
             throw APIError.server("The server is newer than the app. Update the app.")
         }
-        return try Self.decode(Body.self, data).dashboard
     }
 
     func mt5() async throws -> Mt5Watch? {
         struct Body: Decodable { let watch: Mt5Watch? }
-        guard let w = try Self.decode(Body.self, try await get("/api/mt5")).watch else { return nil }
+        guard let w = try await Self.decode(Body.self, get("/api/mt5")).watch else { return nil }
         guard w.v == 1 else { throw APIError.server("The server is newer than the app. Update the app.") }
         return w
     }
 
     func news() async throws -> NewsData {
         struct Body: Decodable { let news: NewsData }
-        return try Self.decode(Body.self, try await get("/api/news")).news
+        return try await Self.decode(Body.self, get("/api/news")).news
     }
 
     // MARK: Transport
@@ -222,7 +227,8 @@ final class LiveAPI: SessionAPI, @unchecked Sendable {
         return ServerText.english(t)
     }
 
-    private static func decode<T: Decodable>(_: T.Type, _ data: Data) throws -> T {
+    /// Uden for hovedtråden: et dashboard er stort, og ellers ville et hak kunne ses, mens der rulles
+    @concurrent private static func decode<T: Decodable & Sendable>(_: T.Type, _ data: Data) async throws -> T {
         do { return try JSONDecoder().decode(T.self, from: data) } catch { throw APIError.server("The server's response could not be read.") }
     }
 }

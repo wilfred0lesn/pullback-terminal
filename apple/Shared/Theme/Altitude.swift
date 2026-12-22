@@ -147,17 +147,12 @@ private struct Plan: Equatable {
     }
 }
 
-private struct Flight: View, Animatable, Equatable {
-    let plan: Plan
-    let old: Bool
+@Animatable private struct Flight: View, Equatable {
+    @AnimatableIgnored var plan: Plan
+    @AnimatableIgnored var old: Bool
     /// 0–1: flyets vej ind og vejenes udfoldning
     var fly: Double
     var now: Double
-
-    nonisolated var animatableData: AnimatablePair<Double, Double> {
-        get { .init(fly, now) }
-        set { fly = newValue.first; now = newValue.second }
-    }
 
     nonisolated static func == (a: Flight, b: Flight) -> Bool { a.plan == b.plan && a.old == b.old && a.fly == b.fly && a.now == b.now }
 

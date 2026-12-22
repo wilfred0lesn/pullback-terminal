@@ -269,8 +269,8 @@ private struct WebHost: UIViewRepresentable {
 
 struct TerminalWebView: View {
     let path: String
-    @EnvironmentObject private var model: AppModel
-    @EnvironmentObject private var shell: PhoneShell
+    @Environment(AppModel.self) private var model
+    @Environment(PhoneShell.self) private var shell
     @State private var visible = false
     @StateObject private var browser = TerminalBrowser()
 

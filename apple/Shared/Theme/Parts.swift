@@ -159,7 +159,7 @@ struct Missing: View {
     init<T>(_ title: String, _ section: Section<T>) { self.title = title; text = section.text ?? ""; isError = section.isError }
 
     var body: some View {
-        (Text("\(title). ").foregroundStyle(isError ? QS.orange : QS.bone) + Text(text).foregroundStyle(QS.dim))
+        Text("\(Text("\(title).").foregroundStyle(isError ? QS.orange : QS.bone)) \(Text(text).foregroundStyle(QS.dim))")
             .qsText(15, .medium)
             .fixedSize(horizontal: false, vertical: true)
     }

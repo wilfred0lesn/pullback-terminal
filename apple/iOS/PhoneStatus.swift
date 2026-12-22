@@ -126,7 +126,7 @@ struct AlarmLine: View {
 
 /// Kontoens navn er selv vælgeren
 struct AccountMenu: View {
-    @EnvironmentObject private var model: AppModel
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         let all = model.dashboard?.accounts.value ?? []
@@ -166,8 +166,8 @@ struct AccountMenu: View {
 // MARK: Detaljer
 
 struct StatusDetail: View {
-    @EnvironmentObject private var shell: PhoneShell
-    @EnvironmentObject private var model: AppModel
+    @Environment(PhoneShell.self) private var shell
+    @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {

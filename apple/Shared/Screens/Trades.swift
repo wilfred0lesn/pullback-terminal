@@ -141,7 +141,7 @@ struct TradeGrid<Item: Identifiable, Row: View>: View {
 
 /// Hvad signalerne bygger på, og hvornår serveren ser efter igen
 struct CheckedLine: View {
-    @EnvironmentObject private var model: AppModel
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         if let f = model.dashboard?.freshness.value {

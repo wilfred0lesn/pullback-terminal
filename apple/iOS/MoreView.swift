@@ -1,8 +1,8 @@
 // "Mere": en liste i ren skrift. Hver side har én linje, der siger, hvad man får at se.
 import SwiftUI
 
-extension WebPage {
-    static func visible(owner: Bool) -> [WebPage] { all.filter { owner || !$0.ownerOnly } }
+extension TerminalPage {
+    static func visible(owner: Bool) -> [TerminalPage] { all.filter { owner || !$0.ownerOnly } }
 
     var line: String {
         switch id {
@@ -21,13 +21,13 @@ extension WebPage {
 }
 
 struct MoreView: View {
-    @EnvironmentObject private var model: AppModel
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 row(.screen(.news), Screen.news.title, "Headlines for your pairs")
-                ForEach(WebPage.visible(owner: model.isOwner)) { p in row(.web(p.id), p.title, p.line) }
+                ForEach(TerminalPage.visible(owner: model.isOwner)) { p in row(.web(p.id), p.title, p.line) }
                 row(.settings, "Settings", "Alerts, lock and server", last: true)
             }
             .padding(.horizontal, 20)

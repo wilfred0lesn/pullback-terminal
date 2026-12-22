@@ -5,8 +5,8 @@ import SwiftUI
 /// Flyet fra app-ikonet som skabelon, så systemet farver det efter menulinjen.
 /// Skal du gøre noget, står det over en streg: jorden er tæt på.
 struct MenuLabel: View {
-    @ObservedObject var shell: Shell
-    @ObservedObject var model: AppModel
+    let shell: Shell
+    let model: AppModel
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -20,7 +20,7 @@ struct MenuLabel: View {
     private var state: (NSImage, String) {
         let quiet = (MenuMark.quiet, "Pullback Terminal")
         guard model.phase == .loggedIn else { return quiet }
-        guard let v = Verdict.now(model, now: Date()) else { return quiet }
+        guard let v = Verdict.now(model, now: model.now) else { return quiet }
         if v.urgent { return (MenuMark.action, "Pullback Terminal, action needed: \(v.word)") }
         return v.word == "Buy" || v.word == "Sell" ? (MenuMark.action, "Pullback Terminal, new signal: \(v.word)") : quiet
     }
@@ -47,8 +47,8 @@ struct MenuLabel: View {
 }
 
 struct MenuPanel: View {
-    @EnvironmentObject private var shell: Shell
-    @EnvironmentObject private var model: AppModel
+    @Environment(Shell.self) private var shell
+    @Environment(AppModel.self) private var model
     @State private var visible = true
 
     var body: some View {
@@ -147,8 +147,8 @@ struct MenuPanel: View {
 
 /// Almindelige menupunkter med genveje, som i enhver anden menu
 private struct PanelMenu: View {
-    @EnvironmentObject private var shell: Shell
-    @EnvironmentObject private var model: AppModel
+    @Environment(Shell.self) private var shell
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         let loggedIn = model.phase == .loggedIn

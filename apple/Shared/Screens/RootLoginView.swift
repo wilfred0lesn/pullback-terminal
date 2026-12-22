@@ -2,7 +2,7 @@
 import SwiftUI
 
 struct RootLoginView: View {
-    @EnvironmentObject private var model: AppModel
+    @Environment(AppModel.self) private var model
     @AppStorage("loginSomEjer") private var owner = true
     @State private var username = ""
     @State private var passcode = ""

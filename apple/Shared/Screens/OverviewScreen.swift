@@ -2,7 +2,7 @@
 import SwiftUI
 
 struct OverviewScreen: View {
-    @EnvironmentObject private var model: AppModel
+    @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var type
     @State private var verdictHeight: CGFloat = 122
     @State private var lightsHeight: CGFloat = 44

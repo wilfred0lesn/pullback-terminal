@@ -4,14 +4,14 @@ import UIKit
 
 @main struct PullbackTerminalApp: App {
     @UIApplicationDelegateAdaptor(PhoneDelegate.self) private var delegate
-    // StateObject laver først modellen, når scenen skal bruges (se PhoneShell.shared)
-    @StateObject private var shell = PhoneShell.shared
+    // Læses i body og ikke som @State, så modellen først laves, når scenen skal bruges (se PhoneShell.shared)
+    private var shell: PhoneShell { .shared }
 
     var body: some Scene {
         WindowGroup {
             RootView(shell: shell)
-                .environmentObject(shell)
-                .environmentObject(shell.model)
+                .environment(shell)
+                .environment(shell.model)
                 .preferredColorScheme(.dark)
                 .tint(QS.bone)
         }
@@ -37,17 +37,12 @@ final class PhoneDelegate: NSObject, UIApplicationDelegate {
 }
 
 struct RootView: View {
-    @ObservedObject var shell: PhoneShell
-    @EnvironmentObject private var model: AppModel
+    let shell: PhoneShell
+    @Environment(AppModel.self) private var model
     @State private var copies = 0
-    @StateObject private var lock: AppLock
     @Environment(\.scenePhase) private var phase
 
-    init(shell: PhoneShell) {
-        self.shell = shell
-        _lock = StateObject(wrappedValue: AppLock(demo: shell.demo))
-    }
-
+    private var lock: AppLock { shell.lock }
     private var covered: Bool { lock.locked || phase != .active }
 
     var body: some View {
@@ -56,7 +51,7 @@ struct RootView: View {
             Group {
                 if model.phase == .loggedIn { MainView() } else { RootLoginView() }
             }
-            .environmentObject(lock)
+            .environment(lock)
             .accessibilityHidden(covered)
             ZStack {
                 if covered {
@@ -84,8 +79,8 @@ struct RootView: View {
 
 /// Menu og genveje. Holder man Cmd nede på iPad, viser iPadOS listen.
 struct PhoneCommands: Commands {
-    @ObservedObject var shell: PhoneShell
-    @ObservedObject var model: AppModel
+    let shell: PhoneShell
+    let model: AppModel
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {}
@@ -97,7 +92,7 @@ struct PhoneCommands: Commands {
                 Button(s.title) { shell.go(.screen(s)) }.keyboardShortcut(KeyEquivalent(Character(String(i + 1)))).disabled(off)
             }
             Divider()
-            ForEach(WebPage.visible(owner: model.isOwner)) { p in Button(p.title) { shell.go(.web(p.id)) }.disabled(off) }
+            ForEach(TerminalPage.visible(owner: model.isOwner)) { p in Button(p.title) { shell.go(.web(p.id)) }.disabled(off) }
             Divider()
             Button("Refresh") { Task { await shell.refresh() } }.keyboardShortcut("r").disabled(off)
         }

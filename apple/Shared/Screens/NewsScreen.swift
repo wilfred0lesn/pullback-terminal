@@ -2,7 +2,7 @@
 import SwiftUI
 
 struct NewsScreen: View {
-    @EnvironmentObject private var model: AppModel
+    @Environment(AppModel.self) private var model
     /// Tom = alle
     @State private var ccy = ""
 

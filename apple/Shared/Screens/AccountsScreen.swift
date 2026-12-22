@@ -2,7 +2,7 @@
 import SwiftUI
 
 struct AccountsScreen: View {
-    @EnvironmentObject private var model: AppModel
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         Page { size in

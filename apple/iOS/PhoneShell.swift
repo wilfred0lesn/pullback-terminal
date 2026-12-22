@@ -1,6 +1,5 @@
 // Appens fælles tilstand uden for skærmene: valgt side, opdateringstakt, beskeder og hentning i baggrunden.
 import BackgroundTasks
-import Combine
 import SwiftUI
 import UIKit
 
@@ -10,7 +9,7 @@ enum Place: Hashable {
     case more
 }
 
-@MainActor final class PhoneShell: ObservableObject {
+@MainActor @Observable final class PhoneShell {
     /// Laves først, når den bruges. iOS kan forvarme appen før første oplåsning, hvor Keychain ikke kan læses endnu.
     static let shared = PhoneShell()
 
@@ -22,18 +21,19 @@ enum Place: Hashable {
 
     let model: AppModel
     let demo: Bool
-    @Published var place: Place = .screen(.overview)
+    var place: Place = .screen(.overview)
     /// Tæller op, når en notifikation eller knap vil et bestemt sted hen, også hvis `place` allerede står der
-    @Published private(set) var jumps = 0
+    private(set) var jumps = 0
     struct Feedback: Equatable { var count = 0; var ok = true }
-    @Published private(set) var feedback = Feedback()
+    private(set) var feedback = Feedback()
     /// Tæller op, når den viste webside skal hentes igen (Cmd+R)
-    @Published private(set) var webReloads = 0
-    @Published private(set) var alertsOn: Bool
+    private(set) var webReloads = 0
+    private(set) var alertsOn: Bool
     /// Brugeren har slået beskeder til her, men de er slået fra i iOS
-    @Published private(set) var alertsBlocked = false
+    private(set) var alertsBlocked = false
 
-    private var bag: Set<AnyCancellable> = []
+    /// Laves først, når skærmen skal vises. I baggrunden før første oplåsning kan indstillingen for låsen ikke læses.
+    @ObservationIgnored lazy var lock = AppLock(demo: demo)
 
     private init() {
         demo = CommandLine.arguments.contains("--demo")
@@ -43,10 +43,10 @@ enum Place: Hashable {
         connectAlerts()
         guard !demo else { return }
         Notifier.shared.onOpen = { [weak self] id in self?.open(alert: id) }
-        // Uden login er der intet at hente i baggrunden. @Published sender før værdien er sat, så den nye tages fra strømmen.
-        model.$phase.removeDuplicates().dropFirst().sink { p in
-            if p != .loggedIn { BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.refreshTask) }
-        }.store(in: &bag)
+        // Uden login er der intet at hente i baggrunden
+        model.listen { change in
+            if case .phase(let p) = change, p != .loggedIn { BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.refreshTask) }
+        }
     }
 
     /// Kun til skærmbilleder: `--demo --screen signals`

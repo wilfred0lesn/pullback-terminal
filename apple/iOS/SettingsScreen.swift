@@ -3,9 +3,9 @@ import SwiftUI
 import UIKit
 
 struct SettingsScreen: View {
-    @EnvironmentObject private var shell: PhoneShell
-    @EnvironmentObject private var model: AppModel
-    @EnvironmentObject private var lock: AppLock
+    @Environment(PhoneShell.self) private var shell
+    @Environment(AppModel.self) private var model
+    @Environment(AppLock.self) private var lock
     @Environment(\.openURL) private var openURL
     @State private var address = ""
     @State private var addressError: String?

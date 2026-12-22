@@ -22,14 +22,14 @@ protocol TerminalAPI: Sendable {
 }
 
 /// En side på webterminalen, som vises i appens indbyggede webvisning med samme login.
-struct WebPage: Identifiable, Hashable, Sendable {
+struct TerminalPage: Identifiable, Hashable, Sendable {
     let id: String
     let title: String
     let path: String
     let symbol: String // SF Symbol
     var ownerOnly = false
 
-    static let all: [WebPage] = [
+    static let all: [TerminalPage] = [
         .init(id: "terminal", title: "FX terminal", path: "/", symbol: "chart.xyaxis.line"),
         .init(id: "aktier", title: "Stocks", path: "/aktier", symbol: "building.columns"),
         .init(id: "kant", title: "My edge", path: "/kant", symbol: "scope"),

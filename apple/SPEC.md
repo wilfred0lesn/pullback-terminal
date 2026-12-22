@@ -19,26 +19,34 @@ De tunge sider (Lab, Min kant, Aktier osv.) vises i en indbygget WKWebView med s
 - Ingen tredjepartspakker i apple/.
 
 ## Teknik (vigtigt)
-- Denne Mac har IKKE Xcode. macOS bygges med swiftc og SDK'et /Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk
-  (SDK 27 mangler SwiftUI-makro-plugin). -swift-version 6, -parse-as-library, target arm64-apple-macosx14.0. Min. iOS 17, macOS 14.
-- Brug ObservableObject/@Published. IKKE @Observable, #Preview, SwiftData eller andet der kræver Xcode-makroer.
+- Xcode 27 er installeret. Projektet laves af XcodeGen ud fra `project.yml` (`apple/scripts/generate-xcode.sh`) og bygges med xcodebuild.
+  CI bruger Xcode 26.6, så nyt fra SDK 27 skal have `#if compiler` eller undgås.
+- Min. iOS 26 og macOS 26, uden reserveløsninger til ældre systemer. `SWIFT_VERSION` 6.2 (sprogtilstand 6) med "approachable concurrency":
+  en async-funktion bliver på kalderens aktør, medmindre den er mærket `@concurrent`. JSON læses `@concurrent` i LiveAPI.
+- Tilstand er `@Observable`. Den ejes af `@State` (eller et fast `shared`) og læses med `@Environment(Type.self)`; bindinger laves med `@Bindable`.
+  Brug IKKE ObservableObject/@Published. En `@State`-startværdi kan blive lavet flere gange, så den skal være billig.
+- Observation kan slå hurtige skift sammen. Oprydning ved log ud og sammenligning af gamle og nye tal går derfor gennem `AppModel.listen`, som kaldes straks.
+- En visning uden eget ur bruger `model.now`, ikke `Date()`: så regnes den om efter hvert forsøg på at hente, også når det fejler.
+- Animerede tegninger bruger `@Animatable`; det, der ikke skal glide, mærkes `@AnimatableIgnored`.
+- Begge apps skal bygge uden advarsler.
 - Alt ligger i ét modul: macOS = Shared/** + macOS/**, iOS = Shared/** + iOS/**. Shared skal kompilere på begge; brug #if os(...).
-- iOS kan ikke kompileres lokalt. Skriv konservativt mod iOS 17-API'er.
 
 ## AppModel (apple/Shared/Core/AppModel.swift, ejes af Kerne)
 ```swift
-@MainActor final class AppModel: ObservableObject {
+@MainActor @Observable final class AppModel {
   enum Phase: Equatable { case needsServer, loggedOut, loggedIn }
-  @Published private(set) var phase: Phase
-  @Published private(set) var isOwner: Bool            // mt5() svarer 403 → false
-  @Published private(set) var dashboard: Dashboard?
-  @Published private(set) var mt5: Mt5Watch?
-  @Published private(set) var news: NewsData?
-  @Published private(set) var lastUpdated: Date?       // sidste vellykkede dashboard-hentning
-  @Published private(set) var notice: String?          // engelsk fejl/ventetekst, nil når alt er godt
-  @Published private(set) var loading: Bool
-  @Published var selectedAccountId: String?
-  var serverURL: URL? { get }
+  private(set) var phase: Phase
+  private(set) var isOwner: Bool            // mt5() svarer 403 → false
+  private(set) var dashboard: Dashboard?
+  private(set) var mt5: Mt5Watch?
+  private(set) var news: NewsData?
+  private(set) var lastUpdated: Date?       // sidste vellykkede dashboard-hentning
+  private(set) var notice: String?          // engelsk fejl/ventetekst, nil når alt er godt
+  private(set) var loading: Bool
+  var selectedAccountId: String?
+  private(set) var serverURL: URL?
+  var now: Date { get }                                // til visninger uden eget ur
+  func listen(_ f: @escaping (Change) -> Void)         // phase, dashboard og mt5, straks ved hver ændring
   var selectedAccount: DashboardAccount? { get }       // valgt konto, ellers den første
   init()                                               // rigtig API
   init(api: TerminalAPI)                               // til test
@@ -57,6 +65,6 @@ og `AlertRules.events(old:new:oldMt5:newMt5:now:) -> [AppAlert]` (AppAlert: id, 
 
 ## Skærme (apple/Shared/Screens, ejes af Skærme)
 `RootLoginView()`, `OverviewScreen()`, `SignalsScreen()`, `AccountsScreen()`, `CalculatorScreen()`, `NewsScreen()`,
-`ScreenView(screen: Screen)` (vælger skærm) og `StatusStrip()` (friskhed + MT5). Alle bruger `@EnvironmentObject var model: AppModel`.
+`ScreenView(screen: Screen)` (vælger skærm) og `StatusStrip()` (friskhed + MT5). Alle bruger `@Environment(AppModel.self) private var model`.
 `TerminalWebView(path: String)` (apple/Shared/Screens/TerminalWebView.swift, ejes af macOS-skal) virker på begge platforme.
 `Notifier` (apple/Shared/Core/Notifier.swift, ejes af iOS-skal): `static let shared`, `func requestPermission() async -> Bool`, `func send(_ alerts: [AppAlert])`.

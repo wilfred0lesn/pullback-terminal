@@ -18,36 +18,43 @@ enum Place: Hashable {
         let parts = key.split(separator: ".", maxSplits: 1).map(String.init)
         guard parts.count == 2 else { return nil }
         if parts[0] == "skærm", let s = Screen(rawValue: parts[1]) { self = .screen(s) }
-        else if parts[0] == "web", WebPage.all.contains(where: { $0.id == parts[1] }) { self = .web(parts[1]) }
+        else if parts[0] == "web", TerminalPage.all.contains(where: { $0.id == parts[1] }) { self = .web(parts[1]) }
         else { return nil }
     }
 }
 
-@MainActor final class Shell: ObservableObject {
+/// Login-nøgleringen har ingen nyere vej til at slå spørgsmålet fra. Kaldet er forældet, men virker, og går gennem en protokol,
+/// så netop den ene advarsel ikke skjuler andre.
+private protocol KeychainPrompts { static func turnOff() }
+private enum LoginKeychain: KeychainPrompts {
+    @available(macOS, deprecated: 10.10) static func turnOff() { SecKeychainSetUserInteractionAllowed(false) }
+}
+
+@MainActor @Observable final class Shell {
     static let mainWindowID = "main"
     static let alertsKey = "notifikationer"
     private static let placeKey = "valgtSide"
 
     let model: AppModel
     let demo: Bool
-    @Published var place: Place? {
+    var place: Place? {
         didSet { if let place { UserDefaults.standard.set(place.key, forKey: Self.placeKey) } }
     }
     /// Sættes af SwiftUI, så Dock-ikon, menulinje og notifikationer kan åbne vinduet igen
-    var openMain: (() -> Void)?
+    @ObservationIgnored var openMain: (() -> Void)?
 
-    private var bag: Set<AnyCancellable> = []
-    private var activity: NSObjectProtocol?
-    private var asleep = false
-    private var windowOpen: Bool?
-    private var lastDashboard: Dashboard?
-    private var lastMt5: Mt5Watch?
+    @ObservationIgnored private var bag: Set<AnyCancellable> = []
+    @ObservationIgnored private var activity: NSObjectProtocol?
+    @ObservationIgnored private var asleep = false
+    @ObservationIgnored private var windowOpen: Bool?
+    @ObservationIgnored private var lastDashboard: Dashboard?
+    @ObservationIgnored private var lastMt5: Mt5Watch?
 
     init() {
         demo = CommandLine.arguments.contains("--demo")
         // Uden udviklercertifikat er hver ny udgave en "ny" app for nøgleringen. Så ville macOS spørge om Mac'ens kode ved start.
         // I stedet læses den gamle session bare ikke, og brugeren logger ind igen, hvorefter den gemmes på ny.
-        SecKeychainSetUserInteractionAllowed(false)
+        (LoginKeychain.self as any KeychainPrompts.Type).turnOff()
         model = demo ? AppModel.demo() : AppModel()
         place = UserDefaults.standard.string(forKey: Self.placeKey).flatMap(Place.init(key:)) ?? .screen(.overview)
         watchAlerts()
@@ -132,24 +139,22 @@ enum Place: Hashable {
     /// og her skal første hentning kun være udgangspunktet.
     private func watchAlerts() {
         guard !demo else { return }
-        // @Published sender før værdien er sat, så den nye værdi tages fra strømmen
-        model.$dashboard.compactMap { $0 }.sink { [weak self] d in
+        model.listen { [weak self] change in
             guard let self else { return }
-            let old = self.lastDashboard
-            self.lastDashboard = d
-            self.notify(AlertRules.events(old: old, new: d, oldMt5: nil, newMt5: nil), first: old == nil)
-        }.store(in: &bag)
-        model.$mt5.compactMap { $0 }.sink { [weak self] m in
-            guard let self else { return }
-            let old = self.lastMt5
-            self.lastMt5 = m
-            self.notify(AlertRules.events(old: nil, new: nil, oldMt5: old, newMt5: m), first: old == nil)
-        }.store(in: &bag)
-        // Ny bruger = nyt udgangspunkt
-        model.$phase.filter { $0 != .loggedIn }.sink { [weak self] _ in
-            self?.lastDashboard = nil
-            self?.lastMt5 = nil
-        }.store(in: &bag)
+            switch change {
+            case .dashboard(let d):
+                let old = lastDashboard
+                lastDashboard = d
+                notify(AlertRules.events(old: old, new: d, oldMt5: nil, newMt5: nil), first: old == nil)
+            case .mt5(let m):
+                let old = lastMt5
+                lastMt5 = m
+                notify(AlertRules.events(old: nil, new: nil, oldMt5: old, newMt5: m), first: old == nil)
+            case .phase(let p):
+                // Ny bruger = nyt udgangspunkt
+                if p != .loggedIn { lastDashboard = nil; lastMt5 = nil }
+            }
+        }
     }
 
     private func notify(_ events: [AppAlert], first: Bool) {

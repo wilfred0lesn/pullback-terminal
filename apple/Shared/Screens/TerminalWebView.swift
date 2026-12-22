@@ -56,7 +56,6 @@ enum WebRules {
 @MainActor final class TerminalWebStore {
     static let shared = TerminalWebStore()
     let store = WKWebsiteDataStore(forIdentifier: UUID(uuidString: "6B1F2C0E-52B5-4C0A-9C5E-5D1D7A0E3F41")!)
-    private var phase: AnyCancellable?
     private weak var followed: AppModel?
     private var last: Task<Void, Never>?
 
@@ -64,8 +63,10 @@ enum WebRules {
     func follow(_ model: AppModel) {
         guard followed !== model else { return }
         followed = model
-        phase = model.$phase.removeDuplicates().sink { [weak self] p in
-            if p != .loggedIn { self?.clearSession() }
+        if model.phase != .loggedIn { clearSession() }
+        model.listen { [weak self, weak model] change in
+            guard let self, let model, followed === model, case .phase(let p) = change else { return }
+            if p != .loggedIn { clearSession() }
         }
     }
 
@@ -373,7 +374,7 @@ extension Notification.Name {
 
 struct TerminalWebView: View {
     let path: String
-    @EnvironmentObject private var model: AppModel
+    @Environment(AppModel.self) private var model
     @StateObject private var browser = TerminalBrowser()
 
     var body: some View {

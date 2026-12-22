@@ -2,7 +2,7 @@
 import SwiftUI
 
 struct CalculatorScreen: View {
-    @EnvironmentObject private var model: AppModel
+    @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var type
 
     @State private var sym = "EURUSD"
@@ -239,7 +239,7 @@ struct CalculatorScreen: View {
             entry = Fmt.price(s.entryRef, digits: s.digits)
             pips = Fmt.price(s.dist / s.pip, digits: 1) // samme decimaltegn som kursen
         } label: {
-            (Text(Fmt.side(s.side)).foregroundStyle(QS.side(s.side)) + Text(" \(s.sym)")).qsText(17, .semibold).frame(minHeight: 44)
+            Text("\(Text(Fmt.side(s.side)).foregroundStyle(QS.side(s.side))) \(s.sym)").qsText(17, .semibold).frame(minHeight: 44)
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel("Fill in \(Fmt.side(s.side).lowercased()) \(s.sym)")

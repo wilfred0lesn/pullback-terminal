@@ -3,19 +3,19 @@
 import LocalAuthentication
 import SwiftUI
 
-@MainActor final class AppLock: ObservableObject {
+@MainActor @Observable final class AppLock {
     private static let key = "låsMedFaceID"
 
-    @Published private(set) var enabled: Bool
-    @Published private(set) var locked: Bool
-    @Published private(set) var problem: String?
+    private(set) var enabled: Bool
+    private(set) var locked: Bool
+    private(set) var problem: String?
     /// Hvad enheden selv kalder sin lås
     let method: String
     /// Uden kode på enheden kan intet låse op. Så er "Log out" den eneste vej videre.
-    @Published private(set) var stuck = false
-    private var asking = false
+    private(set) var stuck = false
+    @ObservationIgnored private var asking = false
     /// Spørg kun af sig selv én gang pr. låsning. Face ID-vinduet gør appen inaktiv og aktiv igen, og det må ikke starte en ny runde.
-    private var asked = false
+    @ObservationIgnored private var asked = false
 
     init(demo: Bool) {
         let on = !demo && UserDefaults.standard.bool(forKey: Self.key)
@@ -86,7 +86,7 @@ import SwiftUI
 
 /// Dækker alt indhold, når appen er låst, eller når iOS tager billedet til appskifteren: terrænet, navnet og højst én knap.
 struct CoverView: View {
-    @ObservedObject var lock: AppLock
+    let lock: AppLock
     let logout: () async -> Void
     @State private var asking = false
 

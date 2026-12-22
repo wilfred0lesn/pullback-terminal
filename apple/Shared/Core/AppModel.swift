@@ -1,7 +1,7 @@
 // Appens tilstand. Skærmene læser herfra; kun AppModel taler med TerminalAPI.
 // Gamle tal bliver stående, når en hentning fejler, og `notice` siger det. Kun 401 logger ud.
-import Combine
 import Foundation
+import Observation
 
 /// En API der også styrer serveradresse og session. Testdobler behøver kun TerminalAPI.
 protocol SessionAPI: TerminalAPI {
@@ -11,28 +11,41 @@ protocol SessionAPI: TerminalAPI {
     func sessionCookie() -> HTTPCookie?
 }
 
-@MainActor final class AppModel: ObservableObject {
+@MainActor @Observable final class AppModel {
     enum Phase: Equatable { case needsServer, loggedOut, loggedIn }
 
-    @Published private(set) var phase: Phase
+    private(set) var phase: Phase { didSet { if phase != oldValue { tell(.phase(phase)) } } }
     /// Styrer kun, hvad der vises. Serveren afgør adgangen.
-    @Published private(set) var isOwner = true
-    @Published private(set) var dashboard: Dashboard?
-    @Published private(set) var mt5: Mt5Watch?
-    @Published private(set) var news: NewsData?
+    private(set) var isOwner = true
+    private(set) var dashboard: Dashboard? { didSet { if let dashboard { tell(.dashboard(dashboard)) } } }
+    private(set) var mt5: Mt5Watch? { didSet { if let mt5 { tell(.mt5(mt5)) } } }
+    private(set) var news: NewsData?
     /// Sidste vellykkede hentning af dashboard
-    @Published private(set) var lastUpdated: Date?
+    private(set) var lastUpdated: Date?
     /// Sidste vellykkede hentning af MT5-status. Før det første svar er `mt5` = nil ukendt, ikke et problem.
-    @Published private(set) var mt5CheckedAt: Date?
-    @Published private(set) var notice: String?
-    @Published private(set) var loading = false
-    @Published var selectedAccountId: String?
+    private(set) var mt5CheckedAt: Date?
+    private(set) var notice: String?
+    private(set) var loading = false
+    var selectedAccountId: String?
 
     /// Kaldes efter hver vellykket hentning med beskeder, der ikke er vist før. Sæt den én gang ved opstart:
     /// `model.onAlerts = { Notifier.shared.send($0) }`
-    var onAlerts: (([AppAlert]) -> Void)?
+    @ObservationIgnored var onAlerts: (([AppAlert]) -> Void)?
 
-    var serverURL: URL? { sessionAPI?.server }
+    private(set) var serverURL: URL?
+    /// Seneste hentning, også en der fejlede. Se `now`.
+    private var triedAt: Date?
+    /// Tiden nu til visninger uden eget ur. De regnes om efter hvert forsøg på at hente, også når det fejler,
+    /// så gamle tal bliver opdaget, selv om intet andet har ændret sig.
+    var now: Date { max(Date(), triedAt ?? .distantPast) }
+
+    enum Change { case phase(Phase), dashboard(Dashboard), mt5(Mt5Watch) }
+    @ObservationIgnored private var listeners: [(Change) -> Void] = []
+    /// Kaldes med det samme ved hver ændring. Observation kan slå to hurtige skift sammen til ét, og så kunne en log ud
+    /// efterfulgt af et login blive overset. Derfor bruges den ikke til at rydde op og sammenligne.
+    func listen(_ f: @escaping (Change) -> Void) { listeners.append(f) }
+    private func tell(_ c: Change) { listeners.forEach { $0(c) } }
+
     var selectedAccount: DashboardAccount? {
         let all = dashboard?.accounts.value ?? []
         return all.first { $0.id == selectedAccountId } ?? all.first
@@ -58,17 +71,17 @@ protocol SessionAPI: TerminalAPI {
     /// Ganges på alle ventetider; kun tests sætter den under 1
     private let timeScale: Double
 
-    private var active = false
-    private var reduced = false
-    private var mt5Denied = false
+    @ObservationIgnored private var active = false
+    @ObservationIgnored private var reduced = false
+    @ObservationIgnored private var mt5Denied = false
     /// Skifter ved login, logout, serverskift og pause. Svar fra en tidligere generation smides væk.
-    private var generation = 0
-    private var inflight: [Feed: Task<Void, Never>] = [:]
-    private var loops: [Task<Void, Never>] = []
-    private var problems: [Feed: String] = [:]
-    private var retryAt: [Feed: Date] = [:]
+    @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var inflight: [Feed: Task<Void, Never>] = [:]
+    @ObservationIgnored private var loops: [Task<Void, Never>] = []
+    @ObservationIgnored private var problems: [Feed: String] = [:]
+    @ObservationIgnored private var retryAt: [Feed: Date] = [:]
     /// Sidste vellykkede hentning pr. strøm
-    private var fetchedAt: [Feed: Date] = [:]
+    @ObservationIgnored private var fetchedAt: [Feed: Date] = [:]
 
     /// Rigtig API: adressen fra indstillingerne eller Info.plist, sessionen fra Keychain
     convenience init() {
@@ -84,6 +97,7 @@ protocol SessionAPI: TerminalAPI {
         self.timeScale = timeScale
         self.clock = clock
         alertLog = AlertLog(defaults: defaults)
+        serverURL = (api as? SessionAPI)?.server
         if let s = api as? SessionAPI {
             phase = s.server == nil ? .needsServer : s.sessionCookie() == nil ? .loggedOut : .loggedIn
         } else {
@@ -111,6 +125,7 @@ protocol SessionAPI: TerminalAPI {
         guard let sessionAPI, let url = ServerAddress.parse(text) else { return false }
         if url == sessionAPI.server { return true }
         sessionAPI.setServer(url)
+        serverURL = url
         if let defaults { ServerAddress.save(url, to: defaults) }
         reset(to: .loggedOut)
         return true
@@ -261,6 +276,7 @@ protocol SessionAPI: TerminalAPI {
 
         guard gen == generation else { return }
         inflight[feed] = nil
+        triedAt = Date()
         if feed == .dashboard { loading = false }
         retryAt[feed] = nil
 

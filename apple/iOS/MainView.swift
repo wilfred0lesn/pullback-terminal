@@ -4,7 +4,7 @@ import SwiftUI
 import UIKit
 
 struct MainView: View {
-    @EnvironmentObject private var shell: PhoneShell
+    @Environment(PhoneShell.self) private var shell
     @Environment(\.horizontalSizeClass) private var width
 
     var body: some View {
@@ -22,14 +22,14 @@ struct TabsView: View {
     private enum Tab: Hashable { case screen(Screen), more }
     private static let screens: [Screen] = [.overview, .signals, .accounts, .calculator]
 
-    @EnvironmentObject private var shell: PhoneShell
-    @EnvironmentObject private var model: AppModel
+    @Environment(PhoneShell.self) private var shell
+    @Environment(AppModel.self) private var model
     @State private var tab: Tab = .screen(.overview)
     /// Siden i "Mere" huskes, når man skifter fane og tilbage
     @State private var more: [Place] = []
 
     var body: some View {
-        let todo = Todo.items(model, now: Date())
+        let todo = Todo.items(model, now: model.now)
         TabView(selection: $tab) {
             ForEach(Self.screens) { s in
                 NavigationStack { PlaceView(place: .screen(s)) }
@@ -43,7 +43,7 @@ struct TabsView: View {
             .tabItem { Label("More", systemImage: "ellipsis") }
             .tag(Tab.more)
         }
-        .modifier(MinimizingTabBar())
+        .tabBarMinimizeBehavior(.onScrollDown)
         .onAppear { show(shell.place) }
         .onChange(of: shell.jumps) { _, _ in show(shell.place) }
         .onChange(of: tab) { _, _ in remember() }
@@ -79,18 +79,11 @@ struct TabsView: View {
     }
 }
 
-/// iOS 26 og nyere: fanebladene trækker sig sammen, når man ruller ned. Ældre: den almindelige faste linje.
-private struct MinimizingTabBar: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) { content.tabBarMinimizeBehavior(.onScrollDown) } else { content }
-    }
-}
-
 // MARK: iPad
 
 struct SidebarView: View {
-    @EnvironmentObject private var shell: PhoneShell
-    @EnvironmentObject private var model: AppModel
+    @Environment(PhoneShell.self) private var shell
+    @Environment(AppModel.self) private var model
 
     private var shown: Place { shell.place == .more ? .screen(.overview) : shell.place }
     private var selection: Binding<Place?> {
@@ -102,7 +95,7 @@ struct SidebarView: View {
             List(selection: selection) {
                 ForEach(Screen.allCases) { s in Text(s.title).tag(Place.screen(s)) }
                 SwiftUI.Section("Web pages") {
-                    ForEach(WebPage.visible(owner: model.isOwner)) { p in Text(p.title).tag(Place.web(p.id)) }
+                    ForEach(TerminalPage.visible(owner: model.isOwner)) { p in Text(p.title).tag(Place.web(p.id)) }
                 }
                 SwiftUI.Section {
                     Text("Settings").tag(Place.settings)
@@ -125,13 +118,13 @@ struct SidebarView: View {
 
 struct PlaceView: View {
     let place: Place
-    @EnvironmentObject private var shell: PhoneShell
-    @EnvironmentObject private var model: AppModel
+    @Environment(PhoneShell.self) private var shell
+    @Environment(AppModel.self) private var model
 
     /// Den valgte webside, hvis brugeren må se den
-    private var page: WebPage? {
+    private var page: TerminalPage? {
         guard case .web(let id) = place else { return nil }
-        return WebPage.visible(owner: model.isOwner).first { $0.id == id }
+        return TerminalPage.visible(owner: model.isOwner).first { $0.id == id }
     }
 
     var body: some View {
@@ -162,8 +155,8 @@ struct PlaceView: View {
 /// En fælles skærm med linjen over sig. Skærmen begynder selv med dommen, så den har ingen titel.
 private struct NativePlace: View {
     let screen: Screen
-    @EnvironmentObject private var shell: PhoneShell
-    @EnvironmentObject private var model: AppModel
+    @Environment(PhoneShell.self) private var shell
+    @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var width
     @Environment(\.verticalSizeClass) private var height
     @Environment(\.scenePhase) private var phase

@@ -1,10 +1,10 @@
-// Hovedvinduet: systemets sidebjælke og værktøjslinje (Liquid Glass på macOS 26+, almindelige materialer på 14-15).
+// Hovedvinduet: systemets sidebjælke og værktøjslinje (Liquid Glass).
 // Sort fra kant til kant: værktøjslinjen har samme sorte bund som indholdet.
 import SwiftUI
 
 struct MainWindow: View {
-    @EnvironmentObject private var shell: Shell
-    @EnvironmentObject private var model: AppModel
+    @Environment(Shell.self) private var shell
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         if model.phase == .loggedIn {
@@ -34,9 +34,9 @@ struct MainWindow: View {
     }
 
     /// Den valgte webside, hvis brugeren må se den
-    private var page: WebPage? {
+    private var page: TerminalPage? {
         guard case .web(let id) = shell.place else { return nil }
-        return WebPage.visible(owner: model.isOwner).first { $0.id == id }
+        return TerminalPage.visible(owner: model.isOwner).first { $0.id == id }
     }
     private var screen: Screen { if case .screen(let s) = shell.place { s } else { .overview } }
     private var title: String { page?.title ?? screen.title }
@@ -57,11 +57,12 @@ struct MainWindow: View {
 // MARK: - Sidebjælke
 
 private struct Sidebar: View {
-    @EnvironmentObject private var shell: Shell
-    @EnvironmentObject private var model: AppModel
+    @Environment(Shell.self) private var shell
+    @Environment(AppModel.self) private var model
 
     var body: some View {
-        let todo = Todo.items(model, now: Date())
+        @Bindable var shell = shell
+        let todo = Todo.items(model, now: model.now)
         List(selection: $shell.place) {
             SwiftUI.Section {
                 ForEach(Screen.allCases) { s in
@@ -70,7 +71,7 @@ private struct Sidebar: View {
             }
             // De samme sider som på nettet, i indbygget webvisning
             SwiftUI.Section("Terminal") {
-                ForEach(WebPage.visible(owner: model.isOwner)) { p in Label(p.title, systemImage: p.symbol).tag(Place.web(p.id)) }
+                ForEach(TerminalPage.visible(owner: model.isOwner)) { p in Label(p.title, systemImage: p.symbol).tag(Place.web(p.id)) }
             }
         }
         .listStyle(.sidebar)
@@ -92,18 +93,14 @@ private struct Sidebar: View {
 // MARK: - Værktøjslinje
 
 private struct MainToolbar: ToolbarContent {
-    @ObservedObject var shell: Shell
-    @ObservedObject var model: AppModel
+    let shell: Shell
+    let model: AppModel
 
     var body: some ToolbarContent {
         // MT5-status er kun for ejeren
         if model.isOwner {
-            if #available(macOS 26, *) {
-                // Ren tekst, ikke en pille
-                ToolbarItem(placement: .primaryAction) { Mt5Button(model: model) }.sharedBackgroundVisibility(.hidden)
-            } else {
-                ToolbarItem(placement: .primaryAction) { Mt5Button(model: model) }
-            }
+            // Ren tekst, ikke en pille
+            ToolbarItem(placement: .primaryAction) { Mt5Button(model: model) }.sharedBackgroundVisibility(.hidden)
         }
         // Kontovælgeren står kun her på Mac. Nyheder og websider handler ikke om én konto.
         if case .screen(let s) = shell.place ?? .screen(.overview), s != .news, let accounts = model.dashboard?.accounts.value, accounts.count > 1 {
@@ -114,7 +111,7 @@ private struct MainToolbar: ToolbarContent {
                 .pickerStyle(.menu)
                 .help("Choose account")
             }
-            if #available(macOS 26, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }
+            ToolbarSpacer(.fixed, placement: .primaryAction)
         }
         ToolbarItem(placement: .primaryAction) {
             Button { shell.refresh() } label: { Label("Refresh", systemImage: "arrow.clockwise") }
@@ -144,7 +141,7 @@ struct Mt5State {
 }
 
 private struct Mt5Button: View {
-    @ObservedObject var model: AppModel
+    let model: AppModel
     @State private var open = false
 
     var body: some View {
@@ -172,7 +169,7 @@ private struct Mt5Button: View {
 // MARK: - Friskhed
 
 private struct FreshnessSubtitle: ViewModifier {
-    @EnvironmentObject private var model: AppModel
+    @Environment(AppModel.self) private var model
 
     func body(content: Content) -> some View {
         TimelineView(.periodic(from: .now, by: 10)) { t in content.navigationSubtitle(text(t.date)) }
@@ -187,8 +184,8 @@ private struct FreshnessSubtitle: ViewModifier {
 
 /// Gamle eller fejlede tal må ikke kunne overses: en orange linje øverst på alle sider, indtil det er løst
 private struct DataWarning: ViewModifier {
-    @EnvironmentObject private var shell: Shell
-    @EnvironmentObject private var model: AppModel
+    @Environment(Shell.self) private var shell
+    @Environment(AppModel.self) private var model
 
     func body(content: Content) -> some View {
         VStack(spacing: 0) {

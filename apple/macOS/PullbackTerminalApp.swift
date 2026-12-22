@@ -3,11 +3,11 @@ import SwiftUI
 
 @main struct PullbackTerminalApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @StateObject private var shell: Shell
+    @State private var shell: Shell
 
     init() {
         let s = Shell()
-        _shell = StateObject(wrappedValue: s)
+        _shell = State(initialValue: s)
         AppDelegate.shell = s
     }
 
@@ -15,8 +15,8 @@ import SwiftUI
         Window("Pullback Terminal", id: Shell.mainWindowID) {
             MainWindow()
                 .frame(minWidth: 860, minHeight: 560)
-                .environmentObject(shell)
-                .environmentObject(shell.model)
+                .environment(shell)
+                .environment(shell.model)
                 .preferredColorScheme(.dark)
                 .tint(QS.bone)
         }
@@ -26,15 +26,15 @@ import SwiftUI
 
         Settings {
             SettingsView()
-                .environmentObject(shell)
-                .environmentObject(shell.model)
+                .environment(shell)
+                .environment(shell.model)
                 .preferredColorScheme(.dark)
         }
 
         MenuBarExtra {
             MenuPanel()
-                .environmentObject(shell)
-                .environmentObject(shell.model)
+                .environment(shell)
+                .environment(shell.model)
                 .preferredColorScheme(.dark)
         } label: {
             MenuLabel(shell: shell, model: shell.model)
@@ -61,8 +61,8 @@ import SwiftUI
 }
 
 struct ShellCommands: Commands {
-    @ObservedObject var shell: Shell
-    @ObservedObject var model: AppModel
+    let shell: Shell
+    let model: AppModel
     @Environment(\.openWindow) private var openWindow
 
     init(shell: Shell) { self.shell = shell; model = shell.model }
@@ -76,7 +76,7 @@ struct ShellCommands: Commands {
                 Button(s.title) { go(.screen(s)) }.keyboardShortcut(KeyEquivalent(Character(String(i + 1))))
             }
             Divider()
-            ForEach(WebPage.visible(owner: model.isOwner)) { p in Button(p.title) { go(.web(p.id)) } }
+            ForEach(TerminalPage.visible(owner: model.isOwner)) { p in Button(p.title) { go(.web(p.id)) } }
             Divider()
             Button("Refresh") { shell.refresh() }.keyboardShortcut("r").disabled(model.phase != .loggedIn)
         }
@@ -86,6 +86,6 @@ struct ShellCommands: Commands {
     private func go(_ p: Place) { shell.place = p; openWindow(id: Shell.mainWindowID); shell.showMain() }
 }
 
-extension WebPage {
-    static func visible(owner: Bool) -> [WebPage] { all.filter { owner || !$0.ownerOnly } }
+extension TerminalPage {
+    static func visible(owner: Bool) -> [TerminalPage] { all.filter { owner || !$0.ownerOnly } }
 }
