@@ -1,0 +1,7702 @@
+{
+ "title": "Swarm worker 2: entries, signal frequency, regimes, universe",
+ "end": "2026-11-13",
+ "dataSha256": {
+  "bars-20live.json": "8ff4fa14594d977bd15c1a4443c063023066b7d08d92cba192d83c751bdd4e68",
+  "bars-fresh.json": "dd251aa24f6e6041dcdc6d713e8ccf1e1a01d5fd614bb109d01c47d8ed31edbb"
+ },
+ "disclosures": [
+  "C1 was chosen as best of 108 variants on the 10 core pairs over 2013-2026, so core_OOS is not out-of-sample for H0. It favours H0.",
+  "The holdout 10 were opened in round 1 and the fresh 8 in round 3. Round 3 already rejected H1 under a sealed rule.",
+  "Round 3 explored about 60 variants on these 20 pairs over the whole period, including z, regime threshold, mean length, ATR filters and tie-breaks.",
+  "11 of the 20 live pairs have pre-2020 data, so IS selection rests on 9 core pairs (NZDUSD starts 2020).",
+  "Weekly starts overlap almost completely: 5.9 years hold only a handful of independent challenges."
+ ],
+ "design": {
+  "cells": {
+   "core_IS": {
+    "syms": [
+     "EURUSD",
+     "GBPUSD",
+     "USDJPY",
+     "AUDUSD",
+     "USDCAD",
+     "USDCHF",
+     "NZDUSD",
+     "EURJPY",
+     "GBPJPY",
+     "EURGBP"
+    ],
+    "from": "2014-01-01",
+    "to": "2020-12-31"
+   },
+   "core_OOS": {
+    "syms": [
+     "EURUSD",
+     "GBPUSD",
+     "USDJPY",
+     "AUDUSD",
+     "USDCAD",
+     "USDCHF",
+     "NZDUSD",
+     "EURJPY",
+     "GBPJPY",
+     "EURGBP"
+    ],
+    "from": "2021-01-01",
+    "to": "2026-11-13"
+   },
+   "holdout_OOS": {
+    "syms": [
+     "EURCHF",
+     "EURAUD",
+     "EURCAD",
+     "GBPCHF",
+     "GBPAUD",
+     "AUDNZD",
+     "AUDJPY",
+     "CADJPY",
+     "CHFJPY",
+     "NZDJPY"
+    ],
+    "from": "2021-01-01",
+    "to": "2026-11-13"
+   },
+   "fresh8": {
+    "syms": [
+     "EURNZD",
+     "GBPCAD",
+     "GBPNZD",
+     "AUDCAD",
+     "AUDCHF",
+     "NZDCAD",
+     "NZDCHF",
+     "CADCHF"
+    ],
+    "from": "2020-07-01",
+    "to": "2026-11-13"
+   },
+   "live20_OOS": {
+    "syms": [
+     "EURUSD",
+     "GBPUSD",
+     "USDJPY",
+     "AUDUSD",
+     "USDCAD",
+     "USDCHF",
+     "NZDUSD",
+     "EURJPY",
+     "GBPJPY",
+     "EURGBP",
+     "EURCHF",
+     "EURAUD",
+     "EURCAD",
+     "GBPCHF",
+     "GBPAUD",
+     "AUDNZD",
+     "AUDJPY",
+     "CADJPY",
+     "CHFJPY",
+     "NZDJPY"
+    ],
+    "from": "2021-01-01",
+    "to": "2026-11-13"
+   },
+   "all28_OOS": {
+    "syms": [
+     "EURUSD",
+     "GBPUSD",
+     "USDJPY",
+     "AUDUSD",
+     "USDCAD",
+     "USDCHF",
+     "NZDUSD",
+     "EURJPY",
+     "GBPJPY",
+     "EURGBP",
+     "EURCHF",
+     "EURAUD",
+     "EURCAD",
+     "GBPCHF",
+     "GBPAUD",
+     "AUDNZD",
+     "AUDJPY",
+     "CADJPY",
+     "CHFJPY",
+     "NZDJPY",
+     "EURNZD",
+     "GBPCAD",
+     "GBPNZD",
+     "AUDCAD",
+     "AUDCHF",
+     "NZDCAD",
+     "NZDCHF",
+     "CADCHF"
+    ],
+    "from": "2021-01-01",
+    "to": "2026-11-13"
+   }
+  },
+  "variants": [
+   {
+    "id": "H0",
+    "family": "H0",
+    "label": "C1, 20 pairs, cheapest first (= live)"
+   },
+   {
+    "id": "H1",
+    "family": "H1",
+    "label": "C1, 28 pairs, cheapest first",
+    "cell": "all28_OOS"
+   },
+   {
+    "id": "H1-last",
+    "family": "H1",
+    "label": "C1, 28 pairs, fresh 8 only when nothing else signals",
+    "order": "freshLast",
+    "cell": "all28_OOS"
+   },
+   {
+    "id": "H2-1.25",
+    "family": "H2",
+    "label": "zIn 1.25",
+    "params": {
+     "zIn": 1.25
+    }
+   },
+   {
+    "id": "H2-1.35",
+    "family": "H2",
+    "label": "zIn 1.35",
+    "params": {
+     "zIn": 1.35
+    }
+   },
+   {
+    "id": "H3-r20",
+    "family": "H3",
+    "label": "regimeThr 0.20",
+    "params": {
+     "regimeThr": 0.2
+    }
+   },
+   {
+    "id": "H3-r25",
+    "family": "H3",
+    "label": "regimeThr 0.25",
+    "params": {
+     "regimeThr": 0.25
+    }
+   },
+   {
+    "id": "H3-dead",
+    "family": "H3",
+    "label": "skip ATR percentile < 25 (dead)",
+    "atrPct": [
+     0.25,
+     1
+    ]
+   },
+   {
+    "id": "H3-wild",
+    "family": "H3",
+    "label": "skip ATR percentile > 90 (wild)",
+    "atrPct": [
+     0,
+     0.9
+    ]
+   },
+   {
+    "id": "H3-band",
+    "family": "H3",
+    "label": "ATR percentile 25-90 only",
+    "atrPct": [
+     0.25,
+     0.9
+    ]
+   },
+   {
+    "id": "H4-z",
+    "family": "H4",
+    "label": "tie-break: deepest |z|",
+    "order": "z"
+   },
+   {
+    "id": "H4-regime",
+    "family": "H4",
+    "label": "tie-break: strongest |regime|",
+    "order": "regime"
+   },
+   {
+    "id": "H4-list",
+    "family": "H4",
+    "label": "tie-break: fixed pair order",
+    "order": "list"
+   },
+   {
+    "id": "H5-m7",
+    "family": "H5",
+    "label": "meanLen 7",
+    "params": {
+     "meanLen": 7
+    }
+   },
+   {
+    "id": "H5-m8",
+    "family": "H5",
+    "label": "meanLen 8",
+    "params": {
+     "meanLen": 8
+    }
+   },
+   {
+    "id": "H5-2nd",
+    "family": "H5",
+    "label": "C1 OR (meanLen 7, z 1.25)",
+    "second": {
+     "meanLen": 7,
+     "zIn": 1.25
+    }
+   }
+  ],
+  "decision": {
+   "selectionMetric": "R per year through ONE slot (trade frequency x mean R, ties resolved by the variant's own order)",
+   "confirmedOnlyIfAll": [
+    "a: OOS one-slot R/yr above H0, paired month-block bootstrap one-sided p < 0.10",
+    "b: P(funded <= 2y) above H0 AND Kaplan-Meier median days to funded not longer than H0",
+    "c: breaches (normal and with 1R extra gap on every stop) not above H0, worst drawdown at most H0 + 1.0 pp",
+    "d: all-signal mean R > 0 on the holdout 10 (OOS) and on the fresh 8 (H1: on the fresh 8)",
+    "e: H2, H3, H4, H5: core IS 2014-2020 one-slot R/yr also above H0 (H1 has no pre-2020 data)"
+   ],
+   "alpha": 0.1,
+   "ddSlackPp": 1
+  },
+  "portfolio": {
+   "acctSize": 100000,
+   "kCush": 0.25,
+   "capPct": 0.022,
+   "safetyPct": 0.0015,
+   "maxOpen": 1,
+   "currencyRule": true,
+   "lotUnits": 100000,
+   "lotStep": 0.01,
+   "maxLossPct": 10,
+   "dayLossPct": 5,
+   "phases": [
+    10,
+    5
+   ],
+   "passTpBufPct": 0.0005,
+   "dayLossBase": "balance",
+   "heatCapPct": 0.0220455,
+   "gapAwareSizing": true
+  },
+  "fastRules": {
+   "capPct": 0.03,
+   "kCush": 0.333333
+  },
+  "startStepDays": 7,
+  "bootstrap": {
+   "reps": 5000,
+   "blockMonths": 3
+  },
+  "totalTrialsForDsr": 206
+ },
+ "checks": [
+  "hooked simulator equals runEngine() trade by trade (8089 trades)",
+  "no look-ahead: trades and ranking features are unchanged when all later bars are deleted (4 cut dates, 20900 trades)",
+  "one-slot selection equals the trades simulatePortfolio() takes",
+  "lowest spread-to-ATR ranks exactly like the live 'cheapest in R first' rule, so that H4 arm IS H0",
+  "reproduces the sealed round-3 result on the fresh 8",
+  "reproduces the round-3 rolling funded rate for C1 on 20 pairs",
+  "deflated Sharpe matches inference.deflatedSharpe()"
+ ],
+ "results": {
+  "H0": {
+   "core_IS": {
+    "trades": {
+     "n": 168,
+     "perYear": 23.9977,
+     "meanR": 0.0885287,
+     "win": 0.60119,
+     "pf": 1.35036,
+     "tNaive": 1.48392,
+     "ci90": [
+      -0.0384842,
+      0.217612
+     ],
+     "srTrade": 0.114487,
+     "sharpeAnn": 0.56084
+    },
+    "slot": {
+     "n": 95,
+     "perYear": 13.5701,
+     "meanR": 0.0405368,
+     "rPerYear": 0.550088,
+     "sharpeAnnMonthly": 0.19855
+    },
+    "ftmo": {
+     "starts": 313,
+     "phase1": {
+      "pass1y": 0.00319489,
+      "pass2y": 0.0996169,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 837,
+      "medianTradesPassersOnly": 31
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 1197,
+      "medianTradesPassersOnly": 41
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.29452,
+     "worstDrawdownPct": 13.0116,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.48448,
+      "worstDrawdownPct": 17.8335
+     }
+    },
+    "mc": {
+     "tradesPerYear": 13.5701,
+     "meanR": 0.0885287,
+     "phase1Within1y": 0.1005,
+     "phase1Within2y": 0.34725,
+     "phase1MedianTrades": 18,
+     "dead2y": 0,
+     "phase2Within1y": 0.46875,
+     "phase1Within2y_edgeMinus1se": 0.18725,
+     "phase1Within2y_rawSlotMean": 0.21225
+    }
+   },
+   "core_OOS": {
+    "trades": {
+     "n": 144,
+     "perYear": 24.5432,
+     "meanR": 0.0886878,
+     "win": 0.645833,
+     "pf": 1.35718,
+     "tNaive": 1.54235,
+     "ci90": [
+      -0.0351022,
+      0.22576
+     ],
+     "srTrade": 0.128529,
+     "sharpeAnn": 0.636749
+    },
+    "slot": {
+     "n": 82,
+     "perYear": 13.976,
+     "meanR": 0.136892,
+     "rPerYear": 1.9132,
+     "sharpeAnnMonthly": 0.630793
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.279528,
+      "pass2y": 0.678218,
+      "kmMedianDays": 578,
+      "medianDaysPassersOnly": 555,
+      "medianTradesPassersOnly": 22
+     },
+     "funded": {
+      "pass1y": 0.011811,
+      "pass2y": 0.0594059,
+      "kmMedianDays": 1418,
+      "medianDaysPassersOnly": 1194,
+      "medianTradesPassersOnly": 47
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.38271,
+     "worstDrawdownPct": 13.3076,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.57868,
+      "worstDrawdownPct": 18.7757
+     }
+    },
+    "mc": {
+     "tradesPerYear": 13.976,
+     "meanR": 0.0886878,
+     "phase1Within1y": 0.174,
+     "phase1Within2y": 0.42475,
+     "phase1MedianTrades": 16,
+     "dead2y": 0,
+     "phase2Within1y": 0.55175,
+     "phase1Within2y_edgeMinus1se": 0.2815,
+     "phase1Within2y_rawSlotMean": 0.55
+    }
+   },
+   "holdout_OOS": {
+    "trades": {
+     "n": 158,
+     "perYear": 26.9293,
+     "meanR": 0.0818631,
+     "win": 0.639241,
+     "pf": 1.31477,
+     "tNaive": 1.41707,
+     "ci90": [
+      -0.0562587,
+      0.233451
+     ],
+     "srTrade": 0.112736,
+     "sharpeAnn": 0.585027
+    },
+    "slot": {
+     "n": 94,
+     "perYear": 16.0212,
+     "meanR": 0.12026,
+     "rPerYear": 1.92672,
+     "sharpeAnnMonthly": 0.705109
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.23622,
+      "pass2y": 0.381188,
+      "kmMedianDays": 813,
+      "medianDaysPassersOnly": 476,
+      "medianTradesPassersOnly": 17
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0.039604,
+      "kmMedianDays": 1892,
+      "medianDaysPassersOnly": 995,
+      "medianTradesPassersOnly": 41
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.39053,
+     "worstDrawdownPct": 11.2879,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.5526,
+      "worstDrawdownPct": 18.6376
+     }
+    },
+    "mc": {
+     "tradesPerYear": 16.0212,
+     "meanR": 0.0818631,
+     "phase1Within1y": 0.1905,
+     "phase1Within2y": 0.4315,
+     "phase1MedianTrades": 18,
+     "dead2y": 0,
+     "phase2Within1y": 0.5405,
+     "phase1Within2y_edgeMinus1se": 0.288,
+     "phase1Within2y_rawSlotMean": 0.54325
+    }
+   },
+   "fresh8": {
+    "trades": {
+     "n": 106,
+     "perYear": 16.6379,
+     "meanR": -0.0236874,
+     "win": 0.622642,
+     "pf": 0.918416,
+     "tNaive": -0.36526,
+     "ci90": [
+      -0.140699,
+      0.0983506
+     ],
+     "srTrade": -0.0354772,
+     "sharpeAnn": -0.14471
+    },
+    "slot": {
+     "n": 62,
+     "perYear": 9.73163,
+     "meanR": -0.0961896,
+     "rPerYear": -0.936081,
+     "sharpeAnnMonthly": -0.419262
+    },
+    "ftmo": {
+     "starts": 280,
+     "phase1": {
+      "pass1y": 0,
+      "pass2y": 0.0438596,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 631,
+      "medianTradesPassersOnly": 15
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 800,
+      "medianTradesPassersOnly": 19
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.37451,
+     "worstDrawdownPct": 12.7637,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.54112,
+      "worstDrawdownPct": 15.2851
+     }
+    },
+    "mc": {
+     "tradesPerYear": 9.73163,
+     "meanR": -0.0236874,
+     "phase1Within1y": 0.0635,
+     "phase1Within2y": 0.15425,
+     "phase1MedianTrades": 12,
+     "dead2y": 0,
+     "phase2Within1y": 0.26325,
+     "phase1Within2y_edgeMinus1se": 0.106,
+     "phase1Within2y_rawSlotMean": 0.089
+    }
+   },
+   "live20_OOS": {
+    "trades": {
+     "n": 302,
+     "perYear": 51.4725,
+     "meanR": 0.0851173,
+     "win": 0.642384,
+     "pf": 1.3345,
+     "tNaive": 2.08928,
+     "ci90": [
+      -0.0337966,
+      0.208707
+     ],
+     "srTrade": 0.120225,
+     "sharpeAnn": 0.862543
+    },
+    "slot": {
+     "n": 122,
+     "perYear": 20.7935,
+     "meanR": 0.15707,
+     "rPerYear": 3.26604,
+     "sharpeAnnMonthly": 1.0097
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.555118,
+      "pass2y": 0.925743,
+      "kmMedianDays": 312,
+      "medianDaysPassersOnly": 308,
+      "medianTradesPassersOnly": 15
+     },
+     "funded": {
+      "pass1y": 0.161417,
+      "pass2y": 0.712871,
+      "kmMedianDays": 582,
+      "medianDaysPassersOnly": 484,
+      "medianTradesPassersOnly": 25
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.39053,
+     "worstDrawdownPct": 13.6873,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.57868,
+      "worstDrawdownPct": 19.2241
+     }
+    },
+    "mc": {
+     "tradesPerYear": 20.7935,
+     "meanR": 0.0851173,
+     "phase1Within1y": 0.30975,
+     "phase1Within2y": 0.568,
+     "phase1MedianTrades": 20,
+     "dead2y": 0.00025,
+     "phase2Within1y": 0.65025,
+     "phase1Within2y_edgeMinus1se": 0.44375,
+     "phase1Within2y_rawSlotMean": 0.74525
+    }
+   },
+   "all28_OOS": {
+    "trades": {
+     "n": 402,
+     "perYear": 68.5163,
+     "meanR": 0.0590605,
+     "win": 0.636816,
+     "pf": 1.22487,
+     "tNaive": 1.69476,
+     "ci90": [
+      -0.0406354,
+      0.160264
+     ],
+     "srTrade": 0.0845269,
+     "sharpeAnn": 0.699668
+    },
+    "slot": {
+     "n": 136,
+     "perYear": 23.1797,
+     "meanR": 0.0854054,
+     "rPerYear": 1.97967,
+     "sharpeAnnMonthly": 0.544059
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.370079,
+      "pass2y": 0.589109,
+      "kmMedianDays": 539,
+      "medianDaysPassersOnly": 485,
+      "medianTradesPassersOnly": 29
+     },
+     "funded": {
+      "pass1y": 0.0866142,
+      "pass2y": 0.173267,
+      "kmMedianDays": 1274,
+      "medianDaysPassersOnly": 1190,
+      "medianTradesPassersOnly": 75
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.39053,
+     "worstDrawdownPct": 14.5025,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.54217,
+      "worstDrawdownPct": 18.5171
+     }
+    },
+    "mc": {
+     "tradesPerYear": 23.1797,
+     "meanR": 0.0590605,
+     "phase1Within1y": 0.267,
+     "phase1Within2y": 0.48725,
+     "phase1MedianTrades": 23,
+     "dead2y": 0.0005,
+     "phase2Within1y": 0.58425,
+     "phase1Within2y_edgeMinus1se": 0.38525,
+     "phase1Within2y_rawSlotMean": 0.58375
+    }
+   }
+  },
+  "H1": {
+   "core_IS": {
+    "trades": {
+     "n": 168,
+     "perYear": 23.9977,
+     "meanR": 0.0885287,
+     "win": 0.60119,
+     "pf": 1.35036,
+     "tNaive": 1.48392,
+     "ci90": [
+      -0.0384842,
+      0.217612
+     ],
+     "srTrade": 0.114487,
+     "sharpeAnn": 0.56084
+    },
+    "slot": {
+     "n": 95,
+     "perYear": 13.5701,
+     "meanR": 0.0405368,
+     "rPerYear": 0.550088,
+     "sharpeAnnMonthly": 0.19855
+    },
+    "ftmo": {
+     "starts": 313,
+     "phase1": {
+      "pass1y": 0.00319489,
+      "pass2y": 0.0996169,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 837,
+      "medianTradesPassersOnly": 31
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 1197,
+      "medianTradesPassersOnly": 41
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.29452,
+     "worstDrawdownPct": 13.0116,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.48448,
+      "worstDrawdownPct": 17.8335
+     }
+    },
+    "mc": {
+     "tradesPerYear": 13.5701,
+     "meanR": 0.0885287,
+     "phase1Within1y": 0.1005,
+     "phase1Within2y": 0.34725,
+     "phase1MedianTrades": 18,
+     "dead2y": 0,
+     "phase2Within1y": 0.46875,
+     "phase1Within2y_edgeMinus1se": 0.18725,
+     "phase1Within2y_rawSlotMean": 0.21225
+    }
+   },
+   "core_OOS": {
+    "trades": {
+     "n": 144,
+     "perYear": 24.5432,
+     "meanR": 0.0886878,
+     "win": 0.645833,
+     "pf": 1.35718,
+     "tNaive": 1.54235,
+     "ci90": [
+      -0.0351022,
+      0.22576
+     ],
+     "srTrade": 0.128529,
+     "sharpeAnn": 0.636749
+    },
+    "slot": {
+     "n": 82,
+     "perYear": 13.976,
+     "meanR": 0.136892,
+     "rPerYear": 1.9132,
+     "sharpeAnnMonthly": 0.630793
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.279528,
+      "pass2y": 0.678218,
+      "kmMedianDays": 578,
+      "medianDaysPassersOnly": 555,
+      "medianTradesPassersOnly": 22
+     },
+     "funded": {
+      "pass1y": 0.011811,
+      "pass2y": 0.0594059,
+      "kmMedianDays": 1418,
+      "medianDaysPassersOnly": 1194,
+      "medianTradesPassersOnly": 47
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.38271,
+     "worstDrawdownPct": 13.3076,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.57868,
+      "worstDrawdownPct": 18.7757
+     }
+    },
+    "mc": {
+     "tradesPerYear": 13.976,
+     "meanR": 0.0886878,
+     "phase1Within1y": 0.174,
+     "phase1Within2y": 0.42475,
+     "phase1MedianTrades": 16,
+     "dead2y": 0,
+     "phase2Within1y": 0.55175,
+     "phase1Within2y_edgeMinus1se": 0.2815,
+     "phase1Within2y_rawSlotMean": 0.55
+    }
+   },
+   "holdout_OOS": {
+    "trades": {
+     "n": 158,
+     "perYear": 26.9293,
+     "meanR": 0.0818631,
+     "win": 0.639241,
+     "pf": 1.31477,
+     "tNaive": 1.41707,
+     "ci90": [
+      -0.0562587,
+      0.233451
+     ],
+     "srTrade": 0.112736,
+     "sharpeAnn": 0.585027
+    },
+    "slot": {
+     "n": 94,
+     "perYear": 16.0212,
+     "meanR": 0.12026,
+     "rPerYear": 1.92672,
+     "sharpeAnnMonthly": 0.705109
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.23622,
+      "pass2y": 0.381188,
+      "kmMedianDays": 813,
+      "medianDaysPassersOnly": 476,
+      "medianTradesPassersOnly": 17
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0.039604,
+      "kmMedianDays": 1892,
+      "medianDaysPassersOnly": 995,
+      "medianTradesPassersOnly": 41
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.39053,
+     "worstDrawdownPct": 11.2879,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.5526,
+      "worstDrawdownPct": 18.6376
+     }
+    },
+    "mc": {
+     "tradesPerYear": 16.0212,
+     "meanR": 0.0818631,
+     "phase1Within1y": 0.1905,
+     "phase1Within2y": 0.4315,
+     "phase1MedianTrades": 18,
+     "dead2y": 0,
+     "phase2Within1y": 0.5405,
+     "phase1Within2y_edgeMinus1se": 0.288,
+     "phase1Within2y_rawSlotMean": 0.54325
+    }
+   },
+   "fresh8": {
+    "trades": {
+     "n": 106,
+     "perYear": 16.6379,
+     "meanR": -0.0236874,
+     "win": 0.622642,
+     "pf": 0.918416,
+     "tNaive": -0.36526,
+     "ci90": [
+      -0.140699,
+      0.0983506
+     ],
+     "srTrade": -0.0354772,
+     "sharpeAnn": -0.14471
+    },
+    "slot": {
+     "n": 62,
+     "perYear": 9.73163,
+     "meanR": -0.0961896,
+     "rPerYear": -0.936081,
+     "sharpeAnnMonthly": -0.419262
+    },
+    "ftmo": {
+     "starts": 280,
+     "phase1": {
+      "pass1y": 0,
+      "pass2y": 0.0438596,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 631,
+      "medianTradesPassersOnly": 15
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 800,
+      "medianTradesPassersOnly": 19
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.37451,
+     "worstDrawdownPct": 12.7637,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.54112,
+      "worstDrawdownPct": 15.2851
+     }
+    },
+    "mc": {
+     "tradesPerYear": 9.73163,
+     "meanR": -0.0236874,
+     "phase1Within1y": 0.0635,
+     "phase1Within2y": 0.15425,
+     "phase1MedianTrades": 12,
+     "dead2y": 0,
+     "phase2Within1y": 0.26325,
+     "phase1Within2y_edgeMinus1se": 0.106,
+     "phase1Within2y_rawSlotMean": 0.089
+    }
+   },
+   "live20_OOS": {
+    "trades": {
+     "n": 302,
+     "perYear": 51.4725,
+     "meanR": 0.0851173,
+     "win": 0.642384,
+     "pf": 1.3345,
+     "tNaive": 2.08928,
+     "ci90": [
+      -0.0337966,
+      0.208707
+     ],
+     "srTrade": 0.120225,
+     "sharpeAnn": 0.862543
+    },
+    "slot": {
+     "n": 122,
+     "perYear": 20.7935,
+     "meanR": 0.15707,
+     "rPerYear": 3.26604,
+     "sharpeAnnMonthly": 1.0097
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.555118,
+      "pass2y": 0.925743,
+      "kmMedianDays": 312,
+      "medianDaysPassersOnly": 308,
+      "medianTradesPassersOnly": 15
+     },
+     "funded": {
+      "pass1y": 0.161417,
+      "pass2y": 0.712871,
+      "kmMedianDays": 582,
+      "medianDaysPassersOnly": 484,
+      "medianTradesPassersOnly": 25
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.39053,
+     "worstDrawdownPct": 13.6873,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.57868,
+      "worstDrawdownPct": 19.2241
+     }
+    },
+    "mc": {
+     "tradesPerYear": 20.7935,
+     "meanR": 0.0851173,
+     "phase1Within1y": 0.30975,
+     "phase1Within2y": 0.568,
+     "phase1MedianTrades": 20,
+     "dead2y": 0.00025,
+     "phase2Within1y": 0.65025,
+     "phase1Within2y_edgeMinus1se": 0.44375,
+     "phase1Within2y_rawSlotMean": 0.74525
+    }
+   },
+   "all28_OOS": {
+    "trades": {
+     "n": 402,
+     "perYear": 68.5163,
+     "meanR": 0.0590605,
+     "win": 0.636816,
+     "pf": 1.22487,
+     "tNaive": 1.69476,
+     "ci90": [
+      -0.0406354,
+      0.160264
+     ],
+     "srTrade": 0.0845269,
+     "sharpeAnn": 0.699668
+    },
+    "slot": {
+     "n": 136,
+     "perYear": 23.1797,
+     "meanR": 0.0854054,
+     "rPerYear": 1.97967,
+     "sharpeAnnMonthly": 0.544059
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.370079,
+      "pass2y": 0.589109,
+      "kmMedianDays": 539,
+      "medianDaysPassersOnly": 485,
+      "medianTradesPassersOnly": 29
+     },
+     "funded": {
+      "pass1y": 0.0866142,
+      "pass2y": 0.173267,
+      "kmMedianDays": 1274,
+      "medianDaysPassersOnly": 1190,
+      "medianTradesPassersOnly": 75
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.39053,
+     "worstDrawdownPct": 14.5025,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.54217,
+      "worstDrawdownPct": 18.5171
+     }
+    },
+    "mc": {
+     "tradesPerYear": 23.1797,
+     "meanR": 0.0590605,
+     "phase1Within1y": 0.267,
+     "phase1Within2y": 0.48725,
+     "phase1MedianTrades": 23,
+     "dead2y": 0.0005,
+     "phase2Within1y": 0.58425,
+     "phase1Within2y_edgeMinus1se": 0.38525,
+     "phase1Within2y_rawSlotMean": 0.58375
+    }
+   }
+  },
+  "H1-last": {
+   "core_IS": {
+    "trades": {
+     "n": 168,
+     "perYear": 23.9977,
+     "meanR": 0.0885287,
+     "win": 0.60119,
+     "pf": 1.35036,
+     "tNaive": 1.48392,
+     "ci90": [
+      -0.0384842,
+      0.217612
+     ],
+     "srTrade": 0.114487,
+     "sharpeAnn": 0.56084
+    },
+    "slot": {
+     "n": 95,
+     "perYear": 13.5701,
+     "meanR": 0.0405368,
+     "rPerYear": 0.550088,
+     "sharpeAnnMonthly": 0.19855
+    },
+    "ftmo": {
+     "starts": 313,
+     "phase1": {
+      "pass1y": 0.00319489,
+      "pass2y": 0.0996169,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 837,
+      "medianTradesPassersOnly": 31
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 1197,
+      "medianTradesPassersOnly": 41
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.29452,
+     "worstDrawdownPct": 13.0116,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.48448,
+      "worstDrawdownPct": 17.8335
+     }
+    },
+    "mc": {
+     "tradesPerYear": 13.5701,
+     "meanR": 0.0885287,
+     "phase1Within1y": 0.1005,
+     "phase1Within2y": 0.34725,
+     "phase1MedianTrades": 18,
+     "dead2y": 0,
+     "phase2Within1y": 0.46875,
+     "phase1Within2y_edgeMinus1se": 0.18725,
+     "phase1Within2y_rawSlotMean": 0.21225
+    }
+   },
+   "core_OOS": {
+    "trades": {
+     "n": 144,
+     "perYear": 24.5432,
+     "meanR": 0.0886878,
+     "win": 0.645833,
+     "pf": 1.35718,
+     "tNaive": 1.54235,
+     "ci90": [
+      -0.0351022,
+      0.22576
+     ],
+     "srTrade": 0.128529,
+     "sharpeAnn": 0.636749
+    },
+    "slot": {
+     "n": 82,
+     "perYear": 13.976,
+     "meanR": 0.136892,
+     "rPerYear": 1.9132,
+     "sharpeAnnMonthly": 0.630793
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.279528,
+      "pass2y": 0.678218,
+      "kmMedianDays": 578,
+      "medianDaysPassersOnly": 555,
+      "medianTradesPassersOnly": 22
+     },
+     "funded": {
+      "pass1y": 0.011811,
+      "pass2y": 0.0594059,
+      "kmMedianDays": 1418,
+      "medianDaysPassersOnly": 1194,
+      "medianTradesPassersOnly": 47
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.38271,
+     "worstDrawdownPct": 13.3076,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.57868,
+      "worstDrawdownPct": 18.7757
+     }
+    },
+    "mc": {
+     "tradesPerYear": 13.976,
+     "meanR": 0.0886878,
+     "phase1Within1y": 0.174,
+     "phase1Within2y": 0.42475,
+     "phase1MedianTrades": 16,
+     "dead2y": 0,
+     "phase2Within1y": 0.55175,
+     "phase1Within2y_edgeMinus1se": 0.2815,
+     "phase1Within2y_rawSlotMean": 0.55
+    }
+   },
+   "holdout_OOS": {
+    "trades": {
+     "n": 158,
+     "perYear": 26.9293,
+     "meanR": 0.0818631,
+     "win": 0.639241,
+     "pf": 1.31477,
+     "tNaive": 1.41707,
+     "ci90": [
+      -0.0562587,
+      0.233451
+     ],
+     "srTrade": 0.112736,
+     "sharpeAnn": 0.585027
+    },
+    "slot": {
+     "n": 94,
+     "perYear": 16.0212,
+     "meanR": 0.12026,
+     "rPerYear": 1.92672,
+     "sharpeAnnMonthly": 0.705109
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.23622,
+      "pass2y": 0.381188,
+      "kmMedianDays": 813,
+      "medianDaysPassersOnly": 476,
+      "medianTradesPassersOnly": 17
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0.039604,
+      "kmMedianDays": 1892,
+      "medianDaysPassersOnly": 995,
+      "medianTradesPassersOnly": 41
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.39053,
+     "worstDrawdownPct": 11.2879,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.5526,
+      "worstDrawdownPct": 18.6376
+     }
+    },
+    "mc": {
+     "tradesPerYear": 16.0212,
+     "meanR": 0.0818631,
+     "phase1Within1y": 0.1905,
+     "phase1Within2y": 0.4315,
+     "phase1MedianTrades": 18,
+     "dead2y": 0,
+     "phase2Within1y": 0.5405,
+     "phase1Within2y_edgeMinus1se": 0.288,
+     "phase1Within2y_rawSlotMean": 0.54325
+    }
+   },
+   "fresh8": {
+    "trades": {
+     "n": 106,
+     "perYear": 16.6379,
+     "meanR": -0.0236874,
+     "win": 0.622642,
+     "pf": 0.918416,
+     "tNaive": -0.36526,
+     "ci90": [
+      -0.140699,
+      0.0983506
+     ],
+     "srTrade": -0.0354772,
+     "sharpeAnn": -0.14471
+    },
+    "slot": {
+     "n": 62,
+     "perYear": 9.73163,
+     "meanR": -0.0961896,
+     "rPerYear": -0.936081,
+     "sharpeAnnMonthly": -0.419262
+    },
+    "ftmo": {
+     "starts": 280,
+     "phase1": {
+      "pass1y": 0,
+      "pass2y": 0.0438596,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 631,
+      "medianTradesPassersOnly": 15
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 800,
+      "medianTradesPassersOnly": 19
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.37451,
+     "worstDrawdownPct": 12.7637,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.54112,
+      "worstDrawdownPct": 15.2851
+     }
+    },
+    "mc": {
+     "tradesPerYear": 9.73163,
+     "meanR": -0.0236874,
+     "phase1Within1y": 0.0635,
+     "phase1Within2y": 0.15425,
+     "phase1MedianTrades": 12,
+     "dead2y": 0,
+     "phase2Within1y": 0.26325,
+     "phase1Within2y_edgeMinus1se": 0.106,
+     "phase1Within2y_rawSlotMean": 0.089
+    }
+   },
+   "live20_OOS": {
+    "trades": {
+     "n": 302,
+     "perYear": 51.4725,
+     "meanR": 0.0851173,
+     "win": 0.642384,
+     "pf": 1.3345,
+     "tNaive": 2.08928,
+     "ci90": [
+      -0.0337966,
+      0.208707
+     ],
+     "srTrade": 0.120225,
+     "sharpeAnn": 0.862543
+    },
+    "slot": {
+     "n": 122,
+     "perYear": 20.7935,
+     "meanR": 0.15707,
+     "rPerYear": 3.26604,
+     "sharpeAnnMonthly": 1.0097
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.555118,
+      "pass2y": 0.925743,
+      "kmMedianDays": 312,
+      "medianDaysPassersOnly": 308,
+      "medianTradesPassersOnly": 15
+     },
+     "funded": {
+      "pass1y": 0.161417,
+      "pass2y": 0.712871,
+      "kmMedianDays": 582,
+      "medianDaysPassersOnly": 484,
+      "medianTradesPassersOnly": 25
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.39053,
+     "worstDrawdownPct": 13.6873,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.57868,
+      "worstDrawdownPct": 19.2241
+     }
+    },
+    "mc": {
+     "tradesPerYear": 20.7935,
+     "meanR": 0.0851173,
+     "phase1Within1y": 0.30975,
+     "phase1Within2y": 0.568,
+     "phase1MedianTrades": 20,
+     "dead2y": 0.00025,
+     "phase2Within1y": 0.65025,
+     "phase1Within2y_edgeMinus1se": 0.44375,
+     "phase1Within2y_rawSlotMean": 0.74525
+    }
+   },
+   "all28_OOS": {
+    "trades": {
+     "n": 402,
+     "perYear": 68.5163,
+     "meanR": 0.0590605,
+     "win": 0.636816,
+     "pf": 1.22487,
+     "tNaive": 1.69476,
+     "ci90": [
+      -0.0406354,
+      0.160264
+     ],
+     "srTrade": 0.0845269,
+     "sharpeAnn": 0.699668
+    },
+    "slot": {
+     "n": 136,
+     "perYear": 23.1797,
+     "meanR": 0.0982441,
+     "rPerYear": 2.27726,
+     "sharpeAnnMonthly": 0.639484
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.374016,
+      "pass2y": 0.678218,
+      "kmMedianDays": 499,
+      "medianDaysPassersOnly": 470,
+      "medianTradesPassersOnly": 26
+     },
+     "funded": {
+      "pass1y": 0.0866142,
+      "pass2y": 0.173267,
+      "kmMedianDays": 1246,
+      "medianDaysPassersOnly": 1169,
+      "medianTradesPassersOnly": 72
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.39053,
+     "worstDrawdownPct": 14.4693,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.54217,
+      "worstDrawdownPct": 18.5155
+     }
+    },
+    "mc": {
+     "tradesPerYear": 23.1797,
+     "meanR": 0.0590605,
+     "phase1Within1y": 0.24475,
+     "phase1Within2y": 0.49475,
+     "phase1MedianTrades": 23,
+     "dead2y": 0.0005,
+     "phase2Within1y": 0.582,
+     "phase1Within2y_edgeMinus1se": 0.37025,
+     "phase1Within2y_rawSlotMean": 0.617
+    }
+   }
+  },
+  "H2-1.25": {
+   "core_IS": {
+    "trades": {
+     "n": 273,
+     "perYear": 38.9962,
+     "meanR": 0.0152867,
+     "win": 0.586081,
+     "pf": 1.0549,
+     "tNaive": 0.336482,
+     "ci90": [
+      -0.0881662,
+      0.115325
+     ],
+     "srTrade": 0.0203648,
+     "sharpeAnn": 0.127172
+    },
+    "slot": {
+     "n": 137,
+     "perYear": 19.5695,
+     "meanR": -0.0542022,
+     "rPerYear": -1.06071,
+     "sharpeAnnMonthly": -0.310129
+    },
+    "ftmo": {
+     "starts": 313,
+     "phase1": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": null,
+      "medianTradesPassersOnly": null
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": null,
+      "medianTradesPassersOnly": null
+     },
+     "breaches": 0,
+     "dead": 11,
+     "worstDayPct": 2.8236,
+     "worstDrawdownPct": 14.8559,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.98452,
+      "worstDrawdownPct": 17.1641
+     }
+    },
+    "mc": {
+     "tradesPerYear": 19.5695,
+     "meanR": 0.0152867,
+     "phase1Within1y": 0.104,
+     "phase1Within2y": 0.2255,
+     "phase1MedianTrades": 23,
+     "dead2y": 0,
+     "phase2Within1y": 0.3625,
+     "phase1Within2y_edgeMinus1se": 0.12575,
+     "phase1Within2y_rawSlotMean": 0.0845
+    }
+   },
+   "core_OOS": {
+    "trades": {
+     "n": 224,
+     "perYear": 38.1783,
+     "meanR": 0.0209114,
+     "win": 0.598214,
+     "pf": 1.0755,
+     "tNaive": 0.45718,
+     "ci90": [
+      -0.0877495,
+      0.132089
+     ],
+     "srTrade": 0.0305466,
+     "sharpeAnn": 0.188743
+    },
+    "slot": {
+     "n": 105,
+     "perYear": 17.8961,
+     "meanR": 0.0733433,
+     "rPerYear": 1.31256,
+     "sharpeAnnMonthly": 0.411581
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.177165,
+      "pass2y": 0.608911,
+      "kmMedianDays": 618,
+      "medianDaysPassersOnly": 487,
+      "medianTradesPassersOnly": 24
+     },
+     "funded": {
+      "pass1y": 0.023622,
+      "pass2y": 0.262376,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 683,
+      "medianTradesPassersOnly": 35
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.34695,
+     "worstDrawdownPct": 16.5468,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.52759,
+      "worstDrawdownPct": 19.4861
+     }
+    },
+    "mc": {
+     "tradesPerYear": 17.8961,
+     "meanR": 0.0209114,
+     "phase1Within1y": 0.0775,
+     "phase1Within2y": 0.27975,
+     "phase1MedianTrades": 23,
+     "dead2y": 0,
+     "phase2Within1y": 0.442,
+     "phase1Within2y_edgeMinus1se": 0.15125,
+     "phase1Within2y_rawSlotMean": 0.463
+    }
+   },
+   "holdout_OOS": {
+    "trades": {
+     "n": 239,
+     "perYear": 40.7348,
+     "meanR": -0.00671382,
+     "win": 0.594142,
+     "pf": 0.976715,
+     "tNaive": -0.148475,
+     "ci90": [
+      -0.120899,
+      0.110659
+     ],
+     "srTrade": -0.00960407,
+     "sharpeAnn": -0.0612969
+    },
+    "slot": {
+     "n": 121,
+     "perYear": 20.6231,
+     "meanR": 0.0312172,
+     "rPerYear": 0.643794,
+     "sharpeAnnMonthly": 0.194368
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.212598,
+      "pass2y": 0.227723,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 361,
+      "medianTradesPassersOnly": 17
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": null,
+      "medianTradesPassersOnly": null
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.42863,
+     "worstDrawdownPct": 15.7632,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.57755,
+      "worstDrawdownPct": 19.1983
+     }
+    },
+    "mc": {
+     "tradesPerYear": 20.6231,
+     "meanR": -0.00671382,
+     "phase1Within1y": 0.144,
+     "phase1Within2y": 0.2925,
+     "phase1MedianTrades": 21,
+     "dead2y": 0.002,
+     "phase2Within1y": 0.4415,
+     "phase1Within2y_edgeMinus1se": 0.17975,
+     "phase1Within2y_rawSlotMean": 0.389
+    }
+   },
+   "fresh8": {
+    "trades": {
+     "n": 172,
+     "perYear": 26.9974,
+     "meanR": -0.0268776,
+     "win": 0.627907,
+     "pf": 0.90873,
+     "tNaive": -0.52626,
+     "ci90": [
+      -0.126777,
+      0.078451
+     ],
+     "srTrade": -0.0401269,
+     "sharpeAnn": -0.208496
+    },
+    "slot": {
+     "n": 98,
+     "perYear": 15.3823,
+     "meanR": -0.0402319,
+     "rPerYear": -0.618856,
+     "sharpeAnnMonthly": -0.21588
+    },
+    "ftmo": {
+     "starts": 280,
+     "phase1": {
+      "pass1y": 0,
+      "pass2y": 0.100877,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 581,
+      "medianTradesPassersOnly": 21
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": null,
+      "medianTradesPassersOnly": null
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.35702,
+     "worstDrawdownPct": 13.9457,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.54112,
+      "worstDrawdownPct": 16.4875
+     }
+    },
+    "mc": {
+     "tradesPerYear": 15.3823,
+     "meanR": -0.0268776,
+     "phase1Within1y": 0.0595,
+     "phase1Within2y": 0.17675,
+     "phase1MedianTrades": 17,
+     "dead2y": 0,
+     "phase2Within1y": 0.322,
+     "phase1Within2y_edgeMinus1se": 0.09725,
+     "phase1Within2y_rawSlotMean": 0.1575
+    }
+   },
+   "live20_OOS": {
+    "trades": {
+     "n": 463,
+     "perYear": 78.9131,
+     "meanR": 0.0066513,
+     "win": 0.596112,
+     "pf": 1.02352,
+     "tNaive": 0.206975,
+     "ci90": [
+      -0.0913843,
+      0.0992146
+     ],
+     "srTrade": 0.00961895,
+     "sharpeAnn": 0.0854481
+    },
+    "slot": {
+     "n": 154,
+     "perYear": 26.2476,
+     "meanR": 0.078223,
+     "rPerYear": 2.05316,
+     "sharpeAnnMonthly": 0.641591
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.259843,
+      "pass2y": 0.712871,
+      "kmMedianDays": 554,
+      "medianDaysPassersOnly": 451,
+      "medianTradesPassersOnly": 31
+     },
+     "funded": {
+      "pass1y": 0.0275591,
+      "pass2y": 0.376238,
+      "kmMedianDays": 932,
+      "medianDaysPassersOnly": 592,
+      "medianTradesPassersOnly": 40
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.42863,
+     "worstDrawdownPct": 14.0748,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.57755,
+      "worstDrawdownPct": 19.3719
+     }
+    },
+    "mc": {
+     "tradesPerYear": 26.2476,
+     "meanR": 0.0066513,
+     "phase1Within1y": 0.0865,
+     "phase1Within2y": 0.266,
+     "phase1MedianTrades": 33,
+     "dead2y": 0.0015,
+     "phase2Within1y": 0.41975,
+     "phase1Within2y_edgeMinus1se": 0.14675,
+     "phase1Within2y_rawSlotMean": 0.61075
+    }
+   },
+   "all28_OOS": {
+    "trades": {
+     "n": 623,
+     "perYear": 106.183,
+     "meanR": 0.00177768,
+     "win": 0.605136,
+     "pf": 1.00627,
+     "tNaive": 0.0648314,
+     "ci90": [
+      -0.0784757,
+      0.0784621
+     ],
+     "srTrade": 0.00259741,
+     "sharpeAnn": 0.0267651
+    },
+    "slot": {
+     "n": 171,
+     "perYear": 29.145,
+     "meanR": -0.00658789,
+     "rPerYear": -0.192004,
+     "sharpeAnnMonthly": -0.0549137
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.015748,
+      "pass2y": 0.133663,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 543,
+      "medianTradesPassersOnly": 41
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": null,
+      "medianTradesPassersOnly": null
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.42863,
+     "worstDrawdownPct": 17.3557,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.57755,
+      "worstDrawdownPct": 18.7701
+     }
+    },
+    "mc": {
+     "tradesPerYear": 29.145,
+     "meanR": 0.00177768,
+     "phase1Within1y": 0.13125,
+     "phase1Within2y": 0.28675,
+     "phase1MedianTrades": 31,
+     "dead2y": 0.00125,
+     "phase2Within1y": 0.45625,
+     "phase1Within2y_edgeMinus1se": 0.19175,
+     "phase1Within2y_rawSlotMean": 0.25725
+    }
+   }
+  },
+  "H2-1.35": {
+   "core_IS": {
+    "trades": {
+     "n": 229,
+     "perYear": 32.7111,
+     "meanR": 0.0552088,
+     "win": 0.598253,
+     "pf": 1.21135,
+     "tNaive": 1.09191,
+     "ci90": [
+      -0.0564269,
+      0.163938
+     ],
+     "srTrade": 0.0721555,
+     "sharpeAnn": 0.412684
+    },
+    "slot": {
+     "n": 121,
+     "perYear": 17.284,
+     "meanR": -0.00744204,
+     "rPerYear": -0.128628,
+     "sharpeAnnMonthly": -0.0404362
+    },
+    "ftmo": {
+     "starts": 313,
+     "phase1": {
+      "pass1y": 0.00319489,
+      "pass2y": 0.0229885,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 742,
+      "medianTradesPassersOnly": 37
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 865,
+      "medianTradesPassersOnly": 44
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.8236,
+     "worstDrawdownPct": 13.9495,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.98452,
+      "worstDrawdownPct": 16.6118
+     }
+    },
+    "mc": {
+     "tradesPerYear": 17.284,
+     "meanR": 0.0552088,
+     "phase1Within1y": 0.1075,
+     "phase1Within2y": 0.31725,
+     "phase1MedianTrades": 22,
+     "dead2y": 0,
+     "phase2Within1y": 0.42475,
+     "phase1Within2y_edgeMinus1se": 0.1795,
+     "phase1Within2y_rawSlotMean": 0.15575
+    }
+   },
+   "core_OOS": {
+    "trades": {
+     "n": 182,
+     "perYear": 31.0198,
+     "meanR": 0.0141344,
+     "win": 0.587912,
+     "pf": 1.04982,
+     "tNaive": 0.276274,
+     "ci90": [
+      -0.101133,
+      0.141414
+     ],
+     "srTrade": 0.0204788,
+     "sharpeAnn": 0.114058
+    },
+    "slot": {
+     "n": 94,
+     "perYear": 16.0212,
+     "meanR": 0.0459859,
+     "rPerYear": 0.73675,
+     "sharpeAnnMonthly": 0.220958
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.19685,
+      "pass2y": 0.306931,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 443,
+      "medianTradesPassersOnly": 19
+     },
+     "funded": {
+      "pass1y": 0.0433071,
+      "pass2y": 0.0792079,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 403,
+      "medianTradesPassersOnly": 18
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.35183,
+     "worstDrawdownPct": 16.7236,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.54506,
+      "worstDrawdownPct": 17.9718
+     }
+    },
+    "mc": {
+     "tradesPerYear": 16.0212,
+     "meanR": 0.0141344,
+     "phase1Within1y": 0.13075,
+     "phase1Within2y": 0.31625,
+     "phase1MedianTrades": 18,
+     "dead2y": 0.0005,
+     "phase2Within1y": 0.444,
+     "phase1Within2y_edgeMinus1se": 0.20425,
+     "phase1Within2y_rawSlotMean": 0.393
+    }
+   },
+   "holdout_OOS": {
+    "trades": {
+     "n": 208,
+     "perYear": 35.4512,
+     "meanR": 0.0456077,
+     "win": 0.620192,
+     "pf": 1.17367,
+     "tNaive": 0.944103,
+     "ci90": [
+      -0.0600691,
+      0.155177
+     ],
+     "srTrade": 0.0654617,
+     "sharpeAnn": 0.389765
+    },
+    "slot": {
+     "n": 111,
+     "perYear": 18.9187,
+     "meanR": 0.109784,
+     "rPerYear": 2.07696,
+     "sharpeAnnMonthly": 0.807639
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.173228,
+      "pass2y": 0.326733,
+      "kmMedianDays": 787,
+      "medianDaysPassersOnly": 645,
+      "medianTradesPassersOnly": 33
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0.029703,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 967,
+      "medianTradesPassersOnly": 50
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.36056,
+     "worstDrawdownPct": 11.101,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.55435,
+      "worstDrawdownPct": 19.6187
+     }
+    },
+    "mc": {
+     "tradesPerYear": 18.9187,
+     "meanR": 0.0456077,
+     "phase1Within1y": 0.1465,
+     "phase1Within2y": 0.3585,
+     "phase1MedianTrades": 22,
+     "dead2y": 0,
+     "phase2Within1y": 0.494,
+     "phase1Within2y_edgeMinus1se": 0.22,
+     "phase1Within2y_rawSlotMean": 0.567
+    }
+   },
+   "fresh8": {
+    "trades": {
+     "n": 142,
+     "perYear": 22.2886,
+     "meanR": -0.00239397,
+     "win": 0.640845,
+     "pf": 0.991432,
+     "tNaive": -0.0432587,
+     "ci90": [
+      -0.117625,
+      0.117966
+     ],
+     "srTrade": -0.00363019,
+     "sharpeAnn": -0.0171384
+    },
+    "slot": {
+     "n": 82,
+     "perYear": 12.8709,
+     "meanR": -0.0264742,
+     "rPerYear": -0.340746,
+     "sharpeAnnMonthly": -0.130906
+    },
+    "ftmo": {
+     "starts": 280,
+     "phase1": {
+      "pass1y": 0.00357143,
+      "pass2y": 0.0614035,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 662,
+      "medianTradesPassersOnly": 20
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0.0263158,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 700,
+      "medianTradesPassersOnly": 23
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.37451,
+     "worstDrawdownPct": 14.841,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.54112,
+      "worstDrawdownPct": 15.656
+     }
+    },
+    "mc": {
+     "tradesPerYear": 12.8709,
+     "meanR": -0.00239397,
+     "phase1Within1y": 0.07325,
+     "phase1Within2y": 0.187,
+     "phase1MedianTrades": 15,
+     "dead2y": 0,
+     "phase2Within1y": 0.2995,
+     "phase1Within2y_edgeMinus1se": 0.11675,
+     "phase1Within2y_rawSlotMean": 0.15225
+    }
+   },
+   "live20_OOS": {
+    "trades": {
+     "n": 390,
+     "perYear": 66.4711,
+     "meanR": 0.0309201,
+     "win": 0.605128,
+     "pf": 1.11349,
+     "tNaive": 0.881178,
+     "ci90": [
+      -0.066136,
+      0.129655
+     ],
+     "srTrade": 0.0446202,
+     "sharpeAnn": 0.363788
+    },
+    "slot": {
+     "n": 144,
+     "perYear": 24.5432,
+     "meanR": 0.112184,
+     "rPerYear": 2.75334,
+     "sharpeAnnMonthly": 0.839323
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.464567,
+      "pass2y": 0.89604,
+      "kmMedianDays": 396,
+      "medianDaysPassersOnly": 392,
+      "medianTradesPassersOnly": 23
+     },
+     "funded": {
+      "pass1y": 0.0551181,
+      "pass2y": 0.232673,
+      "kmMedianDays": 900,
+      "medianDaysPassersOnly": 868,
+      "medianTradesPassersOnly": 62
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.35475,
+     "worstDrawdownPct": 12.2388,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.55435,
+      "worstDrawdownPct": 18.5563
+     }
+    },
+    "mc": {
+     "tradesPerYear": 24.5432,
+     "meanR": 0.0309201,
+     "phase1Within1y": 0.1695,
+     "phase1Within2y": 0.393,
+     "phase1MedianTrades": 28,
+     "dead2y": 0.00025,
+     "phase2Within1y": 0.54775,
+     "phase1Within2y_edgeMinus1se": 0.254,
+     "phase1Within2y_rawSlotMean": 0.71
+    }
+   },
+   "all28_OOS": {
+    "trades": {
+     "n": 524,
+     "perYear": 89.3098,
+     "meanR": 0.021426,
+     "win": 0.612595,
+     "pf": 1.07802,
+     "tNaive": 0.716691,
+     "ci90": [
+      -0.0607228,
+      0.104498
+     ],
+     "srTrade": 0.0313088,
+     "sharpeAnn": 0.29588
+    },
+    "slot": {
+     "n": 165,
+     "perYear": 28.1224,
+     "meanR": 0.0315996,
+     "rPerYear": 0.888655,
+     "sharpeAnnMonthly": 0.246464
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.220472,
+      "pass2y": 0.178218,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 296,
+      "medianTradesPassersOnly": 20
+     },
+     "funded": {
+      "pass1y": 0.0826772,
+      "pass2y": 0.0792079,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 330,
+      "medianTradesPassersOnly": 24
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.35702,
+     "worstDrawdownPct": 15.9702,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.55435,
+      "worstDrawdownPct": 19.1244
+     }
+    },
+    "mc": {
+     "tradesPerYear": 28.1224,
+     "meanR": 0.021426,
+     "phase1Within1y": 0.22025,
+     "phase1Within2y": 0.396,
+     "phase1MedianTrades": 25,
+     "dead2y": 0.00125,
+     "phase2Within1y": 0.514,
+     "phase1Within2y_edgeMinus1se": 0.29875,
+     "phase1Within2y_rawSlotMean": 0.43325
+    }
+   }
+  },
+  "H3-r20": {
+   "core_IS": {
+    "trades": {
+     "n": 210,
+     "perYear": 29.9971,
+     "meanR": 0.0641106,
+     "win": 0.609524,
+     "pf": 1.24662,
+     "tNaive": 1.23135,
+     "ci90": [
+      -0.0360764,
+      0.167671
+     ],
+     "srTrade": 0.0849713,
+     "sharpeAnn": 0.465384
+    },
+    "slot": {
+     "n": 116,
+     "perYear": 16.5698,
+     "meanR": 0.0283999,
+     "rPerYear": 0.47058,
+     "sharpeAnnMonthly": 0.166123
+    },
+    "ftmo": {
+     "starts": 313,
+     "phase1": {
+      "pass1y": 0.057508,
+      "pass2y": 0.16092,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 520,
+      "medianTradesPassersOnly": 28
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": null,
+      "medianTradesPassersOnly": null
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.29452,
+     "worstDrawdownPct": 11.1569,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.48448,
+      "worstDrawdownPct": 18.2733
+     }
+    },
+    "mc": {
+     "tradesPerYear": 16.5698,
+     "meanR": 0.0641106,
+     "phase1Within1y": 0.102,
+     "phase1Within2y": 0.29425,
+     "phase1MedianTrades": 21,
+     "dead2y": 0,
+     "phase2Within1y": 0.41625,
+     "phase1Within2y_edgeMinus1se": 0.1685,
+     "phase1Within2y_rawSlotMean": 0.2
+    }
+   },
+   "core_OOS": {
+    "trades": {
+     "n": 187,
+     "perYear": 31.872,
+     "meanR": 0.0471744,
+     "win": 0.631016,
+     "pf": 1.16998,
+     "tNaive": 0.913479,
+     "ci90": [
+      -0.0671293,
+      0.176059
+     ],
+     "srTrade": 0.0668002,
+     "sharpeAnn": 0.377123
+    },
+    "slot": {
+     "n": 101,
+     "perYear": 17.2143,
+     "meanR": 0.091301,
+     "rPerYear": 1.57168,
+     "sharpeAnnMonthly": 0.478099
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.314961,
+      "pass2y": 0.475248,
+      "kmMedianDays": 658,
+      "medianDaysPassersOnly": 644,
+      "medianTradesPassersOnly": 29
+     },
+     "funded": {
+      "pass1y": 0.129921,
+      "pass2y": 0.123762,
+      "kmMedianDays": 1282,
+      "medianDaysPassersOnly": 1099,
+      "medianTradesPassersOnly": 53
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.38271,
+     "worstDrawdownPct": 15.3559,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.57868,
+      "worstDrawdownPct": 18.3205
+     }
+    },
+    "mc": {
+     "tradesPerYear": 17.2143,
+     "meanR": 0.0471744,
+     "phase1Within1y": 0.21175,
+     "phase1Within2y": 0.416,
+     "phase1MedianTrades": 17,
+     "dead2y": 0,
+     "phase2Within1y": 0.511,
+     "phase1Within2y_edgeMinus1se": 0.29675,
+     "phase1Within2y_rawSlotMean": 0.519
+    }
+   },
+   "holdout_OOS": {
+    "trades": {
+     "n": 197,
+     "perYear": 33.5764,
+     "meanR": 0.0802789,
+     "win": 0.639594,
+     "pf": 1.29935,
+     "tNaive": 1.52078,
+     "ci90": [
+      -0.0624127,
+      0.229457
+     ],
+     "srTrade": 0.108351,
+     "sharpeAnn": 0.627842
+    },
+    "slot": {
+     "n": 109,
+     "perYear": 18.5778,
+     "meanR": 0.108503,
+     "rPerYear": 2.01575,
+     "sharpeAnnMonthly": 0.850575
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.244094,
+      "pass2y": 0.39604,
+      "kmMedianDays": 729,
+      "medianDaysPassersOnly": 721,
+      "medianTradesPassersOnly": 38
+     },
+     "funded": {
+      "pass1y": 0.0354331,
+      "pass2y": 0.0940594,
+      "kmMedianDays": 1082,
+      "medianDaysPassersOnly": 1026,
+      "medianTradesPassersOnly": 56
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.36056,
+     "worstDrawdownPct": 8.71629,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.5526,
+      "worstDrawdownPct": 18.316
+     }
+    },
+    "mc": {
+     "tradesPerYear": 18.5778,
+     "meanR": 0.0802789,
+     "phase1Within1y": 0.19775,
+     "phase1Within2y": 0.44975,
+     "phase1MedianTrades": 21,
+     "dead2y": 0,
+     "phase2Within1y": 0.559,
+     "phase1Within2y_edgeMinus1se": 0.277,
+     "phase1Within2y_rawSlotMean": 0.5415
+    }
+   },
+   "fresh8": {
+    "trades": {
+     "n": 141,
+     "perYear": 22.1316,
+     "meanR": -0.0402388,
+     "win": 0.617021,
+     "pf": 0.8679,
+     "tNaive": -0.701582,
+     "ci90": [
+      -0.142585,
+      0.0653193
+     ],
+     "srTrade": -0.0590839,
+     "sharpeAnn": -0.277956
+    },
+    "slot": {
+     "n": 80,
+     "perYear": 12.5569,
+     "meanR": -0.126241,
+     "rPerYear": -1.5852,
+     "sharpeAnnMonthly": -0.564088
+    },
+    "ftmo": {
+     "starts": 280,
+     "phase1": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 807,
+      "medianTradesPassersOnly": 27
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": null,
+      "medianTradesPassersOnly": null
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.38892,
+     "worstDrawdownPct": 14.4632,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.5843,
+      "worstDrawdownPct": 17.2145
+     }
+    },
+    "mc": {
+     "tradesPerYear": 12.5569,
+     "meanR": -0.0402388,
+     "phase1Within1y": 0.02925,
+     "phase1Within2y": 0.1005,
+     "phase1MedianTrades": 17,
+     "dead2y": 0,
+     "phase2Within1y": 0.26875,
+     "phase1Within2y_edgeMinus1se": 0.04075,
+     "phase1Within2y_rawSlotMean": 0.02375
+    }
+   },
+   "live20_OOS": {
+    "trades": {
+     "n": 384,
+     "perYear": 65.4484,
+     "meanR": 0.0641577,
+     "win": 0.635417,
+     "pf": 1.23524,
+     "tNaive": 1.73779,
+     "ci90": [
+      -0.0456266,
+      0.178912
+     ],
+     "srTrade": 0.0886813,
+     "sharpeAnn": 0.717433
+    },
+    "slot": {
+     "n": 145,
+     "perYear": 24.7136,
+     "meanR": 0.100477,
+     "rPerYear": 2.48315,
+     "sharpeAnnMonthly": 0.697589
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.476378,
+      "pass2y": 0.658416,
+      "kmMedianDays": 455,
+      "medianDaysPassersOnly": 449,
+      "medianTradesPassersOnly": 30
+     },
+     "funded": {
+      "pass1y": 0.232283,
+      "pass2y": 0.30198,
+      "kmMedianDays": 812,
+      "medianDaysPassersOnly": 802,
+      "medianTradesPassersOnly": 57
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.36056,
+     "worstDrawdownPct": 12.9936,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.50637,
+      "worstDrawdownPct": 19.2223
+     }
+    },
+    "mc": {
+     "tradesPerYear": 24.7136,
+     "meanR": 0.0641577,
+     "phase1Within1y": 0.32625,
+     "phase1Within2y": 0.54075,
+     "phase1MedianTrades": 22,
+     "dead2y": 0.0005,
+     "phase2Within1y": 0.618,
+     "phase1Within2y_edgeMinus1se": 0.406,
+     "phase1Within2y_rawSlotMean": 0.642
+    }
+   },
+   "all28_OOS": {
+    "trades": {
+     "n": 517,
+     "perYear": 88.1168,
+     "meanR": 0.0392614,
+     "win": 0.630561,
+     "pf": 1.14042,
+     "tNaive": 1.25192,
+     "ci90": [
+      -0.0484359,
+      0.129247
+     ],
+     "srTrade": 0.0550595,
+     "sharpeAnn": 0.516847
+    },
+    "slot": {
+     "n": 161,
+     "perYear": 27.4406,
+     "meanR": 0.0459556,
+     "rPerYear": 1.26105,
+     "sharpeAnnMonthly": 0.32456
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.259843,
+      "pass2y": 0.316832,
+      "kmMedianDays": 977,
+      "medianDaysPassersOnly": 613,
+      "medianTradesPassersOnly": 48
+     },
+     "funded": {
+      "pass1y": 0.125984,
+      "pass2y": 0.0891089,
+      "kmMedianDays": 1876,
+      "medianDaysPassersOnly": 434,
+      "medianTradesPassersOnly": 33
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.36056,
+     "worstDrawdownPct": 13.8376,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.50215,
+      "worstDrawdownPct": 19.3829
+     }
+    },
+    "mc": {
+     "tradesPerYear": 27.4406,
+     "meanR": 0.0392614,
+     "phase1Within1y": 0.2565,
+     "phase1Within2y": 0.4755,
+     "phase1MedianTrades": 25,
+     "dead2y": 0.00025,
+     "phase2Within1y": 0.5585,
+     "phase1Within2y_edgeMinus1se": 0.3495,
+     "phase1Within2y_rawSlotMean": 0.4935
+    }
+   }
+  },
+  "H3-r25": {
+   "core_IS": {
+    "trades": {
+     "n": 190,
+     "perYear": 27.1402,
+     "meanR": 0.0780388,
+     "win": 0.605263,
+     "pf": 1.3084,
+     "tNaive": 1.42001,
+     "ci90": [
+      -0.0265465,
+      0.18768
+     ],
+     "srTrade": 0.103018,
+     "sharpeAnn": 0.536686
+    },
+    "slot": {
+     "n": 103,
+     "perYear": 14.7128,
+     "meanR": 0.0327265,
+     "rPerYear": 0.4815,
+     "sharpeAnnMonthly": 0.178151
+    },
+    "ftmo": {
+     "starts": 313,
+     "phase1": {
+      "pass1y": 0.0415335,
+      "pass2y": 0.172414,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 695,
+      "medianTradesPassersOnly": 30
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": null,
+      "medianTradesPassersOnly": null
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.29452,
+     "worstDrawdownPct": 13.1174,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.48448,
+      "worstDrawdownPct": 17.79
+     }
+    },
+    "mc": {
+     "tradesPerYear": 14.7128,
+     "meanR": 0.0780388,
+     "phase1Within1y": 0.1055,
+     "phase1Within2y": 0.32875,
+     "phase1MedianTrades": 19,
+     "dead2y": 0,
+     "phase2Within1y": 0.42725,
+     "phase1Within2y_edgeMinus1se": 0.18025,
+     "phase1Within2y_rawSlotMean": 0.2015
+    }
+   },
+   "core_OOS": {
+    "trades": {
+     "n": 170,
+     "perYear": 28.9746,
+     "meanR": 0.0876664,
+     "win": 0.652941,
+     "pf": 1.3534,
+     "tNaive": 1.66974,
+     "ci90": [
+      -0.0354726,
+      0.221782
+     ],
+     "srTrade": 0.128063,
+     "sharpeAnn": 0.689338
+    },
+    "slot": {
+     "n": 96,
+     "perYear": 16.3621,
+     "meanR": 0.149354,
+     "rPerYear": 2.44374,
+     "sharpeAnnMonthly": 0.758141
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.444882,
+      "pass2y": 0.826733,
+      "kmMedianDays": 389,
+      "medianDaysPassersOnly": 385,
+      "medianTradesPassersOnly": 16
+     },
+     "funded": {
+      "pass1y": 0.0629921,
+      "pass2y": 0.287129,
+      "kmMedianDays": 840,
+      "medianDaysPassersOnly": 771,
+      "medianTradesPassersOnly": 35
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.38271,
+     "worstDrawdownPct": 12.025,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.57868,
+      "worstDrawdownPct": 19.0337
+     }
+    },
+    "mc": {
+     "tradesPerYear": 16.3621,
+     "meanR": 0.0876664,
+     "phase1Within1y": 0.23075,
+     "phase1Within2y": 0.50225,
+     "phase1MedianTrades": 18,
+     "dead2y": 0,
+     "phase2Within1y": 0.58875,
+     "phase1Within2y_edgeMinus1se": 0.35725,
+     "phase1Within2y_rawSlotMean": 0.654
+    }
+   },
+   "holdout_OOS": {
+    "trades": {
+     "n": 174,
+     "perYear": 29.6563,
+     "meanR": 0.0614704,
+     "win": 0.626437,
+     "pf": 1.22491,
+     "tNaive": 1.10664,
+     "ci90": [
+      -0.0904011,
+      0.226799
+     ],
+     "srTrade": 0.0838944,
+     "sharpeAnn": 0.456869
+    },
+    "slot": {
+     "n": 100,
+     "perYear": 17.0439,
+     "meanR": 0.10628,
+     "rPerYear": 1.81142,
+     "sharpeAnnMonthly": 0.676062
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.240157,
+      "pass2y": 0.267327,
+      "kmMedianDays": 1043,
+      "medianDaysPassersOnly": 662,
+      "medianTradesPassersOnly": 33
+     },
+     "funded": {
+      "pass1y": 0.0275591,
+      "pass2y": 0.0792079,
+      "kmMedianDays": 1649,
+      "medianDaysPassersOnly": 886,
+      "medianTradesPassersOnly": 44
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.39053,
+     "worstDrawdownPct": 10.6903,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.5526,
+      "worstDrawdownPct": 18.321
+     }
+    },
+    "mc": {
+     "tradesPerYear": 17.0439,
+     "meanR": 0.0614704,
+     "phase1Within1y": 0.18775,
+     "phase1Within2y": 0.39325,
+     "phase1MedianTrades": 18,
+     "dead2y": 0,
+     "phase2Within1y": 0.49575,
+     "phase1Within2y_edgeMinus1se": 0.254,
+     "phase1Within2y_rawSlotMean": 0.5065
+    }
+   },
+   "fresh8": {
+    "trades": {
+     "n": 122,
+     "perYear": 19.1493,
+     "meanR": -0.0255692,
+     "win": 0.622951,
+     "pf": 0.911655,
+     "tNaive": -0.423964,
+     "ci90": [
+      -0.134627,
+      0.0897787
+     ],
+     "srTrade": -0.0383839,
+     "sharpeAnn": -0.167968
+    },
+    "slot": {
+     "n": 71,
+     "perYear": 11.1443,
+     "meanR": -0.110482,
+     "rPerYear": -1.23125,
+     "sharpeAnnMonthly": -0.507605
+    },
+    "ftmo": {
+     "starts": 280,
+     "phase1": {
+      "pass1y": 0,
+      "pass2y": 0.0131579,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 589,
+      "medianTradesPassersOnly": 15
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": null,
+      "medianTradesPassersOnly": null
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.37451,
+     "worstDrawdownPct": 13.6482,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.54112,
+      "worstDrawdownPct": 17.2044
+     }
+    },
+    "mc": {
+     "tradesPerYear": 11.1443,
+     "meanR": -0.0255692,
+     "phase1Within1y": 0.039,
+     "phase1Within2y": 0.133,
+     "phase1MedianTrades": 15,
+     "dead2y": 0,
+     "phase2Within1y": 0.29925,
+     "phase1Within2y_edgeMinus1se": 0.072,
+     "phase1Within2y_rawSlotMean": 0.0475
+    }
+   },
+   "live20_OOS": {
+    "trades": {
+     "n": 344,
+     "perYear": 58.6309,
+     "meanR": 0.0744161,
+     "win": 0.639535,
+     "pf": 1.2853,
+     "tNaive": 1.94832,
+     "ci90": [
+      -0.0488689,
+      0.201681
+     ],
+     "srTrade": 0.105047,
+     "sharpeAnn": 0.80435
+    },
+    "slot": {
+     "n": 132,
+     "perYear": 22.4979,
+     "meanR": 0.130478,
+     "rPerYear": 2.93547,
+     "sharpeAnnMonthly": 0.819418
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.547244,
+      "pass2y": 0.955446,
+      "kmMedianDays": 311,
+      "medianDaysPassersOnly": 304,
+      "medianTradesPassersOnly": 16
+     },
+     "funded": {
+      "pass1y": 0.149606,
+      "pass2y": 0.405941,
+      "kmMedianDays": 735,
+      "medianDaysPassersOnly": 722,
+      "medianTradesPassersOnly": 42
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.39053,
+     "worstDrawdownPct": 13.0541,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.53752,
+      "worstDrawdownPct": 19.763
+     }
+    },
+    "mc": {
+     "tradesPerYear": 22.4979,
+     "meanR": 0.0744161,
+     "phase1Within1y": 0.3285,
+     "phase1Within2y": 0.56275,
+     "phase1MedianTrades": 20,
+     "dead2y": 0.0005,
+     "phase2Within1y": 0.6455,
+     "phase1Within2y_edgeMinus1se": 0.46,
+     "phase1Within2y_rawSlotMean": 0.702
+    }
+   },
+   "all28_OOS": {
+    "trades": {
+     "n": 458,
+     "perYear": 78.0609,
+     "meanR": 0.0519977,
+     "win": 0.635371,
+     "pf": 1.19536,
+     "tNaive": 1.59469,
+     "ci90": [
+      -0.0494425,
+      0.153342
+     ],
+     "srTrade": 0.074515,
+     "sharpeAnn": 0.658356
+    },
+    "slot": {
+     "n": 147,
+     "perYear": 25.0545,
+     "meanR": 0.0544447,
+     "rPerYear": 1.36408,
+     "sharpeAnnMonthly": 0.338358
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.307087,
+      "pass2y": 0.371287,
+      "kmMedianDays": 809,
+      "medianDaysPassersOnly": 611,
+      "medianTradesPassersOnly": 44
+     },
+     "funded": {
+      "pass1y": 0.0708661,
+      "pass2y": 0.0891089,
+      "kmMedianDays": 1828,
+      "medianDaysPassersOnly": 1149,
+      "medianTradesPassersOnly": 81
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.39053,
+     "worstDrawdownPct": 14.0321,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.53752,
+      "worstDrawdownPct": 18.8635
+     }
+    },
+    "mc": {
+     "tradesPerYear": 25.0545,
+     "meanR": 0.0519977,
+     "phase1Within1y": 0.29325,
+     "phase1Within2y": 0.50575,
+     "phase1MedianTrades": 22,
+     "dead2y": 0,
+     "phase2Within1y": 0.592,
+     "phase1Within2y_edgeMinus1se": 0.3985,
+     "phase1Within2y_rawSlotMean": 0.513
+    }
+   }
+  },
+  "H3-dead": {
+   "core_IS": {
+    "trades": {
+     "n": 131,
+     "perYear": 18.7125,
+     "meanR": 0.0379622,
+     "win": 0.557252,
+     "pf": 1.12684,
+     "tNaive": 0.523236,
+     "ci90": [
+      -0.12555,
+      0.209751
+     ],
+     "srTrade": 0.0457153,
+     "sharpeAnn": 0.197755
+    },
+    "slot": {
+     "n": 73,
+     "perYear": 10.4276,
+     "meanR": -0.0464624,
+     "rPerYear": -0.484489,
+     "sharpeAnnMonthly": -0.196077
+    },
+    "ftmo": {
+     "starts": 313,
+     "phase1": {
+      "pass1y": 0.00319489,
+      "pass2y": 0.00383142,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 144,
+      "medianTradesPassersOnly": 6
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": null,
+      "medianTradesPassersOnly": null
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.29452,
+     "worstDrawdownPct": 14.6169,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.48448,
+      "worstDrawdownPct": 15.9633
+     }
+    },
+    "mc": {
+     "tradesPerYear": 10.4276,
+     "meanR": 0.0379622,
+     "phase1Within1y": 0.0435,
+     "phase1Within2y": 0.182,
+     "phase1MedianTrades": 14,
+     "dead2y": 0,
+     "phase2Within1y": 0.27175,
+     "phase1Within2y_edgeMinus1se": 0.09475,
+     "phase1Within2y_rawSlotMean": 0.08675
+    }
+   },
+   "core_OOS": {
+    "trades": {
+     "n": 96,
+     "perYear": 16.3621,
+     "meanR": 0.116943,
+     "win": 0.65625,
+     "pf": 1.52876,
+     "tNaive": 1.75935,
+     "ci90": [
+      -0.0241972,
+      0.289404
+     ],
+     "srTrade": 0.179563,
+     "sharpeAnn": 0.726334
+    },
+    "slot": {
+     "n": 59,
+     "perYear": 10.0559,
+     "meanR": 0.101659,
+     "rPerYear": 1.02227,
+     "sharpeAnnMonthly": 0.376775
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.0354331,
+      "pass2y": 0.183168,
+      "kmMedianDays": 921,
+      "medianDaysPassersOnly": 809,
+      "medianTradesPassersOnly": 21
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0.0445545,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 1639,
+      "medianTradesPassersOnly": 45
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.36199,
+     "worstDrawdownPct": 13.7427,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.54217,
+      "worstDrawdownPct": 18.6243
+     }
+    },
+    "mc": {
+     "tradesPerYear": 10.0559,
+     "meanR": 0.116943,
+     "phase1Within1y": 0.10925,
+     "phase1Within2y": 0.41175,
+     "phase1MedianTrades": 13,
+     "dead2y": 0,
+     "phase2Within1y": 0.527,
+     "phase1Within2y_edgeMinus1se": 0.28525,
+     "phase1Within2y_rawSlotMean": 0.37575
+    }
+   },
+   "holdout_OOS": {
+    "trades": {
+     "n": 124,
+     "perYear": 21.1344,
+     "meanR": 0.0632127,
+     "win": 0.653226,
+     "pf": 1.23387,
+     "tNaive": 0.970474,
+     "ci90": [
+      -0.0987275,
+      0.241624
+     ],
+     "srTrade": 0.0871511,
+     "sharpeAnn": 0.400652
+    },
+    "slot": {
+     "n": 74,
+     "perYear": 12.6125,
+     "meanR": 0.032793,
+     "rPerYear": 0.4136,
+     "sharpeAnnMonthly": 0.133301
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.0629921,
+      "pass2y": 0.282178,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 466,
+      "medianTradesPassersOnly": 17
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 1065,
+      "medianTradesPassersOnly": 34
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.38185,
+     "worstDrawdownPct": 14.89,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.5806,
+      "worstDrawdownPct": 19.2696
+     }
+    },
+    "mc": {
+     "tradesPerYear": 12.6125,
+     "meanR": 0.0632127,
+     "phase1Within1y": 0.11575,
+     "phase1Within2y": 0.3375,
+     "phase1MedianTrades": 16,
+     "dead2y": 0,
+     "phase2Within1y": 0.48375,
+     "phase1Within2y_edgeMinus1se": 0.2055,
+     "phase1Within2y_rawSlotMean": 0.282
+    }
+   },
+   "fresh8": {
+    "trades": {
+     "n": 65,
+     "perYear": 10.2025,
+     "meanR": 0.0283213,
+     "win": 0.661538,
+     "pf": 1.11015,
+     "tNaive": 0.351695,
+     "ci90": [
+      -0.118695,
+      0.16036
+     ],
+     "srTrade": 0.0436224,
+     "sharpeAnn": 0.139336
+    },
+    "slot": {
+     "n": 44,
+     "perYear": 6.90632,
+     "meanR": -0.0544228,
+     "rPerYear": -0.375861,
+     "sharpeAnnMonthly": -0.206922
+    },
+    "ftmo": {
+     "starts": 280,
+     "phase1": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 1415,
+      "medianTradesPassersOnly": 26
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": null,
+      "medianTradesPassersOnly": null
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.41064,
+     "worstDrawdownPct": 9.60911,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.60042,
+      "worstDrawdownPct": 13.2653
+     }
+    },
+    "mc": {
+     "tradesPerYear": 6.90632,
+     "meanR": 0.0283213,
+     "phase1Within1y": 0,
+     "phase1Within2y": 0.09275,
+     "phase1MedianTrades": 12,
+     "dead2y": 0,
+     "phase2Within1y": 0.237,
+     "phase1Within2y_edgeMinus1se": 0.0235,
+     "phase1Within2y_rawSlotMean": 0.02275
+    }
+   },
+   "live20_OOS": {
+    "trades": {
+     "n": 220,
+     "perYear": 37.4965,
+     "meanR": 0.0866587,
+     "win": 0.654545,
+     "pf": 1.34823,
+     "tNaive": 1.8549,
+     "ci90": [
+      -0.0507091,
+      0.235081
+     ],
+     "srTrade": 0.125057,
+     "sharpeAnn": 0.765782
+    },
+    "slot": {
+     "n": 97,
+     "perYear": 16.5325,
+     "meanR": 0.107554,
+     "rPerYear": 1.77814,
+     "sharpeAnnMonthly": 0.59552
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.181102,
+      "pass2y": 0.539604,
+      "kmMedianDays": 665,
+      "medianDaysPassersOnly": 660,
+      "medianTradesPassersOnly": 31
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0.10396,
+      "kmMedianDays": 1051,
+      "medianDaysPassersOnly": 1031,
+      "medianTradesPassersOnly": 41
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.38185,
+     "worstDrawdownPct": 11.5386,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.5806,
+      "worstDrawdownPct": 19.5822
+     }
+    },
+    "mc": {
+     "tradesPerYear": 16.5325,
+     "meanR": 0.0866587,
+     "phase1Within1y": 0.2375,
+     "phase1Within2y": 0.48725,
+     "phase1MedianTrades": 17,
+     "dead2y": 0,
+     "phase2Within1y": 0.60475,
+     "phase1Within2y_edgeMinus1se": 0.37025,
+     "phase1Within2y_rawSlotMean": 0.5355
+    }
+   },
+   "all28_OOS": {
+    "trades": {
+     "n": 283,
+     "perYear": 48.2341,
+     "meanR": 0.0758121,
+     "win": 0.657244,
+     "pf": 1.3048,
+     "tNaive": 1.87262,
+     "ci90": [
+      -0.0249595,
+      0.182718
+     ],
+     "srTrade": 0.111316,
+     "sharpeAnn": 0.773098
+    },
+    "slot": {
+     "n": 110,
+     "perYear": 18.7483,
+     "meanR": 0.078256,
+     "rPerYear": 1.46716,
+     "sharpeAnnMonthly": 0.44308
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.318898,
+      "pass2y": 0.544554,
+      "kmMedianDays": 624,
+      "medianDaysPassersOnly": 610,
+      "medianTradesPassersOnly": 33
+     },
+     "funded": {
+      "pass1y": 0.00393701,
+      "pass2y": 0.0990099,
+      "kmMedianDays": 1197,
+      "medianDaysPassersOnly": 1127,
+      "medianTradesPassersOnly": 52
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.41064,
+     "worstDrawdownPct": 13.2309,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.5806,
+      "worstDrawdownPct": 18.8146
+     }
+    },
+    "mc": {
+     "tradesPerYear": 18.7483,
+     "meanR": 0.0758121,
+     "phase1Within1y": 0.27425,
+     "phase1Within2y": 0.497,
+     "phase1MedianTrades": 17,
+     "dead2y": 0,
+     "phase2Within1y": 0.592,
+     "phase1Within2y_edgeMinus1se": 0.39775,
+     "phase1Within2y_rawSlotMean": 0.5025
+    }
+   }
+  },
+  "H3-wild": {
+   "core_IS": {
+    "trades": {
+     "n": 133,
+     "perYear": 18.9981,
+     "meanR": 0.0886028,
+     "win": 0.62406,
+     "pf": 1.35278,
+     "tNaive": 1.39597,
+     "ci90": [
+      -0.0472076,
+      0.216214
+     ],
+     "srTrade": 0.121046,
+     "sharpeAnn": 0.527602
+    },
+    "slot": {
+     "n": 81,
+     "perYear": 11.5703,
+     "meanR": 0.0974794,
+     "rPerYear": 1.12787,
+     "sharpeAnnMonthly": 0.393132
+    },
+    "ftmo": {
+     "starts": 313,
+     "phase1": {
+      "pass1y": 0.140575,
+      "pass2y": 0.275862,
+      "kmMedianDays": 926,
+      "medianDaysPassersOnly": 779,
+      "medianTradesPassersOnly": 25
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0.0574713,
+      "kmMedianDays": 1369,
+      "medianDaysPassersOnly": 1204,
+      "medianTradesPassersOnly": 38
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.29452,
+     "worstDrawdownPct": 11.3338,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.48448,
+      "worstDrawdownPct": 17.8204
+     }
+    },
+    "mc": {
+     "tradesPerYear": 11.5703,
+     "meanR": 0.0886028,
+     "phase1Within1y": 0.10575,
+     "phase1Within2y": 0.30525,
+     "phase1MedianTrades": 15,
+     "dead2y": 0,
+     "phase2Within1y": 0.433,
+     "phase1Within2y_edgeMinus1se": 0.188,
+     "phase1Within2y_rawSlotMean": 0.3225
+    }
+   },
+   "core_OOS": {
+    "trades": {
+     "n": 110,
+     "perYear": 18.7483,
+     "meanR": 0.0444537,
+     "win": 0.636364,
+     "pf": 1.1566,
+     "tNaive": 0.645862,
+     "ci90": [
+      -0.113245,
+      0.214564
+     ],
+     "srTrade": 0.0615805,
+     "sharpeAnn": 0.266639
+    },
+    "slot": {
+     "n": 66,
+     "perYear": 11.249,
+     "meanR": 0.122364,
+     "rPerYear": 1.37647,
+     "sharpeAnnMonthly": 0.466351
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.23622,
+      "pass2y": 0.282178,
+      "kmMedianDays": 1187,
+      "medianDaysPassersOnly": 695,
+      "medianTradesPassersOnly": 15
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": 1654,
+      "medianDaysPassersOnly": 1514,
+      "medianTradesPassersOnly": 50
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.38271,
+     "worstDrawdownPct": 14.4587,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.57868,
+      "worstDrawdownPct": 19.5309
+     }
+    },
+    "mc": {
+     "tradesPerYear": 11.249,
+     "meanR": 0.0444537,
+     "phase1Within1y": 0.06975,
+     "phase1Within2y": 0.29525,
+     "phase1MedianTrades": 15,
+     "dead2y": 0,
+     "phase2Within1y": 0.4345,
+     "phase1Within2y_edgeMinus1se": 0.17825,
+     "phase1Within2y_rawSlotMean": 0.45
+    }
+   },
+   "holdout_OOS": {
+    "trades": {
+     "n": 126,
+     "perYear": 21.4753,
+     "meanR": 0.00936913,
+     "win": 0.595238,
+     "pf": 1.03227,
+     "tNaive": 0.149186,
+     "ci90": [
+      -0.141084,
+      0.171926
+     ],
+     "srTrade": 0.0132905,
+     "sharpeAnn": 0.0615902
+    },
+    "slot": {
+     "n": 81,
+     "perYear": 13.8055,
+     "meanR": 0.101345,
+     "rPerYear": 1.39912,
+     "sharpeAnnMonthly": 0.602909
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.102362,
+      "pass2y": 0.133663,
+      "kmMedianDays": 1810,
+      "medianDaysPassersOnly": 479,
+      "medianTradesPassersOnly": 13
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": null,
+      "medianTradesPassersOnly": null
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.39053,
+     "worstDrawdownPct": 12.111,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.5526,
+      "worstDrawdownPct": 17.5679
+     }
+    },
+    "mc": {
+     "tradesPerYear": 13.8055,
+     "meanR": 0.00936913,
+     "phase1Within1y": 0.0535,
+     "phase1Within2y": 0.19175,
+     "phase1MedianTrades": 18,
+     "dead2y": 0,
+     "phase2Within1y": 0.343,
+     "phase1Within2y_edgeMinus1se": 0.09525,
+     "phase1Within2y_rawSlotMean": 0.4265
+    }
+   },
+   "fresh8": {
+    "trades": {
+     "n": 87,
+     "perYear": 13.6557,
+     "meanR": -0.0634797,
+     "win": 0.586207,
+     "pf": 0.804098,
+     "tNaive": -0.852909,
+     "ci90": [
+      -0.199667,
+      0.0809395
+     ],
+     "srTrade": -0.0914415,
+     "sharpeAnn": -0.337909
+    },
+    "slot": {
+     "n": 55,
+     "perYear": 8.6329,
+     "meanR": -0.124913,
+     "rPerYear": -1.07836,
+     "sharpeAnnMonthly": -0.496375
+    },
+    "ftmo": {
+     "starts": 280,
+     "phase1": {
+      "pass1y": 0,
+      "pass2y": 0.0394737,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 631,
+      "medianTradesPassersOnly": 14
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 807,
+      "medianTradesPassersOnly": 18
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.37451,
+     "worstDrawdownPct": 12.3299,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.54112,
+      "worstDrawdownPct": 12.6132
+     }
+    },
+    "mc": {
+     "tradesPerYear": 8.6329,
+     "meanR": -0.0634797,
+     "phase1Within1y": 0.054,
+     "phase1Within2y": 0.125,
+     "phase1MedianTrades": 10,
+     "dead2y": 0,
+     "phase2Within1y": 0.23525,
+     "phase1Within2y_edgeMinus1se": 0.066,
+     "phase1Within2y_rawSlotMean": 0.0775
+    }
+   },
+   "live20_OOS": {
+    "trades": {
+     "n": 236,
+     "perYear": 40.2235,
+     "meanR": 0.0257221,
+     "win": 0.614407,
+     "pf": 1.08953,
+     "tNaive": 0.555312,
+     "ci90": [
+      -0.118349,
+      0.178214
+     ],
+     "srTrade": 0.0361477,
+     "sharpeAnn": 0.229256
+    },
+    "slot": {
+     "n": 107,
+     "perYear": 18.2369,
+     "meanR": 0.135067,
+     "rPerYear": 2.4632,
+     "sharpeAnnMonthly": 0.801719
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.515748,
+      "pass2y": 0.752475,
+      "kmMedianDays": 353,
+      "medianDaysPassersOnly": 282,
+      "medianTradesPassersOnly": 13
+     },
+     "funded": {
+      "pass1y": 0.0511811,
+      "pass2y": 0.420792,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 522,
+      "medianTradesPassersOnly": 21
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.39053,
+     "worstDrawdownPct": 14.615,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.57868,
+      "worstDrawdownPct": 19.0983
+     }
+    },
+    "mc": {
+     "tradesPerYear": 18.2369,
+     "meanR": 0.0257221,
+     "phase1Within1y": 0.142,
+     "phase1Within2y": 0.36075,
+     "phase1MedianTrades": 20,
+     "dead2y": 0.00025,
+     "phase2Within1y": 0.47525,
+     "phase1Within2y_edgeMinus1se": 0.2245,
+     "phase1Within2y_rawSlotMean": 0.64975
+    }
+   },
+   "all28_OOS": {
+    "trades": {
+     "n": 317,
+     "perYear": 54.029,
+     "meanR": 0.0034557,
+     "win": 0.605678,
+     "pf": 1.01166,
+     "tNaive": 0.0869617,
+     "ci90": [
+      -0.121159,
+      0.128875
+     ],
+     "srTrade": 0.00488426,
+     "sharpeAnn": 0.0359015
+    },
+    "slot": {
+     "n": 121,
+     "perYear": 20.6231,
+     "meanR": 0.0819689,
+     "rPerYear": 1.69045,
+     "sharpeAnnMonthly": 0.468956
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.291339,
+      "pass2y": 0.435644,
+      "kmMedianDays": 630,
+      "medianDaysPassersOnly": 429,
+      "medianTradesPassersOnly": 19
+     },
+     "funded": {
+      "pass1y": 0.015748,
+      "pass2y": 0.0544554,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 889,
+      "medianTradesPassersOnly": 38
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.39053,
+     "worstDrawdownPct": 16.4017,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.53752,
+      "worstDrawdownPct": 18.3802
+     }
+    },
+    "mc": {
+     "tradesPerYear": 20.6231,
+     "meanR": 0.0034557,
+     "phase1Within1y": 0.141,
+     "phase1Within2y": 0.29825,
+     "phase1MedianTrades": 22,
+     "dead2y": 0,
+     "phase2Within1y": 0.438,
+     "phase1Within2y_edgeMinus1se": 0.201,
+     "phase1Within2y_rawSlotMean": 0.514
+    }
+   }
+  },
+  "H3-band": {
+   "core_IS": {
+    "trades": {
+     "n": 96,
+     "perYear": 13.7129,
+     "meanR": 0.0196292,
+     "win": 0.572917,
+     "pf": 1.06248,
+     "tNaive": 0.241219,
+     "ci90": [
+      -0.165756,
+      0.194943
+     ],
+     "srTrade": 0.0246193,
+     "sharpeAnn": 0.0911679
+    },
+    "slot": {
+     "n": 59,
+     "perYear": 8.42775,
+     "meanR": 0.0110691,
+     "rPerYear": 0.0932873,
+     "sharpeAnnMonthly": 0.035854
+    },
+    "ftmo": {
+     "starts": 313,
+     "phase1": {
+      "pass1y": 0.140575,
+      "pass2y": 0.306513,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 340,
+      "medianTradesPassersOnly": 13
+     },
+     "funded": {
+      "pass1y": 0.00958466,
+      "pass2y": 0.0114943,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 291,
+      "medianTradesPassersOnly": 11
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.29452,
+     "worstDrawdownPct": 12.5338,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.48448,
+      "worstDrawdownPct": 17.3765
+     }
+    },
+    "mc": {
+     "tradesPerYear": 8.42775,
+     "meanR": 0.0196292,
+     "phase1Within1y": 0.1015,
+     "phase1Within2y": 0.20025,
+     "phase1MedianTrades": 9,
+     "dead2y": 0,
+     "phase2Within1y": 0.276,
+     "phase1Within2y_edgeMinus1se": 0.15025,
+     "phase1Within2y_rawSlotMean": 0.1925
+    }
+   },
+   "core_OOS": {
+    "trades": {
+     "n": 62,
+     "perYear": 10.5672,
+     "meanR": 0.0539581,
+     "win": 0.645161,
+     "pf": 1.2003,
+     "tNaive": 0.613809,
+     "ci90": [
+      -0.148685,
+      0.297249
+     ],
+     "srTrade": 0.0779538,
+     "sharpeAnn": 0.253406
+    },
+    "slot": {
+     "n": 43,
+     "perYear": 7.32886,
+     "meanR": 0.0711479,
+     "rPerYear": 0.521433,
+     "sharpeAnnMonthly": 0.205429
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0,
+      "pass2y": 0.0693069,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 575,
+      "medianTradesPassersOnly": 9
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": null,
+      "medianTradesPassersOnly": null
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.2907,
+     "worstDrawdownPct": 13.9214,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.48043,
+      "worstDrawdownPct": 18.3283
+     }
+    },
+    "mc": {
+     "tradesPerYear": 7.32886,
+     "meanR": 0.0539581,
+     "phase1Within1y": 0,
+     "phase1Within2y": 0.25,
+     "phase1MedianTrades": 12,
+     "dead2y": 0,
+     "phase2Within1y": 0.352,
+     "phase1Within2y_edgeMinus1se": 0.1265,
+     "phase1Within2y_rawSlotMean": 0.304
+    }
+   },
+   "holdout_OOS": {
+    "trades": {
+     "n": 92,
+     "perYear": 15.6804,
+     "meanR": -0.0425596,
+     "win": 0.597826,
+     "pf": 0.865003,
+     "tNaive": -0.591622,
+     "ci90": [
+      -0.213177,
+      0.14892
+     ],
+     "srTrade": -0.0616809,
+     "sharpeAnn": -0.244247
+    },
+    "slot": {
+     "n": 60,
+     "perYear": 10.2263,
+     "meanR": -0.0240584,
+     "rPerYear": -0.246029,
+     "sharpeAnnMonthly": -0.0926415
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": null,
+      "medianTradesPassersOnly": null
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": null,
+      "medianTradesPassersOnly": null
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.38185,
+     "worstDrawdownPct": 15.3639,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.5806,
+      "worstDrawdownPct": 16.7466
+     }
+    },
+    "mc": {
+     "tradesPerYear": 10.2263,
+     "meanR": -0.0425596,
+     "phase1Within1y": 0.0015,
+     "phase1Within2y": 0.052,
+     "phase1MedianTrades": 16,
+     "dead2y": 0,
+     "phase2Within1y": 0.158,
+     "phase1Within2y_edgeMinus1se": 0.01,
+     "phase1Within2y_rawSlotMean": 0.06825
+    }
+   },
+   "fresh8": {
+    "trades": {
+     "n": 46,
+     "perYear": 7.22024,
+     "meanR": -0.0254562,
+     "win": 0.608696,
+     "pf": 0.917111,
+     "tNaive": -0.247334,
+     "ci90": [
+      -0.205859,
+      0.153797
+     ],
+     "srTrade": -0.0364675,
+     "sharpeAnn": -0.0979899
+    },
+    "slot": {
+     "n": 37,
+     "perYear": 5.80758,
+     "meanR": -0.0866097,
+     "rPerYear": -0.502993,
+     "sharpeAnnMonthly": -0.284131
+    },
+    "ftmo": {
+     "starts": 280,
+     "phase1": {
+      "pass1y": 0,
+      "pass2y": 0.0131579,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 1409,
+      "medianTradesPassersOnly": 24
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": null,
+      "medianTradesPassersOnly": null
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.41064,
+     "worstDrawdownPct": 9.75975,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.60042,
+      "worstDrawdownPct": 11.0178
+     }
+    },
+    "mc": {
+     "tradesPerYear": 5.80758,
+     "meanR": -0.0254562,
+     "phase1Within1y": 0,
+     "phase1Within2y": 0.048,
+     "phase1MedianTrades": 11,
+     "dead2y": 0,
+     "phase2Within1y": 0.136,
+     "phase1Within2y_edgeMinus1se": 0.0005,
+     "phase1Within2y_rawSlotMean": 0.011
+    }
+   },
+   "live20_OOS": {
+    "trades": {
+     "n": 154,
+     "perYear": 26.2476,
+     "meanR": -0.00370186,
+     "win": 0.616883,
+     "pf": 0.987527,
+     "tNaive": -0.0665542,
+     "ci90": [
+      -0.17219,
+      0.182908
+     ],
+     "srTrade": -0.00536309,
+     "sharpeAnn": -0.0274764
+    },
+    "slot": {
+     "n": 82,
+     "perYear": 13.976,
+     "meanR": 0.0723523,
+     "rPerYear": 1.01119,
+     "sharpeAnnMonthly": 0.364506
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.0905512,
+      "pass2y": 0.262376,
+      "kmMedianDays": 1431,
+      "medianDaysPassersOnly": 532,
+      "medianTradesPassersOnly": 17
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0.0693069,
+      "kmMedianDays": 1865,
+      "medianDaysPassersOnly": 938,
+      "medianTradesPassersOnly": 30
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.38185,
+     "worstDrawdownPct": 13.0872,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.5806,
+      "worstDrawdownPct": 18.6473
+     }
+    },
+    "mc": {
+     "tradesPerYear": 13.976,
+     "meanR": -0.00370186,
+     "phase1Within1y": 0.0335,
+     "phase1Within2y": 0.20125,
+     "phase1MedianTrades": 19,
+     "dead2y": 0,
+     "phase2Within1y": 0.33775,
+     "phase1Within2y_edgeMinus1se": 0.088,
+     "phase1Within2y_rawSlotMean": 0.39225
+    }
+   },
+   "all28_OOS": {
+    "trades": {
+     "n": 198,
+     "perYear": 33.7469,
+     "meanR": -0.00602052,
+     "win": 0.616162,
+     "pf": 0.979715,
+     "tNaive": -0.123011,
+     "ci90": [
+      -0.138208,
+      0.129476
+     ],
+     "srTrade": -0.00874204,
+     "sharpeAnn": -0.0507843
+    },
+    "slot": {
+     "n": 94,
+     "perYear": 16.0212,
+     "meanR": 0.0675236,
+     "rPerYear": 1.08181,
+     "sharpeAnnMonthly": 0.351178
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.153543,
+      "pass2y": 0.0891089,
+      "kmMedianDays": 1424,
+      "medianDaysPassersOnly": 1208,
+      "medianTradesPassersOnly": 50
+     },
+     "funded": {
+      "pass1y": 0.015748,
+      "pass2y": 0.0792079,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 477,
+      "medianTradesPassersOnly": 20
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.38185,
+     "worstDrawdownPct": 14.9422,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.60042,
+      "worstDrawdownPct": 16.9751
+     }
+    },
+    "mc": {
+     "tradesPerYear": 16.0212,
+     "meanR": -0.00602052,
+     "phase1Within1y": 0.07225,
+     "phase1Within2y": 0.23725,
+     "phase1MedianTrades": 20,
+     "dead2y": 0,
+     "phase2Within1y": 0.35275,
+     "phase1Within2y_edgeMinus1se": 0.12275,
+     "phase1Within2y_rawSlotMean": 0.41825
+    }
+   }
+  },
+  "H4-z": {
+   "core_IS": {
+    "trades": {
+     "n": 168,
+     "perYear": 23.9977,
+     "meanR": 0.0885287,
+     "win": 0.60119,
+     "pf": 1.35036,
+     "tNaive": 1.48392,
+     "ci90": [
+      -0.0384842,
+      0.217612
+     ],
+     "srTrade": 0.114487,
+     "sharpeAnn": 0.56084
+    },
+    "slot": {
+     "n": 94,
+     "perYear": 13.4273,
+     "meanR": 0.0340961,
+     "rPerYear": 0.457818,
+     "sharpeAnnMonthly": 0.1684
+    },
+    "ftmo": {
+     "starts": 313,
+     "phase1": {
+      "pass1y": 0.00319489,
+      "pass2y": 0.0229885,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 1183,
+      "medianTradesPassersOnly": 41
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 1890,
+      "medianTradesPassersOnly": 71
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.29452,
+     "worstDrawdownPct": 12.5614,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.48448,
+      "worstDrawdownPct": 18.9164
+     }
+    },
+    "mc": {
+     "tradesPerYear": 13.4273,
+     "meanR": 0.0885287,
+     "phase1Within1y": 0.04725,
+     "phase1Within2y": 0.33425,
+     "phase1MedianTrades": 20,
+     "dead2y": 0,
+     "phase2Within1y": 0.455,
+     "phase1Within2y_edgeMinus1se": 0.139,
+     "phase1Within2y_rawSlotMean": 0.1515
+    }
+   },
+   "core_OOS": {
+    "trades": {
+     "n": 144,
+     "perYear": 24.5432,
+     "meanR": 0.0886878,
+     "win": 0.645833,
+     "pf": 1.35718,
+     "tNaive": 1.54235,
+     "ci90": [
+      -0.0351022,
+      0.22576
+     ],
+     "srTrade": 0.128529,
+     "sharpeAnn": 0.636749
+    },
+    "slot": {
+     "n": 83,
+     "perYear": 14.1464,
+     "meanR": 0.148184,
+     "rPerYear": 2.09627,
+     "sharpeAnnMonthly": 0.734516
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.212598,
+      "pass2y": 0.623762,
+      "kmMedianDays": 599,
+      "medianDaysPassersOnly": 592,
+      "medianTradesPassersOnly": 24
+     },
+     "funded": {
+      "pass1y": 0.011811,
+      "pass2y": 0.0792079,
+      "kmMedianDays": 1218,
+      "medianDaysPassersOnly": 1078,
+      "medianTradesPassersOnly": 43
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.38271,
+     "worstDrawdownPct": 11.4985,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.57868,
+      "worstDrawdownPct": 18.3696
+     }
+    },
+    "mc": {
+     "tradesPerYear": 14.1464,
+     "meanR": 0.0886878,
+     "phase1Within1y": 0.14425,
+     "phase1Within2y": 0.418,
+     "phase1MedianTrades": 17,
+     "dead2y": 0,
+     "phase2Within1y": 0.53475,
+     "phase1Within2y_edgeMinus1se": 0.263,
+     "phase1Within2y_rawSlotMean": 0.56325
+    }
+   },
+   "holdout_OOS": {
+    "trades": {
+     "n": 158,
+     "perYear": 26.9293,
+     "meanR": 0.0818631,
+     "win": 0.639241,
+     "pf": 1.31477,
+     "tNaive": 1.41707,
+     "ci90": [
+      -0.0562587,
+      0.233451
+     ],
+     "srTrade": 0.112736,
+     "sharpeAnn": 0.585027
+    },
+    "slot": {
+     "n": 94,
+     "perYear": 16.0212,
+     "meanR": 0.0502546,
+     "rPerYear": 0.80514,
+     "sharpeAnnMonthly": 0.234979
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.23622,
+      "pass2y": 0.29703,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 338,
+      "medianTradesPassersOnly": 12
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0.039604,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 494,
+      "medianTradesPassersOnly": 22
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.39053,
+     "worstDrawdownPct": 17.1073,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.5806,
+      "worstDrawdownPct": 19.5565
+     }
+    },
+    "mc": {
+     "tradesPerYear": 16.0212,
+     "meanR": 0.0818631,
+     "phase1Within1y": 0.268,
+     "phase1Within2y": 0.50275,
+     "phase1MedianTrades": 16,
+     "dead2y": 0.0005,
+     "phase2Within1y": 0.5815,
+     "phase1Within2y_edgeMinus1se": 0.3635,
+     "phase1Within2y_rawSlotMean": 0.43175
+    }
+   },
+   "fresh8": {
+    "trades": {
+     "n": 106,
+     "perYear": 16.6379,
+     "meanR": -0.0236874,
+     "win": 0.622642,
+     "pf": 0.918416,
+     "tNaive": -0.36526,
+     "ci90": [
+      -0.140699,
+      0.0983506
+     ],
+     "srTrade": -0.0354772,
+     "sharpeAnn": -0.14471
+    },
+    "slot": {
+     "n": 62,
+     "perYear": 9.73163,
+     "meanR": -0.104057,
+     "rPerYear": -1.01264,
+     "sharpeAnnMonthly": -0.455003
+    },
+    "ftmo": {
+     "starts": 280,
+     "phase1": {
+      "pass1y": 0,
+      "pass2y": 0.0438596,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 631,
+      "medianTradesPassersOnly": 15
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 800,
+      "medianTradesPassersOnly": 19
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.37451,
+     "worstDrawdownPct": 12.3189,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.54112,
+      "worstDrawdownPct": 14.0012
+     }
+    },
+    "mc": {
+     "tradesPerYear": 9.73163,
+     "meanR": -0.0236874,
+     "phase1Within1y": 0.0695,
+     "phase1Within2y": 0.159,
+     "phase1MedianTrades": 12,
+     "dead2y": 0,
+     "phase2Within1y": 0.25075,
+     "phase1Within2y_edgeMinus1se": 0.1055,
+     "phase1Within2y_rawSlotMean": 0.084
+    }
+   },
+   "live20_OOS": {
+    "trades": {
+     "n": 302,
+     "perYear": 51.4725,
+     "meanR": 0.0851173,
+     "win": 0.642384,
+     "pf": 1.3345,
+     "tNaive": 2.08928,
+     "ci90": [
+      -0.0337966,
+      0.208707
+     ],
+     "srTrade": 0.120225,
+     "sharpeAnn": 0.862543
+    },
+    "slot": {
+     "n": 124,
+     "perYear": 21.1344,
+     "meanR": 0.127473,
+     "rPerYear": 2.69407,
+     "sharpeAnnMonthly": 0.766871
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.468504,
+      "pass2y": 0.678218,
+      "kmMedianDays": 414,
+      "medianDaysPassersOnly": 305,
+      "medianTradesPassersOnly": 15
+     },
+     "funded": {
+      "pass1y": 0.106299,
+      "pass2y": 0.247525,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 406,
+      "medianTradesPassersOnly": 21
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.39053,
+     "worstDrawdownPct": 16.4443,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.5806,
+      "worstDrawdownPct": 19.086
+     }
+    },
+    "mc": {
+     "tradesPerYear": 21.1344,
+     "meanR": 0.0851173,
+     "phase1Within1y": 0.3415,
+     "phase1Within2y": 0.5915,
+     "phase1MedianTrades": 19,
+     "dead2y": 0.00125,
+     "phase2Within1y": 0.65975,
+     "phase1Within2y_edgeMinus1se": 0.47675,
+     "phase1Within2y_rawSlotMean": 0.68825
+    }
+   },
+   "all28_OOS": {
+    "trades": {
+     "n": 402,
+     "perYear": 68.5163,
+     "meanR": 0.0590605,
+     "win": 0.636816,
+     "pf": 1.22487,
+     "tNaive": 1.69476,
+     "ci90": [
+      -0.0406354,
+      0.160264
+     ],
+     "srTrade": 0.0845269,
+     "sharpeAnn": 0.699668
+    },
+    "slot": {
+     "n": 139,
+     "perYear": 23.691,
+     "meanR": 0.0574487,
+     "rPerYear": 1.36102,
+     "sharpeAnnMonthly": 0.33045
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.232283,
+      "pass2y": 0.163366,
+      "kmMedianDays": 1288,
+      "medianDaysPassersOnly": 686,
+      "medianTradesPassersOnly": 46
+     },
+     "funded": {
+      "pass1y": 0.0551181,
+      "pass2y": 0.0841584,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 364,
+      "medianTradesPassersOnly": 19
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.39053,
+     "worstDrawdownPct": 16.0122,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.5806,
+      "worstDrawdownPct": 18.2448
+     }
+    },
+    "mc": {
+     "tradesPerYear": 23.691,
+     "meanR": 0.0590605,
+     "phase1Within1y": 0.27275,
+     "phase1Within2y": 0.497,
+     "phase1MedianTrades": 22,
+     "dead2y": 0.00075,
+     "phase2Within1y": 0.5755,
+     "phase1Within2y_edgeMinus1se": 0.39275,
+     "phase1Within2y_rawSlotMean": 0.49175
+    }
+   }
+  },
+  "H4-regime": {
+   "core_IS": {
+    "trades": {
+     "n": 168,
+     "perYear": 23.9977,
+     "meanR": 0.0885287,
+     "win": 0.60119,
+     "pf": 1.35036,
+     "tNaive": 1.48392,
+     "ci90": [
+      -0.0384842,
+      0.217612
+     ],
+     "srTrade": 0.114487,
+     "sharpeAnn": 0.56084
+    },
+    "slot": {
+     "n": 94,
+     "perYear": 13.4273,
+     "meanR": 0.0378882,
+     "rPerYear": 0.508734,
+     "sharpeAnnMonthly": 0.179556
+    },
+    "ftmo": {
+     "starts": 313,
+     "phase1": {
+      "pass1y": 0.00319489,
+      "pass2y": 0.0191571,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 1254,
+      "medianTradesPassersOnly": 44
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 2044,
+      "medianTradesPassersOnly": 76
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.29452,
+     "worstDrawdownPct": 11.4145,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.48448,
+      "worstDrawdownPct": 17.7745
+     }
+    },
+    "mc": {
+     "tradesPerYear": 13.4273,
+     "meanR": 0.0885287,
+     "phase1Within1y": 0.0805,
+     "phase1Within2y": 0.34075,
+     "phase1MedianTrades": 18,
+     "dead2y": 0,
+     "phase2Within1y": 0.455,
+     "phase1Within2y_edgeMinus1se": 0.17,
+     "phase1Within2y_rawSlotMean": 0.1945
+    }
+   },
+   "core_OOS": {
+    "trades": {
+     "n": 144,
+     "perYear": 24.5432,
+     "meanR": 0.0886878,
+     "win": 0.645833,
+     "pf": 1.35718,
+     "tNaive": 1.54235,
+     "ci90": [
+      -0.0351022,
+      0.22576
+     ],
+     "srTrade": 0.128529,
+     "sharpeAnn": 0.636749
+    },
+    "slot": {
+     "n": 84,
+     "perYear": 14.3168,
+     "meanR": 0.121728,
+     "rPerYear": 1.74277,
+     "sharpeAnnMonthly": 0.5915
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.19685,
+      "pass2y": 0.519802,
+      "kmMedianDays": 646,
+      "medianDaysPassersOnly": 604,
+      "medianTradesPassersOnly": 24
+     },
+     "funded": {
+      "pass1y": 0.011811,
+      "pass2y": 0.0643564,
+      "kmMedianDays": 1505,
+      "medianDaysPassersOnly": 961,
+      "medianTradesPassersOnly": 36
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.38271,
+     "worstDrawdownPct": 14.2779,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.57868,
+      "worstDrawdownPct": 18.5146
+     }
+    },
+    "mc": {
+     "tradesPerYear": 14.3168,
+     "meanR": 0.0886878,
+     "phase1Within1y": 0.18225,
+     "phase1Within2y": 0.45875,
+     "phase1MedianTrades": 16,
+     "dead2y": 0,
+     "phase2Within1y": 0.55825,
+     "phase1Within2y_edgeMinus1se": 0.32075,
+     "phase1Within2y_rawSlotMean": 0.53725
+    }
+   },
+   "holdout_OOS": {
+    "trades": {
+     "n": 158,
+     "perYear": 26.9293,
+     "meanR": 0.0818631,
+     "win": 0.639241,
+     "pf": 1.31477,
+     "tNaive": 1.41707,
+     "ci90": [
+      -0.0562587,
+      0.233451
+     ],
+     "srTrade": 0.112736,
+     "sharpeAnn": 0.585027
+    },
+    "slot": {
+     "n": 94,
+     "perYear": 16.0212,
+     "meanR": 0.0835119,
+     "rPerYear": 1.33796,
+     "sharpeAnnMonthly": 0.416705
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.23622,
+      "pass2y": 0.341584,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 368,
+      "medianTradesPassersOnly": 12
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0.039604,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 473,
+      "medianTradesPassersOnly": 21
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.39053,
+     "worstDrawdownPct": 15.2557,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.5526,
+      "worstDrawdownPct": 19.6071
+     }
+    },
+    "mc": {
+     "tradesPerYear": 16.0212,
+     "meanR": 0.0818631,
+     "phase1Within1y": 0.22,
+     "phase1Within2y": 0.4815,
+     "phase1MedianTrades": 17,
+     "dead2y": 0.00025,
+     "phase2Within1y": 0.58525,
+     "phase1Within2y_edgeMinus1se": 0.3305,
+     "phase1Within2y_rawSlotMean": 0.4845
+    }
+   },
+   "fresh8": {
+    "trades": {
+     "n": 106,
+     "perYear": 16.6379,
+     "meanR": -0.0236874,
+     "win": 0.622642,
+     "pf": 0.918416,
+     "tNaive": -0.36526,
+     "ci90": [
+      -0.140699,
+      0.0983506
+     ],
+     "srTrade": -0.0354772,
+     "sharpeAnn": -0.14471
+    },
+    "slot": {
+     "n": 62,
+     "perYear": 9.73163,
+     "meanR": -0.088993,
+     "rPerYear": -0.866047,
+     "sharpeAnnMonthly": -0.384032
+    },
+    "ftmo": {
+     "starts": 280,
+     "phase1": {
+      "pass1y": 0,
+      "pass2y": 0.0131579,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 760,
+      "medianTradesPassersOnly": 18
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": null,
+      "medianTradesPassersOnly": null
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.41064,
+     "worstDrawdownPct": 13.1054,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.60042,
+      "worstDrawdownPct": 15.3623
+     }
+    },
+    "mc": {
+     "tradesPerYear": 9.73163,
+     "meanR": -0.0236874,
+     "phase1Within1y": 0.05825,
+     "phase1Within2y": 0.1405,
+     "phase1MedianTrades": 12,
+     "dead2y": 0,
+     "phase2Within1y": 0.24525,
+     "phase1Within2y_edgeMinus1se": 0.0795,
+     "phase1Within2y_rawSlotMean": 0.07925
+    }
+   },
+   "live20_OOS": {
+    "trades": {
+     "n": 302,
+     "perYear": 51.4725,
+     "meanR": 0.0851173,
+     "win": 0.642384,
+     "pf": 1.3345,
+     "tNaive": 2.08928,
+     "ci90": [
+      -0.0337966,
+      0.208707
+     ],
+     "srTrade": 0.120225,
+     "sharpeAnn": 0.862543
+    },
+    "slot": {
+     "n": 123,
+     "perYear": 20.964,
+     "meanR": 0.12682,
+     "rPerYear": 2.65865,
+     "sharpeAnnMonthly": 0.724707
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.503937,
+      "pass2y": 0.747525,
+      "kmMedianDays": 365,
+      "medianDaysPassersOnly": 316,
+      "medianTradesPassersOnly": 16
+     },
+     "funded": {
+      "pass1y": 0.106299,
+      "pass2y": 0.514851,
+      "kmMedianDays": 694,
+      "medianDaysPassersOnly": 473,
+      "medianTradesPassersOnly": 25
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.39053,
+     "worstDrawdownPct": 16.6141,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.57868,
+      "worstDrawdownPct": 19.1626
+     }
+    },
+    "mc": {
+     "tradesPerYear": 20.964,
+     "meanR": 0.0851173,
+     "phase1Within1y": 0.34425,
+     "phase1Within2y": 0.59125,
+     "phase1MedianTrades": 19,
+     "dead2y": 0.002,
+     "phase2Within1y": 0.6755,
+     "phase1Within2y_edgeMinus1se": 0.48725,
+     "phase1Within2y_rawSlotMean": 0.70175
+    }
+   },
+   "all28_OOS": {
+    "trades": {
+     "n": 402,
+     "perYear": 68.5163,
+     "meanR": 0.0590605,
+     "win": 0.636816,
+     "pf": 1.22487,
+     "tNaive": 1.69476,
+     "ci90": [
+      -0.0406354,
+      0.160264
+     ],
+     "srTrade": 0.0845269,
+     "sharpeAnn": 0.699668
+    },
+    "slot": {
+     "n": 134,
+     "perYear": 22.8388,
+     "meanR": 0.098198,
+     "rPerYear": 2.24272,
+     "sharpeAnnMonthly": 0.58913
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.377953,
+      "pass2y": 0.737624,
+      "kmMedianDays": 498,
+      "medianDaysPassersOnly": 492,
+      "medianTradesPassersOnly": 28
+     },
+     "funded": {
+      "pass1y": 0.0590551,
+      "pass2y": 0.163366,
+      "kmMedianDays": 988,
+      "medianDaysPassersOnly": 940,
+      "medianTradesPassersOnly": 55
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.41064,
+     "worstDrawdownPct": 13.6615,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.60042,
+      "worstDrawdownPct": 19.0655
+     }
+    },
+    "mc": {
+     "tradesPerYear": 22.8388,
+     "meanR": 0.0590605,
+     "phase1Within1y": 0.2455,
+     "phase1Within2y": 0.4795,
+     "phase1MedianTrades": 22,
+     "dead2y": 0.00075,
+     "phase2Within1y": 0.57,
+     "phase1Within2y_edgeMinus1se": 0.3565,
+     "phase1Within2y_rawSlotMean": 0.6245
+    }
+   }
+  },
+  "H4-list": {
+   "core_IS": {
+    "trades": {
+     "n": 168,
+     "perYear": 23.9977,
+     "meanR": 0.0885287,
+     "win": 0.60119,
+     "pf": 1.35036,
+     "tNaive": 1.48392,
+     "ci90": [
+      -0.0384842,
+      0.217612
+     ],
+     "srTrade": 0.114487,
+     "sharpeAnn": 0.56084
+    },
+    "slot": {
+     "n": 94,
+     "perYear": 13.4273,
+     "meanR": 0.0504255,
+     "rPerYear": 0.677076,
+     "sharpeAnnMonthly": 0.245922
+    },
+    "ftmo": {
+     "starts": 313,
+     "phase1": {
+      "pass1y": 0.00319489,
+      "pass2y": 0.103448,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 802,
+      "medianTradesPassersOnly": 33
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 1183,
+      "medianTradesPassersOnly": 40
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.29452,
+     "worstDrawdownPct": 11.6654,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.48448,
+      "worstDrawdownPct": 17.8277
+     }
+    },
+    "mc": {
+     "tradesPerYear": 13.4273,
+     "meanR": 0.0885287,
+     "phase1Within1y": 0.07525,
+     "phase1Within2y": 0.34275,
+     "phase1MedianTrades": 18,
+     "dead2y": 0,
+     "phase2Within1y": 0.44,
+     "phase1Within2y_edgeMinus1se": 0.16675,
+     "phase1Within2y_rawSlotMean": 0.2215
+    }
+   },
+   "core_OOS": {
+    "trades": {
+     "n": 144,
+     "perYear": 24.5432,
+     "meanR": 0.0886878,
+     "win": 0.645833,
+     "pf": 1.35718,
+     "tNaive": 1.54235,
+     "ci90": [
+      -0.0351022,
+      0.22576
+     ],
+     "srTrade": 0.128529,
+     "sharpeAnn": 0.636749
+    },
+    "slot": {
+     "n": 82,
+     "perYear": 13.976,
+     "meanR": 0.142227,
+     "rPerYear": 1.98775,
+     "sharpeAnnMonthly": 0.727901
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.228346,
+      "pass2y": 0.430693,
+      "kmMedianDays": 694,
+      "medianDaysPassersOnly": 673,
+      "medianTradesPassersOnly": 25
+     },
+     "funded": {
+      "pass1y": 0.011811,
+      "pass2y": 0.0742574,
+      "kmMedianDays": 1365,
+      "medianDaysPassersOnly": 1227,
+      "medianTradesPassersOnly": 50
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.38271,
+     "worstDrawdownPct": 13.2911,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.57868,
+      "worstDrawdownPct": 17.9257
+     }
+    },
+    "mc": {
+     "tradesPerYear": 13.976,
+     "meanR": 0.0886878,
+     "phase1Within1y": 0.12675,
+     "phase1Within2y": 0.41325,
+     "phase1MedianTrades": 17,
+     "dead2y": 0,
+     "phase2Within1y": 0.5275,
+     "phase1Within2y_edgeMinus1se": 0.2595,
+     "phase1Within2y_rawSlotMean": 0.5625
+    }
+   },
+   "holdout_OOS": {
+    "trades": {
+     "n": 158,
+     "perYear": 26.9293,
+     "meanR": 0.0818631,
+     "win": 0.639241,
+     "pf": 1.31477,
+     "tNaive": 1.41707,
+     "ci90": [
+      -0.0562587,
+      0.233451
+     ],
+     "srTrade": 0.112736,
+     "sharpeAnn": 0.585027
+    },
+    "slot": {
+     "n": 94,
+     "perYear": 16.0212,
+     "meanR": 0.053031,
+     "rPerYear": 0.849621,
+     "sharpeAnnMonthly": 0.250454
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.200787,
+      "pass2y": 0.252475,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 354,
+      "medianTradesPassersOnly": 12
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0.039604,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 508,
+      "medianTradesPassersOnly": 22
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.39053,
+     "worstDrawdownPct": 16.8883,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.5806,
+      "worstDrawdownPct": 19.6061
+     }
+    },
+    "mc": {
+     "tradesPerYear": 16.0212,
+     "meanR": 0.0818631,
+     "phase1Within1y": 0.23575,
+     "phase1Within2y": 0.49525,
+     "phase1MedianTrades": 17,
+     "dead2y": 0.0005,
+     "phase2Within1y": 0.58775,
+     "phase1Within2y_edgeMinus1se": 0.353,
+     "phase1Within2y_rawSlotMean": 0.423
+    }
+   },
+   "fresh8": {
+    "trades": {
+     "n": 106,
+     "perYear": 16.6379,
+     "meanR": -0.0236874,
+     "win": 0.622642,
+     "pf": 0.918416,
+     "tNaive": -0.36526,
+     "ci90": [
+      -0.140699,
+      0.0983506
+     ],
+     "srTrade": -0.0354772,
+     "sharpeAnn": -0.14471
+    },
+    "slot": {
+     "n": 62,
+     "perYear": 9.73163,
+     "meanR": -0.0588173,
+     "rPerYear": -0.572388,
+     "sharpeAnnMonthly": -0.262352
+    },
+    "ftmo": {
+     "starts": 280,
+     "phase1": {
+      "pass1y": 0,
+      "pass2y": 0.0438596,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 631,
+      "medianTradesPassersOnly": 15
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 800,
+      "medianTradesPassersOnly": 19
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.37451,
+     "worstDrawdownPct": 12.6775,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.54112,
+      "worstDrawdownPct": 15.2767
+     }
+    },
+    "mc": {
+     "tradesPerYear": 9.73163,
+     "meanR": -0.0236874,
+     "phase1Within1y": 0.05475,
+     "phase1Within2y": 0.13075,
+     "phase1MedianTrades": 13,
+     "dead2y": 0,
+     "phase2Within1y": 0.248,
+     "phase1Within2y_edgeMinus1se": 0.0665,
+     "phase1Within2y_rawSlotMean": 0.096
+    }
+   },
+   "live20_OOS": {
+    "trades": {
+     "n": 302,
+     "perYear": 51.4725,
+     "meanR": 0.0851173,
+     "win": 0.642384,
+     "pf": 1.3345,
+     "tNaive": 2.08928,
+     "ci90": [
+      -0.0337966,
+      0.208707
+     ],
+     "srTrade": 0.120225,
+     "sharpeAnn": 0.862543
+    },
+    "slot": {
+     "n": 120,
+     "perYear": 20.4526,
+     "meanR": 0.150604,
+     "rPerYear": 3.08025,
+     "sharpeAnnMonthly": 1.0263
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.448819,
+      "pass2y": 0.70297,
+      "kmMedianDays": 442,
+      "medianDaysPassersOnly": 421,
+      "medianTradesPassersOnly": 21
+     },
+     "funded": {
+      "pass1y": 0.0826772,
+      "pass2y": 0.242574,
+      "kmMedianDays": 1029,
+      "medianDaysPassersOnly": 861,
+      "medianTradesPassersOnly": 51
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.39053,
+     "worstDrawdownPct": 13.745,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.5806,
+      "worstDrawdownPct": 19.4952
+     }
+    },
+    "mc": {
+     "tradesPerYear": 20.4526,
+     "meanR": 0.0851173,
+     "phase1Within1y": 0.249,
+     "phase1Within2y": 0.55275,
+     "phase1MedianTrades": 22,
+     "dead2y": 0.00025,
+     "phase2Within1y": 0.63525,
+     "phase1Within2y_edgeMinus1se": 0.4085,
+     "phase1Within2y_rawSlotMean": 0.74525
+    }
+   },
+   "all28_OOS": {
+    "trades": {
+     "n": 402,
+     "perYear": 68.5163,
+     "meanR": 0.0590605,
+     "win": 0.636816,
+     "pf": 1.22487,
+     "tNaive": 1.69476,
+     "ci90": [
+      -0.0406354,
+      0.160264
+     ],
+     "srTrade": 0.0845269,
+     "sharpeAnn": 0.699668
+    },
+    "slot": {
+     "n": 135,
+     "perYear": 23.0092,
+     "meanR": 0.0969548,
+     "rPerYear": 2.23085,
+     "sharpeAnnMonthly": 0.626818
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.255906,
+      "pass2y": 0.257426,
+      "kmMedianDays": 875,
+      "medianDaysPassersOnly": 813,
+      "medianTradesPassersOnly": 48
+     },
+     "funded": {
+      "pass1y": 0.0511811,
+      "pass2y": 0.0841584,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 1365,
+      "medianTradesPassersOnly": 86
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.39053,
+     "worstDrawdownPct": 14.3893,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.5806,
+      "worstDrawdownPct": 18.8155
+     }
+    },
+    "mc": {
+     "tradesPerYear": 23.0092,
+     "meanR": 0.0590605,
+     "phase1Within1y": 0.24225,
+     "phase1Within2y": 0.50575,
+     "phase1MedianTrades": 24,
+     "dead2y": 0.00025,
+     "phase2Within1y": 0.58575,
+     "phase1Within2y_edgeMinus1se": 0.37375,
+     "phase1Within2y_rawSlotMean": 0.6325
+    }
+   }
+  },
+  "H5-m7": {
+   "core_IS": {
+    "trades": {
+     "n": 134,
+     "perYear": 19.141,
+     "meanR": 0.108757,
+     "win": 0.597015,
+     "pf": 1.41414,
+     "tNaive": 1.46909,
+     "ci90": [
+      -0.0577237,
+      0.28004
+     ],
+     "srTrade": 0.12691,
+     "sharpeAnn": 0.555237
+    },
+    "slot": {
+     "n": 80,
+     "perYear": 11.4275,
+     "meanR": 0.0593034,
+     "rPerYear": 0.677687,
+     "sharpeAnnMonthly": 0.254386
+    },
+    "ftmo": {
+     "starts": 313,
+     "phase1": {
+      "pass1y": 0.0670927,
+      "pass2y": 0.195402,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 718,
+      "medianTradesPassersOnly": 24
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 1446,
+      "medianTradesPassersOnly": 49
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.29452,
+     "worstDrawdownPct": 13.6995,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.48448,
+      "worstDrawdownPct": 17.3793
+     }
+    },
+    "mc": {
+     "tradesPerYear": 11.4275,
+     "meanR": 0.108757,
+     "phase1Within1y": 0.0925,
+     "phase1Within2y": 0.34425,
+     "phase1MedianTrades": 14,
+     "dead2y": 0,
+     "phase2Within1y": 0.4275,
+     "phase1Within2y_edgeMinus1se": 0.2,
+     "phase1Within2y_rawSlotMean": 0.24425
+    }
+   },
+   "core_OOS": {
+    "trades": {
+     "n": 114,
+     "perYear": 19.43,
+     "meanR": 0.0766558,
+     "win": 0.622807,
+     "pf": 1.26969,
+     "tNaive": 1.10411,
+     "ci90": [
+      -0.0622389,
+      0.226957
+     ],
+     "srTrade": 0.103409,
+     "sharpeAnn": 0.455822
+    },
+    "slot": {
+     "n": 69,
+     "perYear": 11.7603,
+     "meanR": 0.167508,
+     "rPerYear": 1.96994,
+     "sharpeAnnMonthly": 0.779082
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.122047,
+      "pass2y": 0.509901,
+      "kmMedianDays": 882,
+      "medianDaysPassersOnly": 483,
+      "medianTradesPassersOnly": 18
+     },
+     "funded": {
+      "pass1y": 0.00393701,
+      "pass2y": 0.163366,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 743,
+      "medianTradesPassersOnly": 27
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.36199,
+     "worstDrawdownPct": 9.0588,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.54506,
+      "worstDrawdownPct": 18.8119
+     }
+    },
+    "mc": {
+     "tradesPerYear": 11.7603,
+     "meanR": 0.0766558,
+     "phase1Within1y": 0.06925,
+     "phase1Within2y": 0.30275,
+     "phase1MedianTrades": 17,
+     "dead2y": 0,
+     "phase2Within1y": 0.42275,
+     "phase1Within2y_edgeMinus1se": 0.13925,
+     "phase1Within2y_rawSlotMean": 0.56075
+    }
+   },
+   "holdout_OOS": {
+    "trades": {
+     "n": 126,
+     "perYear": 21.4753,
+     "meanR": 0.0706146,
+     "win": 0.619048,
+     "pf": 1.26332,
+     "tNaive": 1.06376,
+     "ci90": [
+      -0.0914701,
+      0.242837
+     ],
+     "srTrade": 0.0947671,
+     "sharpeAnn": 0.439164
+    },
+    "slot": {
+     "n": 75,
+     "perYear": 12.7829,
+     "meanR": 0.130652,
+     "rPerYear": 1.67011,
+     "sharpeAnnMonthly": 0.646243
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.161417,
+      "pass2y": 0.415842,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 374,
+      "medianTradesPassersOnly": 13
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0.227723,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 694,
+      "medianTradesPassersOnly": 24
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.39053,
+     "worstDrawdownPct": 11.0989,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.5526,
+      "worstDrawdownPct": 19.5566
+     }
+    },
+    "mc": {
+     "tradesPerYear": 12.7829,
+     "meanR": 0.0706146,
+     "phase1Within1y": 0.09525,
+     "phase1Within2y": 0.31325,
+     "phase1MedianTrades": 17,
+     "dead2y": 0,
+     "phase2Within1y": 0.46725,
+     "phase1Within2y_edgeMinus1se": 0.17525,
+     "phase1Within2y_rawSlotMean": 0.466
+    }
+   },
+   "fresh8": {
+    "trades": {
+     "n": 79,
+     "perYear": 12.4,
+     "meanR": 0.051073,
+     "win": 0.658228,
+     "pf": 1.19199,
+     "tNaive": 0.659924,
+     "ci90": [
+      -0.0820589,
+      0.189929
+     ],
+     "srTrade": 0.0742472,
+     "sharpeAnn": 0.261451
+    },
+    "slot": {
+     "n": 52,
+     "perYear": 8.16201,
+     "meanR": 0.0535332,
+     "rPerYear": 0.436939,
+     "sharpeAnnMonthly": 0.202029
+    },
+    "ftmo": {
+     "starts": 280,
+     "phase1": {
+      "pass1y": 0.05,
+      "pass2y": 0.0657895,
+      "kmMedianDays": 1705,
+      "medianDaysPassersOnly": 690,
+      "medianTradesPassersOnly": 15
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 1666,
+      "medianTradesPassersOnly": 37
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.37451,
+     "worstDrawdownPct": 10.8335,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.54112,
+      "worstDrawdownPct": 16.2032
+     }
+    },
+    "mc": {
+     "tradesPerYear": 8.16201,
+     "meanR": 0.051073,
+     "phase1Within1y": 0.0565,
+     "phase1Within2y": 0.17125,
+     "phase1MedianTrades": 11,
+     "dead2y": 0,
+     "phase2Within1y": 0.3065,
+     "phase1Within2y_edgeMinus1se": 0.086,
+     "phase1Within2y_rawSlotMean": 0.17425
+    }
+   },
+   "live20_OOS": {
+    "trades": {
+     "n": 240,
+     "perYear": 40.9053,
+     "meanR": 0.0734842,
+     "win": 0.620833,
+     "pf": 1.26644,
+     "tNaive": 1.53474,
+     "ci90": [
+      -0.064484,
+      0.213079
+     ],
+     "srTrade": 0.0990671,
+     "sharpeAnn": 0.633606
+    },
+    "slot": {
+     "n": 103,
+     "perYear": 17.5552,
+     "meanR": 0.100107,
+     "rPerYear": 1.7574,
+     "sharpeAnnMonthly": 0.577789
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.307087,
+      "pass2y": 0.678218,
+      "kmMedianDays": 449,
+      "medianDaysPassersOnly": 353,
+      "medianTradesPassersOnly": 15
+     },
+     "funded": {
+      "pass1y": 0.00787402,
+      "pass2y": 0.386139,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 525,
+      "medianTradesPassersOnly": 25
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.39053,
+     "worstDrawdownPct": 14.3493,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.5526,
+      "worstDrawdownPct": 18.7923
+     }
+    },
+    "mc": {
+     "tradesPerYear": 17.5552,
+     "meanR": 0.0734842,
+     "phase1Within1y": 0.178,
+     "phase1Within2y": 0.476,
+     "phase1MedianTrades": 21,
+     "dead2y": 0,
+     "phase2Within1y": 0.63475,
+     "phase1Within2y_edgeMinus1se": 0.30975,
+     "phase1Within2y_rawSlotMean": 0.55675
+    }
+   },
+   "all28_OOS": {
+    "trades": {
+     "n": 316,
+     "perYear": 53.8586,
+     "meanR": 0.0655001,
+     "win": 0.626582,
+     "pf": 1.23734,
+     "tNaive": 1.59363,
+     "ci90": [
+      -0.0495603,
+      0.182732
+     ],
+     "srTrade": 0.0896485,
+     "sharpeAnn": 0.657916
+    },
+    "slot": {
+     "n": 116,
+     "perYear": 19.7709,
+     "meanR": 0.0798415,
+     "rPerYear": 1.57854,
+     "sharpeAnnMonthly": 0.477589
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.153543,
+      "pass2y": 0.544554,
+      "kmMedianDays": 592,
+      "medianDaysPassersOnly": 463,
+      "medianTradesPassersOnly": 24
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0.306931,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 652,
+      "medianTradesPassersOnly": 35
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.39053,
+     "worstDrawdownPct": 13.5412,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.5526,
+      "worstDrawdownPct": 18.981
+     }
+    },
+    "mc": {
+     "tradesPerYear": 19.7709,
+     "meanR": 0.0655001,
+     "phase1Within1y": 0.219,
+     "phase1Within2y": 0.46925,
+     "phase1MedianTrades": 21,
+     "dead2y": 0,
+     "phase2Within1y": 0.59425,
+     "phase1Within2y_edgeMinus1se": 0.32375,
+     "phase1Within2y_rawSlotMean": 0.51875
+    }
+   }
+  },
+  "H5-m8": {
+   "core_IS": {
+    "trades": {
+     "n": 144,
+     "perYear": 20.5694,
+     "meanR": 0.107393,
+     "win": 0.604167,
+     "pf": 1.41323,
+     "tNaive": 1.53224,
+     "ci90": [
+      -0.0460282,
+      0.263416
+     ],
+     "srTrade": 0.127687,
+     "sharpeAnn": 0.579106
+    },
+    "slot": {
+     "n": 84,
+     "perYear": 11.9988,
+     "meanR": 0.0178325,
+     "rPerYear": 0.213969,
+     "sharpeAnnMonthly": 0.0797991
+    },
+    "ftmo": {
+     "starts": 313,
+     "phase1": {
+      "pass1y": 0.00958466,
+      "pass2y": 0.0191571,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 809,
+      "medianTradesPassersOnly": 30
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": null,
+      "medianTradesPassersOnly": null
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.29452,
+     "worstDrawdownPct": 14.216,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.48448,
+      "worstDrawdownPct": 17.3801
+     }
+    },
+    "mc": {
+     "tradesPerYear": 11.9988,
+     "meanR": 0.107393,
+     "phase1Within1y": 0.0985,
+     "phase1Within2y": 0.3575,
+     "phase1MedianTrades": 16,
+     "dead2y": 0,
+     "phase2Within1y": 0.46075,
+     "phase1Within2y_edgeMinus1se": 0.204,
+     "phase1Within2y_rawSlotMean": 0.16475
+    }
+   },
+   "core_OOS": {
+    "trades": {
+     "n": 127,
+     "perYear": 21.6457,
+     "meanR": 0.0330612,
+     "win": 0.606299,
+     "pf": 1.10977,
+     "tNaive": 0.506128,
+     "ci90": [
+      -0.102805,
+      0.179726
+     ],
+     "srTrade": 0.0449116,
+     "sharpeAnn": 0.208951
+    },
+    "slot": {
+     "n": 77,
+     "perYear": 13.1238,
+     "meanR": 0.129397,
+     "rPerYear": 1.69818,
+     "sharpeAnnMonthly": 0.630814
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.102362,
+      "pass2y": 0.405941,
+      "kmMedianDays": 743,
+      "medianDaysPassersOnly": 620,
+      "medianTradesPassersOnly": 22
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0.029703,
+      "kmMedianDays": 1764,
+      "medianDaysPassersOnly": 1477,
+      "medianTradesPassersOnly": 51
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.36199,
+     "worstDrawdownPct": 11.5275,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.54506,
+      "worstDrawdownPct": 19.4981
+     }
+    },
+    "mc": {
+     "tradesPerYear": 13.1238,
+     "meanR": 0.0330612,
+     "phase1Within1y": 0.063,
+     "phase1Within2y": 0.2335,
+     "phase1MedianTrades": 17,
+     "dead2y": 0,
+     "phase2Within1y": 0.3605,
+     "phase1Within2y_edgeMinus1se": 0.12,
+     "phase1Within2y_rawSlotMean": 0.4715
+    }
+   },
+   "holdout_OOS": {
+    "trades": {
+     "n": 146,
+     "perYear": 24.884,
+     "meanR": 0.0657701,
+     "win": 0.630137,
+     "pf": 1.24056,
+     "tNaive": 1.07142,
+     "ci90": [
+      -0.0921144,
+      0.232243
+     ],
+     "srTrade": 0.0886713,
+     "sharpeAnn": 0.442327
+    },
+    "slot": {
+     "n": 86,
+     "perYear": 14.6577,
+     "meanR": 0.105153,
+     "rPerYear": 1.5413,
+     "sharpeAnnMonthly": 0.479689
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.185039,
+      "pass2y": 0.440594,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 379,
+      "medianTradesPassersOnly": 12
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0.173267,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 547,
+      "medianTradesPassersOnly": 22
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.39053,
+     "worstDrawdownPct": 14.6706,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.5526,
+      "worstDrawdownPct": 19.0135
+     }
+    },
+    "mc": {
+     "tradesPerYear": 14.6577,
+     "meanR": 0.0657701,
+     "phase1Within1y": 0.20025,
+     "phase1Within2y": 0.393,
+     "phase1MedianTrades": 16,
+     "dead2y": 0,
+     "phase2Within1y": 0.52625,
+     "phase1Within2y_edgeMinus1se": 0.2615,
+     "phase1Within2y_rawSlotMean": 0.49025
+    }
+   },
+   "fresh8": {
+    "trades": {
+     "n": 92,
+     "perYear": 14.4405,
+     "meanR": 0.0331959,
+     "win": 0.641304,
+     "pf": 1.11815,
+     "tNaive": 0.453187,
+     "ci90": [
+      -0.0787299,
+      0.155864
+     ],
+     "srTrade": 0.047248,
+     "sharpeAnn": 0.179545
+    },
+    "slot": {
+     "n": 58,
+     "perYear": 9.10378,
+     "meanR": 0.0371253,
+     "rPerYear": 0.33798,
+     "sharpeAnnMonthly": 0.145131
+    },
+    "ftmo": {
+     "starts": 280,
+     "phase1": {
+      "pass1y": 0.00714286,
+      "pass2y": 0.0701754,
+      "kmMedianDays": 1611,
+      "medianDaysPassersOnly": 851,
+      "medianTradesPassersOnly": 22
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 1653,
+      "medianTradesPassersOnly": 40
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.37451,
+     "worstDrawdownPct": 10.6252,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.54112,
+      "worstDrawdownPct": 18.6247
+     }
+    },
+    "mc": {
+     "tradesPerYear": 9.10378,
+     "meanR": 0.0331959,
+     "phase1Within1y": 0.02275,
+     "phase1Within2y": 0.1445,
+     "phase1MedianTrades": 13,
+     "dead2y": 0,
+     "phase2Within1y": 0.31825,
+     "phase1Within2y_edgeMinus1se": 0.06725,
+     "phase1Within2y_rawSlotMean": 0.1495
+    }
+   },
+   "live20_OOS": {
+    "trades": {
+     "n": 273,
+     "perYear": 46.5297,
+     "meanR": 0.0505539,
+     "win": 0.619048,
+     "pf": 1.17656,
+     "tNaive": 1.13189,
+     "ci90": [
+      -0.0852879,
+      0.18892
+     ],
+     "srTrade": 0.0685052,
+     "sharpeAnn": 0.467293
+    },
+    "slot": {
+     "n": 114,
+     "perYear": 19.43,
+     "meanR": 0.108081,
+     "rPerYear": 2.10002,
+     "sharpeAnnMonthly": 0.679769
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.354331,
+      "pass2y": 0.529703,
+      "kmMedianDays": 507,
+      "medianDaysPassersOnly": 346,
+      "medianTradesPassersOnly": 16
+     },
+     "funded": {
+      "pass1y": 0.00393701,
+      "pass2y": 0.232673,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 550,
+      "medianTradesPassersOnly": 29
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.39053,
+     "worstDrawdownPct": 15.5775,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.5526,
+      "worstDrawdownPct": 19.4961
+     }
+    },
+    "mc": {
+     "tradesPerYear": 19.43,
+     "meanR": 0.0505539,
+     "phase1Within1y": 0.15925,
+     "phase1Within2y": 0.42525,
+     "phase1MedianTrades": 23,
+     "dead2y": 0.00075,
+     "phase2Within1y": 0.56325,
+     "phase1Within2y_edgeMinus1se": 0.2835,
+     "phase1Within2y_rawSlotMean": 0.6315
+    }
+   },
+   "all28_OOS": {
+    "trades": {
+     "n": 361,
+     "perYear": 61.5283,
+     "meanR": 0.0465304,
+     "win": 0.623269,
+     "pf": 1.16292,
+     "tNaive": 1.21112,
+     "ci90": [
+      -0.0663504,
+      0.163185
+     ],
+     "srTrade": 0.0637432,
+     "sharpeAnn": 0.500002
+    },
+    "slot": {
+     "n": 129,
+     "perYear": 21.9866,
+     "meanR": 0.0874711,
+     "rPerYear": 1.92319,
+     "sharpeAnnMonthly": 0.556597
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.326772,
+      "pass2y": 0.381188,
+      "kmMedianDays": 787,
+      "medianDaysPassersOnly": 371,
+      "medianTradesPassersOnly": 23
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0.138614,
+      "kmMedianDays": 1932,
+      "medianDaysPassersOnly": 672,
+      "medianTradesPassersOnly": 41
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.39053,
+     "worstDrawdownPct": 15.2357,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.5526,
+      "worstDrawdownPct": 18.7493
+     }
+    },
+    "mc": {
+     "tradesPerYear": 21.9866,
+     "meanR": 0.0465304,
+     "phase1Within1y": 0.2135,
+     "phase1Within2y": 0.4365,
+     "phase1MedianTrades": 24,
+     "dead2y": 0.0005,
+     "phase2Within1y": 0.57,
+     "phase1Within2y_edgeMinus1se": 0.30125,
+     "phase1Within2y_rawSlotMean": 0.59025
+    }
+   }
+  },
+  "H5-2nd": {
+   "core_IS": {
+    "trades": {
+     "n": 259,
+     "perYear": 36.9964,
+     "meanR": 0.0296331,
+     "win": 0.571429,
+     "pf": 1.10396,
+     "tNaive": 0.613801,
+     "ci90": [
+      -0.0838332,
+      0.148875
+     ],
+     "srTrade": 0.0381398,
+     "sharpeAnn": 0.231984
+    },
+    "slot": {
+     "n": 126,
+     "perYear": 17.9982,
+     "meanR": 0.0178176,
+     "rPerYear": 0.320685,
+     "sharpeAnnMonthly": 0.100957
+    },
+    "ftmo": {
+     "starts": 313,
+     "phase1": {
+      "pass1y": 0.0159744,
+      "pass2y": 0.0804598,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 1149,
+      "medianTradesPassersOnly": 61
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 1214,
+      "medianTradesPassersOnly": 59
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.8236,
+     "worstDrawdownPct": 13.3547,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.98452,
+      "worstDrawdownPct": 18.0781
+     }
+    },
+    "mc": {
+     "tradesPerYear": 17.9982,
+     "meanR": 0.0296331,
+     "phase1Within1y": 0.1005,
+     "phase1Within2y": 0.25525,
+     "phase1MedianTrades": 21,
+     "dead2y": 0,
+     "phase2Within1y": 0.401,
+     "phase1Within2y_edgeMinus1se": 0.14475,
+     "phase1Within2y_rawSlotMean": 0.21925
+    }
+   },
+   "core_OOS": {
+    "trades": {
+     "n": 217,
+     "perYear": 36.9852,
+     "meanR": 0.0262853,
+     "win": 0.612903,
+     "pf": 1.09073,
+     "tNaive": 0.544475,
+     "ci90": [
+      -0.0808409,
+      0.130029
+     ],
+     "srTrade": 0.0369613,
+     "sharpeAnn": 0.224782
+    },
+    "slot": {
+     "n": 106,
+     "perYear": 18.0665,
+     "meanR": 0.0986987,
+     "rPerYear": 1.78314,
+     "sharpeAnnMonthly": 0.548383
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.287402,
+      "pass2y": 0.529703,
+      "kmMedianDays": 917,
+      "medianDaysPassersOnly": 323,
+      "medianTradesPassersOnly": 19
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0.351485,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 515,
+      "medianTradesPassersOnly": 29
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.34695,
+     "worstDrawdownPct": 11.1077,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.51405,
+      "worstDrawdownPct": 19.1117
+     }
+    },
+    "mc": {
+     "tradesPerYear": 18.0665,
+     "meanR": 0.0262853,
+     "phase1Within1y": 0.04475,
+     "phase1Within2y": 0.2335,
+     "phase1MedianTrades": 25,
+     "dead2y": 0,
+     "phase2Within1y": 0.4055,
+     "phase1Within2y_edgeMinus1se": 0.09875,
+     "phase1Within2y_rawSlotMean": 0.51275
+    }
+   },
+   "holdout_OOS": {
+    "trades": {
+     "n": 225,
+     "perYear": 38.3487,
+     "meanR": 0.00733255,
+     "win": 0.586667,
+     "pf": 1.02557,
+     "tNaive": 0.155312,
+     "ci90": [
+      -0.121431,
+      0.139911
+     ],
+     "srTrade": 0.0103541,
+     "sharpeAnn": 0.0641193
+    },
+    "slot": {
+     "n": 116,
+     "perYear": 19.7709,
+     "meanR": 0.0521044,
+     "rPerYear": 1.03015,
+     "sharpeAnnMonthly": 0.314341
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.200787,
+      "pass2y": 0.212871,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 352,
+      "medianTradesPassersOnly": 14
+     },
+     "funded": {
+      "pass1y": 0.00787402,
+      "pass2y": 0.0445545,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 492,
+      "medianTradesPassersOnly": 23
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.35475,
+     "worstDrawdownPct": 17.4411,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.55435,
+      "worstDrawdownPct": 19.1873
+     }
+    },
+    "mc": {
+     "tradesPerYear": 19.7709,
+     "meanR": 0.00733255,
+     "phase1Within1y": 0.16825,
+     "phase1Within2y": 0.3395,
+     "phase1MedianTrades": 20,
+     "dead2y": 0.0005,
+     "phase2Within1y": 0.49525,
+     "phase1Within2y_edgeMinus1se": 0.22425,
+     "phase1Within2y_rawSlotMean": 0.45175
+    }
+   },
+   "fresh8": {
+    "trades": {
+     "n": 160,
+     "perYear": 25.1139,
+     "meanR": 0.0167464,
+     "win": 0.63125,
+     "pf": 1.0589,
+     "tNaive": 0.307384,
+     "ci90": [
+      -0.10423,
+      0.139767
+     ],
+     "srTrade": 0.0243009,
+     "sharpeAnn": 0.121781
+    },
+    "slot": {
+     "n": 89,
+     "perYear": 13.9696,
+     "meanR": -0.0105552,
+     "rPerYear": -0.147453,
+     "sharpeAnnMonthly": -0.055606
+    },
+    "ftmo": {
+     "starts": 280,
+     "phase1": {
+      "pass1y": 0.00357143,
+      "pass2y": 0.0526316,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 660,
+      "medianTradesPassersOnly": 24
+     },
+     "funded": {
+      "pass1y": 0,
+      "pass2y": 0,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": null,
+      "medianTradesPassersOnly": null
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.40742,
+     "worstDrawdownPct": 14.1316,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.59984,
+      "worstDrawdownPct": 16.9159
+     }
+    },
+    "mc": {
+     "tradesPerYear": 13.9696,
+     "meanR": 0.0167464,
+     "phase1Within1y": 0.0905,
+     "phase1Within2y": 0.2285,
+     "phase1MedianTrades": 17,
+     "dead2y": 0,
+     "phase2Within1y": 0.364,
+     "phase1Within2y_edgeMinus1se": 0.126,
+     "phase1Within2y_rawSlotMean": 0.1735
+    }
+   },
+   "live20_OOS": {
+    "trades": {
+     "n": 442,
+     "perYear": 75.3339,
+     "meanR": 0.0166374,
+     "win": 0.599548,
+     "pf": 1.05773,
+     "tNaive": 0.493414,
+     "ci90": [
+      -0.0812761,
+      0.113435
+     ],
+     "srTrade": 0.0234693,
+     "sharpeAnn": 0.203702
+    },
+    "slot": {
+     "n": 149,
+     "perYear": 25.3954,
+     "meanR": 0.0888912,
+     "rPerYear": 2.25742,
+     "sharpeAnnMonthly": 0.595024
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.366142,
+      "pass2y": 0.792079,
+      "kmMedianDays": 478,
+      "medianDaysPassersOnly": 332,
+      "medianTradesPassersOnly": 23
+     },
+     "funded": {
+      "pass1y": 0.0708661,
+      "pass2y": 0.361386,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 506,
+      "medianTradesPassersOnly": 34
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.35475,
+     "worstDrawdownPct": 13.2216,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.55435,
+      "worstDrawdownPct": 19.6269
+     }
+    },
+    "mc": {
+     "tradesPerYear": 25.3954,
+     "meanR": 0.0166374,
+     "phase1Within1y": 0.15275,
+     "phase1Within2y": 0.335,
+     "phase1MedianTrades": 27,
+     "dead2y": 0.002,
+     "phase2Within1y": 0.437,
+     "phase1Within2y_edgeMinus1se": 0.21575,
+     "phase1Within2y_rawSlotMean": 0.62625
+    }
+   },
+   "all28_OOS": {
+    "trades": {
+     "n": 593,
+     "perYear": 101.07,
+     "meanR": 0.0186272,
+     "win": 0.607083,
+     "pf": 1.06508,
+     "tNaive": 0.64487,
+     "ci90": [
+      -0.0681415,
+      0.10331
+     ],
+     "srTrade": 0.0264816,
+     "sharpeAnn": 0.26623
+    },
+    "slot": {
+     "n": 165,
+     "perYear": 28.1224,
+     "meanR": 0.0561192,
+     "rPerYear": 1.5782,
+     "sharpeAnnMonthly": 0.390072
+    },
+    "ftmo": {
+     "starts": 254,
+     "phase1": {
+      "pass1y": 0.248031,
+      "pass2y": 0.613861,
+      "kmMedianDays": 711,
+      "medianDaysPassersOnly": 379,
+      "medianTradesPassersOnly": 27
+     },
+     "funded": {
+      "pass1y": 0.00393701,
+      "pass2y": 0.138614,
+      "kmMedianDays": null,
+      "medianDaysPassersOnly": 764,
+      "medianTradesPassersOnly": 57
+     },
+     "breaches": 0,
+     "dead": 0,
+     "worstDayPct": 2.40742,
+     "worstDrawdownPct": 15.1706,
+     "gapStress": {
+      "breaches": 0,
+      "worstDayPct": 4.59984,
+      "worstDrawdownPct": 19.6692
+     }
+    },
+    "mc": {
+     "tradesPerYear": 28.1224,
+     "meanR": 0.0186272,
+     "phase1Within1y": 0.20075,
+     "phase1Within2y": 0.37075,
+     "phase1MedianTrades": 27,
+     "dead2y": 0.001,
+     "phase2Within1y": 0.46725,
+     "phase1Within2y_edgeMinus1se": 0.26875,
+     "phase1Within2y_rawSlotMean": 0.50925
+    }
+   }
+  }
+ },
+ "dsr": {
+  "H0": {
+   "thisRunOnly": 0.787721,
+   "allTrialsEver": 0.486476
+  },
+  "H1": {
+   "thisRunOnly": 0.587549,
+   "allTrialsEver": 0.228484
+  },
+  "H1-last": {
+   "thisRunOnly": 0.587549,
+   "allTrialsEver": 0.228484
+  },
+  "H2-1.25": {
+   "thisRunOnly": 0.0857109,
+   "allTrialsEver": 0.00781245
+  },
+  "H2-1.35": {
+   "thisRunOnly": 0.286779,
+   "allTrialsEver": 0.0640211
+  },
+  "H3-r20": {
+   "thisRunOnly": 0.616773,
+   "allTrialsEver": 0.258402
+  },
+  "H3-r25": {
+   "thisRunOnly": 0.718347,
+   "allTrialsEver": 0.37724
+  },
+  "H3-dead": {
+   "thisRunOnly": 0.772546,
+   "allTrialsEver": 0.516366
+  },
+  "H3-wild": {
+   "thisRunOnly": 0.285611,
+   "allTrialsEver": 0.0948936
+  },
+  "H3-band": {
+   "thisRunOnly": 0.164888,
+   "allTrialsEver": 0.0570243
+  },
+  "H4-z": {
+   "thisRunOnly": 0.787721,
+   "allTrialsEver": 0.486476
+  },
+  "H4-regime": {
+   "thisRunOnly": 0.787721,
+   "allTrialsEver": 0.486476
+  },
+  "H4-list": {
+   "thisRunOnly": 0.787721,
+   "allTrialsEver": 0.486476
+  },
+  "H5-m7": {
+   "thisRunOnly": 0.653496,
+   "allTrialsEver": 0.361332
+  },
+  "H5-m8": {
+   "thisRunOnly": 0.46857,
+   "allTrialsEver": 0.189337
+  },
+  "H5-2nd": {
+   "thisRunOnly": 0.148234,
+   "allTrialsEver": 0.0193096
+  }
+ },
+ "pairedVsH0": {
+  "H1": {
+   "diffRPerYear": -1.27562,
+   "ci90": [
+    -2.50171,
+    -0.0693843
+   ],
+   "p": 0.9558
+  },
+  "H1-last": {
+   "diffRPerYear": -0.980509,
+   "ci90": [
+    -2.06959,
+    0.107861
+   ],
+   "p": 0.9312
+  },
+  "H2-1.25": {
+   "diffRPerYear": -1.20274,
+   "ci90": [
+    -3.14929,
+    0.757178
+   ],
+   "p": 0.85
+  },
+  "H2-1.35": {
+   "diffRPerYear": -0.508408,
+   "ci90": [
+    -1.64427,
+    0.611269
+   ],
+   "p": 0.7744
+  },
+  "H3-r20": {
+   "diffRPerYear": -0.776343,
+   "ci90": [
+    -1.95592,
+    0.36168
+   ],
+   "p": 0.8666
+  },
+  "H3-r25": {
+   "diffRPerYear": -0.3278,
+   "ci90": [
+    -1.32173,
+    0.581964
+   ],
+   "p": 0.7272
+  },
+  "H3-dead": {
+   "diffRPerYear": -1.47546,
+   "ci90": [
+    -2.95992,
+    -0.141845
+   ],
+   "p": 0.9488
+  },
+  "H3-wild": {
+   "diffRPerYear": -0.796125,
+   "ci90": [
+    -1.85013,
+    0.15362
+   ],
+   "p": 0.8976
+  },
+  "H3-band": {
+   "diffRPerYear": -2.236,
+   "ci90": [
+    -3.85297,
+    -0.713963
+   ],
+   "p": 0.9856
+  },
+  "H4-z": {
+   "diffRPerYear": -0.567189,
+   "ci90": [
+    -1.61923,
+    0.41679
+   ],
+   "p": 0.8276
+  },
+  "H4-regime": {
+   "diffRPerYear": -0.602312,
+   "ci90": [
+    -1.46319,
+    0.130154
+   ],
+   "p": 0.8856
+  },
+  "H4-list": {
+   "diffRPerYear": -0.184238,
+   "ci90": [
+    -1.23668,
+    0.993394
+   ],
+   "p": 0.6138
+  },
+  "H5-m7": {
+   "diffRPerYear": -1.49603,
+   "ci90": [
+    -2.97131,
+    -0.0345289
+   ],
+   "p": 0.9524
+  },
+  "H5-m8": {
+   "diffRPerYear": -1.15627,
+   "ci90": [
+    -2.51308,
+    0.217487
+   ],
+   "p": 0.9174
+  },
+  "H5-2nd": {
+   "diffRPerYear": -1.00018,
+   "ci90": [
+    -2.74391,
+    0.797563
+   ],
+   "p": 0.8324
+  }
+ },
+ "decisions": {
+  "H1": {
+   "a_fasterOneSlot": false,
+   "b_fundedSooner": false,
+   "c_noExtraRisk": true,
+   "d_positiveOnUnseenPairs": false,
+   "e_betterInSample": null,
+   "holmP": 1,
+   "confirmed": false
+  },
+  "H1-last": {
+   "a_fasterOneSlot": false,
+   "b_fundedSooner": false,
+   "c_noExtraRisk": true,
+   "d_positiveOnUnseenPairs": false,
+   "e_betterInSample": null,
+   "holmP": 1,
+   "confirmed": false
+  },
+  "H2-1.25": {
+   "a_fasterOneSlot": false,
+   "b_fundedSooner": false,
+   "c_noExtraRisk": true,
+   "d_positiveOnUnseenPairs": false,
+   "e_betterInSample": false,
+   "holmP": 1,
+   "confirmed": false
+  },
+  "H2-1.35": {
+   "a_fasterOneSlot": false,
+   "b_fundedSooner": false,
+   "c_noExtraRisk": true,
+   "d_positiveOnUnseenPairs": false,
+   "e_betterInSample": false,
+   "holmP": 1,
+   "confirmed": false
+  },
+  "H3-r20": {
+   "a_fasterOneSlot": false,
+   "b_fundedSooner": false,
+   "c_noExtraRisk": true,
+   "d_positiveOnUnseenPairs": false,
+   "e_betterInSample": false,
+   "holmP": 1,
+   "confirmed": false
+  },
+  "H3-r25": {
+   "a_fasterOneSlot": false,
+   "b_fundedSooner": false,
+   "c_noExtraRisk": true,
+   "d_positiveOnUnseenPairs": false,
+   "e_betterInSample": false,
+   "holmP": 1,
+   "confirmed": false
+  },
+  "H3-dead": {
+   "a_fasterOneSlot": false,
+   "b_fundedSooner": false,
+   "c_noExtraRisk": true,
+   "d_positiveOnUnseenPairs": true,
+   "e_betterInSample": false,
+   "holmP": 1,
+   "confirmed": false
+  },
+  "H3-wild": {
+   "a_fasterOneSlot": false,
+   "b_fundedSooner": false,
+   "c_noExtraRisk": true,
+   "d_positiveOnUnseenPairs": false,
+   "e_betterInSample": true,
+   "holmP": 1,
+   "confirmed": false
+  },
+  "H3-band": {
+   "a_fasterOneSlot": false,
+   "b_fundedSooner": false,
+   "c_noExtraRisk": true,
+   "d_positiveOnUnseenPairs": false,
+   "e_betterInSample": false,
+   "holmP": 1,
+   "confirmed": false
+  },
+  "H4-z": {
+   "a_fasterOneSlot": false,
+   "b_fundedSooner": false,
+   "c_noExtraRisk": false,
+   "d_positiveOnUnseenPairs": false,
+   "e_betterInSample": false,
+   "holmP": 1,
+   "confirmed": false
+  },
+  "H4-regime": {
+   "a_fasterOneSlot": false,
+   "b_fundedSooner": false,
+   "c_noExtraRisk": false,
+   "d_positiveOnUnseenPairs": false,
+   "e_betterInSample": false,
+   "holmP": 1,
+   "confirmed": false
+  },
+  "H4-list": {
+   "a_fasterOneSlot": false,
+   "b_fundedSooner": false,
+   "c_noExtraRisk": true,
+   "d_positiveOnUnseenPairs": false,
+   "e_betterInSample": true,
+   "holmP": 1,
+   "confirmed": false
+  },
+  "H5-m7": {
+   "a_fasterOneSlot": false,
+   "b_fundedSooner": false,
+   "c_noExtraRisk": true,
+   "d_positiveOnUnseenPairs": true,
+   "e_betterInSample": true,
+   "holmP": 1,
+   "confirmed": false
+  },
+  "H5-m8": {
+   "a_fasterOneSlot": false,
+   "b_fundedSooner": false,
+   "c_noExtraRisk": false,
+   "d_positiveOnUnseenPairs": true,
+   "e_betterInSample": false,
+   "holmP": 1,
+   "confirmed": false
+  },
+  "H5-2nd": {
+   "a_fasterOneSlot": false,
+   "b_fundedSooner": false,
+   "c_noExtraRisk": true,
+   "d_positiveOnUnseenPairs": true,
+   "e_betterInSample": false,
+   "holmP": 1,
+   "confirmed": false
+  }
+ },
+ "isPick": {
+  "H2": {
+   "picked": "H0",
+   "ranked": [
+    {
+     "id": "H0",
+     "isRPerYear": 0.550088,
+     "oosRPerYear": 3.26604
+    },
+    {
+     "id": "H2-1.35",
+     "isRPerYear": -0.128628,
+     "oosRPerYear": 2.75334
+    },
+    {
+     "id": "H2-1.25",
+     "isRPerYear": -1.06071,
+     "oosRPerYear": 2.05316
+    }
+   ]
+  },
+  "H3": {
+   "picked": "H3-wild",
+   "ranked": [
+    {
+     "id": "H3-wild",
+     "isRPerYear": 1.12787,
+     "oosRPerYear": 2.4632
+    },
+    {
+     "id": "H0",
+     "isRPerYear": 0.550088,
+     "oosRPerYear": 3.26604
+    },
+    {
+     "id": "H3-r25",
+     "isRPerYear": 0.4815,
+     "oosRPerYear": 2.93547
+    },
+    {
+     "id": "H3-r20",
+     "isRPerYear": 0.47058,
+     "oosRPerYear": 2.48315
+    },
+    {
+     "id": "H3-band",
+     "isRPerYear": 0.0932873,
+     "oosRPerYear": 1.01119
+    },
+    {
+     "id": "H3-dead",
+     "isRPerYear": -0.484489,
+     "oosRPerYear": 1.77814
+    }
+   ]
+  },
+  "H4": {
+   "picked": "H4-list",
+   "ranked": [
+    {
+     "id": "H4-list",
+     "isRPerYear": 0.677076,
+     "oosRPerYear": 3.08025
+    },
+    {
+     "id": "H0",
+     "isRPerYear": 0.550088,
+     "oosRPerYear": 3.26604
+    },
+    {
+     "id": "H4-regime",
+     "isRPerYear": 0.508734,
+     "oosRPerYear": 2.65865
+    },
+    {
+     "id": "H4-z",
+     "isRPerYear": 0.457818,
+     "oosRPerYear": 2.69407
+    }
+   ]
+  },
+  "H5": {
+   "picked": "H5-m7",
+   "ranked": [
+    {
+     "id": "H5-m7",
+     "isRPerYear": 0.677687,
+     "oosRPerYear": 1.7574
+    },
+    {
+     "id": "H0",
+     "isRPerYear": 0.550088,
+     "oosRPerYear": 3.26604
+    },
+    {
+     "id": "H5-2nd",
+     "isRPerYear": 0.320685,
+     "oosRPerYear": 2.25742
+    },
+    {
+     "id": "H5-m8",
+     "isRPerYear": 0.213969,
+     "oosRPerYear": 2.10002
+    }
+   ]
+  },
+  "ANY": {
+   "picked": "H3-wild",
+   "ranked": [
+    {
+     "id": "H3-wild",
+     "isRPerYear": 1.12787,
+     "oosRPerYear": 2.4632
+    },
+    {
+     "id": "H5-m7",
+     "isRPerYear": 0.677687,
+     "oosRPerYear": 1.7574
+    },
+    {
+     "id": "H4-list",
+     "isRPerYear": 0.677076,
+     "oosRPerYear": 3.08025
+    },
+    {
+     "id": "H0",
+     "isRPerYear": 0.550088,
+     "oosRPerYear": 3.26604
+    },
+    {
+     "id": "H4-regime",
+     "isRPerYear": 0.508734,
+     "oosRPerYear": 2.65865
+    },
+    {
+     "id": "H3-r25",
+     "isRPerYear": 0.4815,
+     "oosRPerYear": 2.93547
+    },
+    {
+     "id": "H3-r20",
+     "isRPerYear": 0.47058,
+     "oosRPerYear": 2.48315
+    },
+    {
+     "id": "H4-z",
+     "isRPerYear": 0.457818,
+     "oosRPerYear": 2.69407
+    },
+    {
+     "id": "H5-2nd",
+     "isRPerYear": 0.320685,
+     "oosRPerYear": 2.25742
+    },
+    {
+     "id": "H5-m8",
+     "isRPerYear": 0.213969,
+     "oosRPerYear": 2.10002
+    },
+    {
+     "id": "H3-band",
+     "isRPerYear": 0.0932873,
+     "oosRPerYear": 1.01119
+    },
+    {
+     "id": "H2-1.35",
+     "isRPerYear": -0.128628,
+     "oosRPerYear": 2.75334
+    },
+    {
+     "id": "H3-dead",
+     "isRPerYear": -0.484489,
+     "oosRPerYear": 1.77814
+    },
+    {
+     "id": "H2-1.25",
+     "isRPerYear": -1.06071,
+     "oosRPerYear": 2.05316
+    }
+   ]
+  }
+ },
+ "walkForward": {
+  "H2": {
+   "picks": {
+    "2021": "H0",
+    "2022": "H0",
+    "2023": "H0",
+    "2024": "H0",
+    "2025": "H0",
+    "2026": "H0"
+   },
+   "trades": {
+    "n": 302,
+    "perYear": 51.4725,
+    "meanR": 0.0851173,
+    "win": 0.642384,
+    "pf": 1.3345,
+    "tNaive": 2.08928,
+    "ci90": [
+     -0.0337966,
+     0.208707
+    ],
+    "srTrade": 0.120225,
+    "sharpeAnn": 0.862543
+   },
+   "slot": {
+    "n": 122,
+    "perYear": 20.7935,
+    "meanR": 0.15707,
+    "rPerYear": 3.26604,
+    "sharpeAnnMonthly": 1.0097
+   },
+   "ftmo": {
+    "starts": 254,
+    "phase1": {
+     "pass1y": 0.555118,
+     "pass2y": 0.925743,
+     "kmMedianDays": 312,
+     "medianDaysPassersOnly": 308,
+     "medianTradesPassersOnly": 15
+    },
+    "funded": {
+     "pass1y": 0.161417,
+     "pass2y": 0.712871,
+     "kmMedianDays": 582,
+     "medianDaysPassersOnly": 484,
+     "medianTradesPassersOnly": 25
+    },
+    "breaches": 0,
+    "dead": 0,
+    "worstDayPct": 2.39053,
+    "worstDrawdownPct": 13.6873,
+    "gapStress": {
+     "breaches": 0,
+     "worstDayPct": 4.57868,
+     "worstDrawdownPct": 19.2241
+    }
+   },
+   "mc": {
+    "tradesPerYear": 20.7935,
+    "meanR": 0.0851173,
+    "phase1Within1y": 0.30975,
+    "phase1Within2y": 0.568,
+    "phase1MedianTrades": 20,
+    "dead2y": 0.00025,
+    "phase2Within1y": 0.65025,
+    "phase1Within2y_edgeMinus1se": 0.44375,
+    "phase1Within2y_rawSlotMean": 0.74525
+   },
+   "vsH0": {
+    "diffRPerYear": 0,
+    "ci90": [
+     0,
+     0
+    ],
+    "p": 1
+   }
+  },
+  "H3": {
+   "picks": {
+    "2021": "H3-wild",
+    "2022": "H3-wild",
+    "2023": "H3-wild",
+    "2024": "H3-wild",
+    "2025": "H3-wild",
+    "2026": "H3-wild"
+   },
+   "trades": {
+    "n": 236,
+    "perYear": 40.2235,
+    "meanR": 0.0257221,
+    "win": 0.614407,
+    "pf": 1.08953,
+    "tNaive": 0.555312,
+    "ci90": [
+     -0.118349,
+     0.178214
+    ],
+    "srTrade": 0.0361477,
+    "sharpeAnn": 0.229256
+   },
+   "slot": {
+    "n": 107,
+    "perYear": 18.2369,
+    "meanR": 0.135067,
+    "rPerYear": 2.4632,
+    "sharpeAnnMonthly": 0.801719
+   },
+   "ftmo": {
+    "starts": 254,
+    "phase1": {
+     "pass1y": 0.515748,
+     "pass2y": 0.752475,
+     "kmMedianDays": 353,
+     "medianDaysPassersOnly": 282,
+     "medianTradesPassersOnly": 13
+    },
+    "funded": {
+     "pass1y": 0.0511811,
+     "pass2y": 0.420792,
+     "kmMedianDays": null,
+     "medianDaysPassersOnly": 522,
+     "medianTradesPassersOnly": 21
+    },
+    "breaches": 0,
+    "dead": 0,
+    "worstDayPct": 2.39053,
+    "worstDrawdownPct": 14.615,
+    "gapStress": {
+     "breaches": 0,
+     "worstDayPct": 4.57868,
+     "worstDrawdownPct": 19.0983
+    }
+   },
+   "mc": {
+    "tradesPerYear": 18.2369,
+    "meanR": 0.0257221,
+    "phase1Within1y": 0.142,
+    "phase1Within2y": 0.36075,
+    "phase1MedianTrades": 20,
+    "dead2y": 0.00025,
+    "phase2Within1y": 0.47525,
+    "phase1Within2y_edgeMinus1se": 0.2245,
+    "phase1Within2y_rawSlotMean": 0.64975
+   },
+   "vsH0": {
+    "diffRPerYear": -0.796125,
+    "ci90": [
+     -1.85013,
+     0.15362
+    ],
+    "p": 0.8976
+   }
+  },
+  "H5": {
+   "picks": {
+    "2021": "H5-m7",
+    "2022": "H5-m7",
+    "2023": "H5-m7",
+    "2024": "H5-m7",
+    "2025": "H0",
+    "2026": "H0"
+   },
+   "trades": {
+    "n": 252,
+    "perYear": 42.9505,
+    "meanR": 0.0952603,
+    "win": 0.638889,
+    "pf": 1.36896,
+    "tNaive": 2.08352,
+    "ci90": [
+     -0.0345034,
+     0.228245
+    ],
+    "srTrade": 0.131249,
+    "sharpeAnn": 0.860165
+   },
+   "slot": {
+    "n": 111,
+    "perYear": 18.9187,
+    "meanR": 0.136909,
+    "rPerYear": 2.59014,
+    "sharpeAnnMonthly": 0.848539
+   },
+   "ftmo": {
+    "starts": 254,
+    "phase1": {
+     "pass1y": 0.480315,
+     "pass2y": 0.727723,
+     "kmMedianDays": 374,
+     "medianDaysPassersOnly": 353,
+     "medianTradesPassersOnly": 16
+    },
+    "funded": {
+     "pass1y": 0.023622,
+     "pass2y": 0.470297,
+     "kmMedianDays": 688,
+     "medianDaysPassersOnly": 518,
+     "medianTradesPassersOnly": 25
+    },
+    "breaches": 0,
+    "dead": 0,
+    "worstDayPct": 2.39053,
+    "worstDrawdownPct": 14.3493,
+    "gapStress": {
+     "breaches": 0,
+     "worstDayPct": 4.57868,
+     "worstDrawdownPct": 18.7719
+    }
+   },
+   "mc": {
+    "tradesPerYear": 18.9187,
+    "meanR": 0.0952603,
+    "phase1Within1y": 0.24375,
+    "phase1Within2y": 0.57125,
+    "phase1MedianTrades": 21,
+    "dead2y": 0,
+    "phase2Within1y": 0.68725,
+    "phase1Within2y_edgeMinus1se": 0.41825,
+    "phase1Within2y_rawSlotMean": 0.68875
+   },
+   "vsH0": {
+    "diffRPerYear": -0.67025,
+    "ci90": [
+     -2.04415,
+     0.656157
+    ],
+    "p": 0.8032
+   }
+  },
+  "ANY": {
+   "picks": {
+    "2021": "H3-wild",
+    "2022": "H3-wild",
+    "2023": "H3-wild",
+    "2024": "H3-wild",
+    "2025": "H3-wild",
+    "2026": "H3-wild"
+   },
+   "trades": {
+    "n": 236,
+    "perYear": 40.2235,
+    "meanR": 0.0257221,
+    "win": 0.614407,
+    "pf": 1.08953,
+    "tNaive": 0.555312,
+    "ci90": [
+     -0.118349,
+     0.178214
+    ],
+    "srTrade": 0.0361477,
+    "sharpeAnn": 0.229256
+   },
+   "slot": {
+    "n": 107,
+    "perYear": 18.2369,
+    "meanR": 0.135067,
+    "rPerYear": 2.4632,
+    "sharpeAnnMonthly": 0.801719
+   },
+   "ftmo": {
+    "starts": 254,
+    "phase1": {
+     "pass1y": 0.515748,
+     "pass2y": 0.752475,
+     "kmMedianDays": 353,
+     "medianDaysPassersOnly": 282,
+     "medianTradesPassersOnly": 13
+    },
+    "funded": {
+     "pass1y": 0.0511811,
+     "pass2y": 0.420792,
+     "kmMedianDays": null,
+     "medianDaysPassersOnly": 522,
+     "medianTradesPassersOnly": 21
+    },
+    "breaches": 0,
+    "dead": 0,
+    "worstDayPct": 2.39053,
+    "worstDrawdownPct": 14.615,
+    "gapStress": {
+     "breaches": 0,
+     "worstDayPct": 4.57868,
+     "worstDrawdownPct": 19.0983
+    }
+   },
+   "mc": {
+    "tradesPerYear": 18.2369,
+    "meanR": 0.0257221,
+    "phase1Within1y": 0.142,
+    "phase1Within2y": 0.36075,
+    "phase1MedianTrades": 20,
+    "dead2y": 0.00025,
+    "phase2Within1y": 0.47525,
+    "phase1Within2y_edgeMinus1se": 0.2245,
+    "phase1Within2y_rawSlotMean": 0.64975
+   },
+   "vsH0": {
+    "diffRPerYear": -0.796125,
+    "ci90": [
+     -1.85013,
+     0.15362
+    ],
+    "p": 0.8976
+   }
+  }
+ },
+ "tieLuck": {
+  "H0": {
+   "orders": 25,
+   "rPerYear": {
+    "mean": 2.59654,
+    "min": 1.93411,
+    "max": 3.10965
+   },
+   "funded2y": {
+    "mean": 0.316863,
+    "min": 0.156863,
+    "max": 0.54902
+   }
+  },
+  "H1": {
+   "orders": 25,
+   "rPerYear": {
+    "mean": 2.11649,
+    "min": 1.40666,
+    "max": 2.8413
+   },
+   "funded2y": {
+    "mean": 0.137255,
+    "min": 0.0784314,
+    "max": 0.254902
+   }
+  },
+  "H2-1.25": {
+   "orders": 25,
+   "rPerYear": {
+    "mean": 1.16229,
+    "min": 0.410057,
+    "max": 1.91458
+   },
+   "funded2y": {
+    "mean": 0.15451,
+    "min": 0,
+    "max": 0.392157
+   }
+  },
+  "H2-1.35": {
+   "orders": 25,
+   "rPerYear": {
+    "mean": 2.05818,
+    "min": 0.60929,
+    "max": 3.74169
+   },
+   "funded2y": {
+    "mean": 0.18902,
+    "min": 0.0588235,
+    "max": 0.411765
+   }
+  },
+  "H3-r20": {
+   "orders": 25,
+   "rPerYear": {
+    "mean": 2.67364,
+    "min": 1.39118,
+    "max": 3.37103
+   },
+   "funded2y": {
+    "mean": 0.255686,
+    "min": 0.0980392,
+    "max": 0.411765
+   }
+  },
+  "H3-r25": {
+   "orders": 25,
+   "rPerYear": {
+    "mean": 2.81017,
+    "min": 2.05231,
+    "max": 4.05151
+   },
+   "funded2y": {
+    "mean": 0.305882,
+    "min": 0.196078,
+    "max": 0.568627
+   }
+  },
+  "H3-dead": {
+   "orders": 25,
+   "rPerYear": {
+    "mean": 1.30231,
+    "min": 0.416458,
+    "max": 1.8841
+   },
+   "funded2y": {
+    "mean": 0.0917647,
+    "min": 0.0784314,
+    "max": 0.117647
+   }
+  },
+  "H3-wild": {
+   "orders": 25,
+   "rPerYear": {
+    "mean": 2.06966,
+    "min": 1.19079,
+    "max": 2.78715
+   },
+   "funded2y": {
+    "mean": 0.327059,
+    "min": 0.176471,
+    "max": 0.431373
+   }
+  },
+  "H3-band": {
+   "orders": 25,
+   "rPerYear": {
+    "mean": 0.58258,
+    "min": 0.0768421,
+    "max": 1.47344
+   },
+   "funded2y": {
+    "mean": 0.0423529,
+    "min": 0.0196078,
+    "max": 0.117647
+   }
+  },
+  "H5-m7": {
+   "orders": 25,
+   "rPerYear": {
+    "mean": 1.29011,
+    "min": 0.491685,
+    "max": 2.16894
+   },
+   "funded2y": {
+    "mean": 0.27451,
+    "min": 0.137255,
+    "max": 0.392157
+   }
+  },
+  "H5-m8": {
+   "orders": 25,
+   "rPerYear": {
+    "mean": 1.8719,
+    "min": 1.04713,
+    "max": 2.48786
+   },
+   "funded2y": {
+    "mean": 0.26902,
+    "min": 0.196078,
+    "max": 0.431373
+   }
+  },
+  "H5-2nd": {
+   "orders": 25,
+   "rPerYear": {
+    "mean": 1.36758,
+    "min": 0.29133,
+    "max": 2.26602
+   },
+   "funded2y": {
+    "mean": 0.156863,
+    "min": 0.0196078,
+    "max": 0.372549
+   }
+  }
+ },
+ "fastRules": {
+  "H0": {
+   "starts": 254,
+   "phase1": {
+    "pass1y": 0.720472,
+    "pass2y": 0.960396,
+    "kmMedianDays": 213,
+    "medianDaysPassersOnly": 210,
+    "medianTradesPassersOnly": 10
+   },
+   "funded": {
+    "pass1y": 0.405512,
+    "pass2y": 0.772277,
+    "kmMedianDays": 451,
+    "medianDaysPassersOnly": 375,
+    "medianTradesPassersOnly": 20
+   },
+   "breaches": 0,
+   "dead": 0,
+   "worstDayPct": 3.25829,
+   "worstDrawdownPct": 16.3205,
+   "gapStress": {
+    "breaches": 234,
+    "worstDayPct": 6.24999,
+    "worstDrawdownPct": 8.33223
+   }
+  },
+  "H1": {
+   "starts": 254,
+   "phase1": {
+    "pass1y": 0.484252,
+    "pass2y": 0.688119,
+    "kmMedianDays": 386,
+    "medianDaysPassersOnly": 256,
+    "medianTradesPassersOnly": 12
+   },
+   "funded": {
+    "pass1y": 0.181102,
+    "pass2y": 0.272277,
+    "kmMedianDays": 1057,
+    "medianDaysPassersOnly": 582,
+    "medianTradesPassersOnly": 34
+   },
+   "breaches": 0,
+   "dead": 0,
+   "worstDayPct": 3.25829,
+   "worstDrawdownPct": 16.771,
+   "gapStress": {
+    "breaches": 248,
+    "worstDayPct": 6.18462,
+    "worstDrawdownPct": 7.72255
+   }
+  },
+  "H1-last": {
+   "starts": 254,
+   "phase1": {
+    "pass1y": 0.515748,
+    "pass2y": 0.792079,
+    "kmMedianDays": 351,
+    "medianDaysPassersOnly": 263,
+    "medianTradesPassersOnly": 13
+   },
+   "funded": {
+    "pass1y": 0.181102,
+    "pass2y": 0.321782,
+    "kmMedianDays": 889,
+    "medianDaysPassersOnly": 646,
+    "medianTradesPassersOnly": 37
+   },
+   "breaches": 0,
+   "dead": 0,
+   "worstDayPct": 3.25829,
+   "worstDrawdownPct": 16.771,
+   "gapStress": {
+    "breaches": 248,
+    "worstDayPct": 6.18462,
+    "worstDrawdownPct": 7.72255
+   }
+  },
+  "H2-1.25": {
+   "starts": 254,
+   "phase1": {
+    "pass1y": 0.452756,
+    "pass2y": 0.752475,
+    "kmMedianDays": 396,
+    "medianDaysPassersOnly": 296,
+    "medianTradesPassersOnly": 20
+   },
+   "funded": {
+    "pass1y": 0.169291,
+    "pass2y": 0.59901,
+    "kmMedianDays": 606,
+    "medianDaysPassersOnly": 465,
+    "medianTradesPassersOnly": 34
+   },
+   "breaches": 0,
+   "dead": 0,
+   "worstDayPct": 3.31517,
+   "worstDrawdownPct": 16.8349,
+   "gapStress": {
+    "breaches": 250,
+    "worstDayPct": 6.24853,
+    "worstDrawdownPct": 7.83215
+   }
+  },
+  "H2-1.35": {
+   "starts": 254,
+   "phase1": {
+    "pass1y": 0.566929,
+    "pass2y": 0.935644,
+    "kmMedianDays": 291,
+    "medianDaysPassersOnly": 277,
+    "medianTradesPassersOnly": 17
+   },
+   "funded": {
+    "pass1y": 0.255906,
+    "pass2y": 0.450495,
+    "kmMedianDays": 703,
+    "medianDaysPassersOnly": 683,
+    "medianTradesPassersOnly": 44
+   },
+   "breaches": 0,
+   "dead": 0,
+   "worstDayPct": 3.21115,
+   "worstDrawdownPct": 15.1203,
+   "gapStress": {
+    "breaches": 253,
+    "worstDayPct": 6.20954,
+    "worstDrawdownPct": 8.50563
+   }
+  },
+  "H3-r20": {
+   "starts": 254,
+   "phase1": {
+    "pass1y": 0.555118,
+    "pass2y": 0.722772,
+    "kmMedianDays": 234,
+    "medianDaysPassersOnly": 233,
+    "medianTradesPassersOnly": 16
+   },
+   "funded": {
+    "pass1y": 0.334646,
+    "pass2y": 0.391089,
+    "kmMedianDays": 736,
+    "medianDaysPassersOnly": 729,
+    "medianTradesPassersOnly": 51
+   },
+   "breaches": 0,
+   "dead": 0,
+   "worstDayPct": 3.22972,
+   "worstDrawdownPct": 15.9514,
+   "gapStress": {
+    "breaches": 250,
+    "worstDayPct": 6.15985,
+    "worstDrawdownPct": 7.72255
+   }
+  },
+  "H3-r25": {
+   "starts": 254,
+   "phase1": {
+    "pass1y": 0.673228,
+    "pass2y": 0.970297,
+    "kmMedianDays": 212,
+    "medianDaysPassersOnly": 212,
+    "medianTradesPassersOnly": 10
+   },
+   "funded": {
+    "pass1y": 0.476378,
+    "pass2y": 0.762376,
+    "kmMedianDays": 449,
+    "medianDaysPassersOnly": 358,
+    "medianTradesPassersOnly": 19
+   },
+   "breaches": 0,
+   "dead": 0,
+   "worstDayPct": 3.25829,
+   "worstDrawdownPct": 16.3954,
+   "gapStress": {
+    "breaches": 233,
+    "worstDayPct": 6.24999,
+    "worstDrawdownPct": 7.72255
+   }
+  },
+  "H3-dead": {
+   "starts": 254,
+   "phase1": {
+    "pass1y": 0.515748,
+    "pass2y": 0.851485,
+    "kmMedianDays": 358,
+    "medianDaysPassersOnly": 358,
+    "medianTradesPassersOnly": 12
+   },
+   "funded": {
+    "pass1y": 0.0826772,
+    "pass2y": 0.153465,
+    "kmMedianDays": 1092,
+    "medianDaysPassersOnly": 1051,
+    "medianTradesPassersOnly": 42
+   },
+   "breaches": 0,
+   "dead": 0,
+   "worstDayPct": 3.24362,
+   "worstDrawdownPct": 14.7724,
+   "gapStress": {
+    "breaches": 248,
+    "worstDayPct": 6.2379,
+    "worstDrawdownPct": 7.54395
+   }
+  },
+  "H3-wild": {
+   "starts": 254,
+   "phase1": {
+    "pass1y": 0.622047,
+    "pass2y": 0.762376,
+    "kmMedianDays": 281,
+    "medianDaysPassersOnly": 224,
+    "medianTradesPassersOnly": 10
+   },
+   "funded": {
+    "pass1y": 0.377953,
+    "pass2y": 0.727723,
+    "kmMedianDays": 437,
+    "medianDaysPassersOnly": 347,
+    "medianTradesPassersOnly": 16
+   },
+   "breaches": 0,
+   "dead": 0,
+   "worstDayPct": 3.25829,
+   "worstDrawdownPct": 17.0509,
+   "gapStress": {
+    "breaches": 228,
+    "worstDayPct": 6.24999,
+    "worstDrawdownPct": 8.33223
+   }
+  },
+  "H3-band": {
+   "starts": 254,
+   "phase1": {
+    "pass1y": 0.30315,
+    "pass2y": 0.40099,
+    "kmMedianDays": 547,
+    "medianDaysPassersOnly": 388,
+    "medianTradesPassersOnly": 13
+   },
+   "funded": {
+    "pass1y": 0.015748,
+    "pass2y": 0.158416,
+    "kmMedianDays": null,
+    "medianDaysPassersOnly": 520,
+    "medianTradesPassersOnly": 18
+   },
+   "breaches": 0,
+   "dead": 0,
+   "worstDayPct": 3.24362,
+   "worstDrawdownPct": 15.7854,
+   "gapStress": {
+    "breaches": 250,
+    "worstDayPct": 6.2379,
+    "worstDrawdownPct": 7.54395
+   }
+  },
+  "H4-z": {
+   "starts": 254,
+   "phase1": {
+    "pass1y": 0.629921,
+    "pass2y": 0.752475,
+    "kmMedianDays": 249,
+    "medianDaysPassersOnly": 220,
+    "medianTradesPassersOnly": 10
+   },
+   "funded": {
+    "pass1y": 0.318898,
+    "pass2y": 0.376238,
+    "kmMedianDays": null,
+    "medianDaysPassersOnly": 308,
+    "medianTradesPassersOnly": 15
+   },
+   "breaches": 0,
+   "dead": 0,
+   "worstDayPct": 3.25829,
+   "worstDrawdownPct": 17.9596,
+   "gapStress": {
+    "breaches": 241,
+    "worstDayPct": 6.24999,
+    "worstDrawdownPct": 8.33223
+   }
+  },
+  "H4-regime": {
+   "starts": 254,
+   "phase1": {
+    "pass1y": 0.685039,
+    "pass2y": 0.826733,
+    "kmMedianDays": 233,
+    "medianDaysPassersOnly": 207,
+    "medianTradesPassersOnly": 10
+   },
+   "funded": {
+    "pass1y": 0.397638,
+    "pass2y": 0.707921,
+    "kmMedianDays": 470,
+    "medianDaysPassersOnly": 346,
+    "medianTradesPassersOnly": 18
+   },
+   "breaches": 0,
+   "dead": 0,
+   "worstDayPct": 3.25829,
+   "worstDrawdownPct": 17.9855,
+   "gapStress": {
+    "breaches": 239,
+    "worstDayPct": 6.24999,
+    "worstDrawdownPct": 8.33223
+   }
+  },
+  "H4-list": {
+   "starts": 254,
+   "phase1": {
+    "pass1y": 0.625984,
+    "pass2y": 0.821782,
+    "kmMedianDays": 259,
+    "medianDaysPassersOnly": 247,
+    "medianTradesPassersOnly": 12
+   },
+   "funded": {
+    "pass1y": 0.295276,
+    "pass2y": 0.311881,
+    "kmMedianDays": 1201,
+    "medianDaysPassersOnly": 375,
+    "medianTradesPassersOnly": 21
+   },
+   "breaches": 0,
+   "dead": 0,
+   "worstDayPct": 3.25829,
+   "worstDrawdownPct": 16.3205,
+   "gapStress": {
+    "breaches": 240,
+    "worstDayPct": 6.24999,
+    "worstDrawdownPct": 8.33223
+   }
+  },
+  "H5-m7": {
+   "starts": 254,
+   "phase1": {
+    "pass1y": 0.574803,
+    "pass2y": 0.806931,
+    "kmMedianDays": 337,
+    "medianDaysPassersOnly": 275,
+    "medianTradesPassersOnly": 12
+   },
+   "funded": {
+    "pass1y": 0.137795,
+    "pass2y": 0.485149,
+    "kmMedianDays": null,
+    "medianDaysPassersOnly": 430,
+    "medianTradesPassersOnly": 19
+   },
+   "breaches": 0,
+   "dead": 0,
+   "worstDayPct": 3.25829,
+   "worstDrawdownPct": 17.8589,
+   "gapStress": {
+    "breaches": 244,
+    "worstDayPct": 6.20575,
+    "worstDrawdownPct": 8.16598
+   }
+  },
+  "H5-m8": {
+   "starts": 254,
+   "phase1": {
+    "pass1y": 0.566929,
+    "pass2y": 0.658416,
+    "kmMedianDays": 290,
+    "medianDaysPassersOnly": 241,
+    "medianTradesPassersOnly": 11
+   },
+   "funded": {
+    "pass1y": 0.173228,
+    "pass2y": 0.410891,
+    "kmMedianDays": 708,
+    "medianDaysPassersOnly": 399,
+    "medianTradesPassersOnly": 19
+   },
+   "breaches": 0,
+   "dead": 0,
+   "worstDayPct": 3.25829,
+   "worstDrawdownPct": 17.6167,
+   "gapStress": {
+    "breaches": 244,
+    "worstDayPct": 6.20575,
+    "worstDrawdownPct": 8.16598
+   }
+  },
+  "H5-2nd": {
+   "starts": 254,
+   "phase1": {
+    "pass1y": 0.562992,
+    "pass2y": 0.80198,
+    "kmMedianDays": 325,
+    "medianDaysPassersOnly": 262,
+    "medianTradesPassersOnly": 18
+   },
+   "funded": {
+    "pass1y": 0.185039,
+    "pass2y": 0.549505,
+    "kmMedianDays": 745,
+    "medianDaysPassersOnly": 415,
+    "medianTradesPassersOnly": 26
+   },
+   "breaches": 0,
+   "dead": 0,
+   "worstDayPct": 3.21094,
+   "worstDrawdownPct": 16.6774,
+   "gapStress": {
+    "breaches": 237,
+    "worstDayPct": 6.20954,
+    "worstDrawdownPct": 7.72255
+   }
+  }
+ },
+ "freshCosts": {
+  "mandate": {
+   "fresh8": {
+    "n": 106,
+    "perYear": 16.6379,
+    "meanR": -0.0236874,
+    "win": 0.622642,
+    "pf": 0.918416,
+    "tNaive": -0.36526,
+    "ci90": [
+     -0.140699,
+     0.0983506
+    ],
+    "srTrade": -0.0354772,
+    "sharpeAnn": -0.14471
+   },
+   "all28Slot": {
+    "n": 136,
+    "perYear": 23.1797,
+    "meanR": 0.0854054,
+    "rPerYear": 1.97967,
+    "sharpeAnnMonthly": 0.544059
+   },
+   "all28Ftmo": {
+    "starts": 254,
+    "phase1": {
+     "pass1y": 0.370079,
+     "pass2y": 0.589109,
+     "kmMedianDays": 539,
+     "medianDaysPassersOnly": 485,
+     "medianTradesPassersOnly": 29
+    },
+    "funded": {
+     "pass1y": 0.0866142,
+     "pass2y": 0.173267,
+     "kmMedianDays": 1274,
+     "medianDaysPassersOnly": 1190,
+     "medianTradesPassersOnly": 75
+    },
+    "breaches": 0,
+    "dead": 0,
+    "worstDayPct": 2.39053,
+    "worstDrawdownPct": 14.5025,
+    "gapStress": {
+     "breaches": 0,
+     "worstDayPct": 4.54217,
+     "worstDrawdownPct": 18.5171
+    }
+   }
+  },
+  "sealed": {
+   "fresh8": {
+    "n": 106,
+    "perYear": 16.6379,
+    "meanR": -0.0231558,
+    "win": 0.622642,
+    "pf": 0.920162,
+    "tNaive": -0.357043,
+    "ci90": [
+     -0.140271,
+     0.0988496
+    ],
+    "srTrade": -0.0346791,
+    "sharpeAnn": -0.141455
+   },
+   "all28Slot": {
+    "n": 136,
+    "perYear": 23.1797,
+    "meanR": 0.0936779,
+    "rPerYear": 2.17142,
+    "sharpeAnnMonthly": 0.611303
+   },
+   "all28Ftmo": {
+    "starts": 254,
+    "phase1": {
+     "pass1y": 0.370079,
+     "pass2y": 0.628713,
+     "kmMedianDays": 520,
+     "medianDaysPassersOnly": 485,
+     "medianTradesPassersOnly": 29
+    },
+    "funded": {
+     "pass1y": 0.0866142,
+     "pass2y": 0.178218,
+     "kmMedianDays": 1277,
+     "medianDaysPassersOnly": 1226,
+     "medianTradesPassersOnly": 76
+    },
+    "breaches": 0,
+    "dead": 0,
+    "worstDayPct": 2.39053,
+    "worstDrawdownPct": 14.3379,
+    "gapStress": {
+     "breaches": 0,
+     "worstDayPct": 4.54217,
+     "worstDrawdownPct": 18.5066
+    }
+   }
+  },
+  "strict": {
+   "fresh8": {
+    "n": 106,
+    "perYear": 16.6379,
+    "meanR": -0.0242759,
+    "win": 0.622642,
+    "pf": 0.916453,
+    "tNaive": -0.374271,
+    "ci90": [
+     -0.141314,
+     0.0977526
+    ],
+    "srTrade": -0.0363524,
+    "sharpeAnn": -0.14828
+   },
+   "all28Slot": {
+    "n": 136,
+    "perYear": 23.1797,
+    "meanR": 0.0983832,
+    "rPerYear": 2.28049,
+    "sharpeAnnMonthly": 0.64032
+   },
+   "all28Ftmo": {
+    "starts": 254,
+    "phase1": {
+     "pass1y": 0.374016,
+     "pass2y": 0.668317,
+     "kmMedianDays": 499,
+     "medianDaysPassersOnly": 470,
+     "medianTradesPassersOnly": 26
+    },
+    "funded": {
+     "pass1y": 0.0866142,
+     "pass2y": 0.178218,
+     "kmMedianDays": 1246,
+     "medianDaysPassersOnly": 1169,
+     "medianTradesPassersOnly": 72
+    },
+    "breaches": 0,
+    "dead": 0,
+    "worstDayPct": 2.39053,
+    "worstDrawdownPct": 14.3379,
+    "gapStress": {
+     "breaches": 0,
+     "worstDayPct": 4.54217,
+     "worstDrawdownPct": 18.5068
+    }
+   }
+  }
+ },
+ "freshPairs": [
+  {
+   "sym": "EURNZD",
+   "costPips": 1.8,
+   "n": 6,
+   "meanR": 0.0595937
+  },
+  {
+   "sym": "GBPCAD",
+   "costPips": 1.6,
+   "n": 15,
+   "meanR": 0.355894
+  },
+  {
+   "sym": "GBPNZD",
+   "costPips": 1.8,
+   "n": 15,
+   "meanR": -0.0893425
+  },
+  {
+   "sym": "AUDCAD",
+   "costPips": 1.4,
+   "n": 13,
+   "meanR": 0.061878
+  },
+  {
+   "sym": "AUDCHF",
+   "costPips": 1.4,
+   "n": 17,
+   "meanR": -0.145199
+  },
+  {
+   "sym": "NZDCAD",
+   "costPips": 1.4,
+   "n": 16,
+   "meanR": -0.0440995
+  },
+  {
+   "sym": "NZDCHF",
+   "costPips": 1.4,
+   "n": 13,
+   "meanR": -0.164902
+  },
+  {
+   "sym": "CADCHF",
+   "costPips": 1.4,
+   "n": 11,
+   "meanR": -0.213947
+  }
+ ],
+ "forwardAfterEnd": {
+  "from": "2026-11-13",
+  "to": "2026-12-02",
+  "closedTrades": 0,
+  "sumR": 0
+ }
+}

@@ -1,0 +1,1480 @@
+{
+ "strategy": "C1 = DEFAULT_PARAMS, unmodified",
+ "params": {
+  "lb1": 20,
+  "lb2": 60,
+  "lb3": 120,
+  "volLen": 60,
+  "regimeThr": 0.3,
+  "meanLen": 10,
+  "zIn": 1.5,
+  "atrLen": 20,
+  "stopAtr": 2,
+  "exitLen": 7,
+  "maxBars": 10,
+  "costPips": 0.6,
+  "btStart": "2004-01-01"
+ },
+ "costs": {
+  "spreadCommissionPipsPerSide": {
+   "EURNZD": 1.8,
+   "GBPNZD": 2.4,
+   "GBPCAD": 1.6,
+   "AUDCAD": 1.2,
+   "AUDCHF": 1.2,
+   "NZDCAD": 1.4,
+   "NZDCHF": 1.4,
+   "CADCHF": 1.4,
+   "EURUSD": 0.6,
+   "USDJPY": 0.6,
+   "GBPUSD": 0.8,
+   "AUDUSD": 0.8,
+   "USDCAD": 0.8,
+   "USDCHF": 0.8,
+   "NZDUSD": 0.8,
+   "EURJPY": 0.9,
+   "EURGBP": 0.9,
+   "GBPJPY": 1.2,
+   "EURCHF": 1,
+   "EURAUD": 1.2,
+   "EURCAD": 1.2,
+   "AUDJPY": 1,
+   "CADJPY": 1.2,
+   "GBPCHF": 1.4,
+   "GBPAUD": 1.6,
+   "AUDNZD": 1.4,
+   "CHFJPY": 1.4,
+   "NZDJPY": 1.2
+  },
+  "swapPipsPerNight": 0.5,
+  "stopSlippagePips": 0.5,
+  "source": "protocol.json; the 8 fresh pairs from protocol-round3.json"
+ },
+ "account": {
+  "acctSize": 10000,
+  "kCush": 0.25,
+  "capPct": 0.022,
+  "safetyPct": 0.0015,
+  "maxOpen": 1,
+  "currencyRule": true,
+  "lotUnits": 100000,
+  "lotStep": 0.01,
+  "maxLossPct": 10,
+  "dayLossPct": 5,
+  "phases": [
+   10,
+   5
+  ],
+  "passTpBufPct": 0.0005,
+  "dayLossBase": "balance",
+  "heatCapPct": 0.02204545454545454,
+  "gapAwareSizing": true
+ },
+ "evaluationMs": 74057.92658300001,
+ "results": {
+  "core10": {
+   "data": {
+    "file": "bars.json",
+    "sha256": "9d8a0cfafaa42111445df2f977c04e0caddfa87c4c0defee08d71c7f716b5354",
+    "symbols": [
+     "EURUSD",
+     "GBPUSD",
+     "USDJPY",
+     "AUDUSD",
+     "USDCAD",
+     "USDCHF",
+     "NZDUSD",
+     "EURJPY",
+     "GBPJPY",
+     "EURGBP"
+    ],
+    "firstBar": "2012-11-15",
+    "lastBar": "2026-11-13"
+   },
+   "trades": {
+    "n": 328,
+    "winPct": 60.97560975609756,
+    "expR": 0.06896763731187569,
+    "sdR": 0.7363586619144544,
+    "tStat": 1.6962617545713468,
+    "profitFactor": 1.2634055873119345,
+    "sumR": 22.621385038295227,
+    "maxDrawdownR": 11.153168884948748,
+    "tradesPerYear": 24.479362484675114,
+    "sharpeDaily": 0.39408637496601995,
+    "sharpePerTrade": 0.46339996857258975,
+    "firstEntry": "2013-06-04",
+    "lastExit": "2026-10-28"
+   },
+   "rolling": {
+    "starts": 150,
+    "firstStart": "2013-06-01",
+    "lastStart": "2025-11-01",
+    "phase1": {
+     "passRate": 0.9466666666666667,
+     "stillOpenRate": 0.05333333333333334,
+     "within1y": {
+      "rate": 0.11333333333333333,
+      "hits": 17,
+      "starts": 150
+     },
+     "within2y": {
+      "rate": 0.2608695652173913,
+      "hits": 36,
+      "starts": 138
+     },
+     "within3y": {
+      "rate": 0.4603174603174603,
+      "hits": 58,
+      "starts": 126
+     },
+     "medianDaysToPass": 978,
+     "meanDaysToPass": 1203.894366197183,
+     "medianTradesToPass": 40,
+     "meanTradesToPass": 44.09154929577465,
+     "breachDailyRate": 0,
+     "breachTotalRate": 0,
+     "deadBufferRate": 0
+    },
+    "phase1And2": {
+     "fundedRate": 0.7533333333333333,
+     "within1y": {
+      "rate": 0.006666666666666667,
+      "hits": 1,
+      "starts": 150
+     },
+     "within2y": {
+      "rate": 0.06521739130434782,
+      "hits": 9,
+      "starts": 138
+     },
+     "within3y": {
+      "rate": 0.15873015873015872,
+      "hits": 20,
+      "starts": 126
+     },
+     "breachRate": 0
+    },
+    "maxDailyDrawdownPct": 2.355526301922273,
+    "maxTotalDrawdownPct": 13.225443757085014,
+    "worstDay": {
+     "date": "2025-12-10",
+     "pctOfAccount": 2.355526301922273,
+     "start": "2023-08-01",
+     "trade": {
+      "sym": "NZDUSD",
+      "side": -1,
+      "entryDate": "2025-11-28",
+      "exitDate": "2025-12-10",
+      "reason": "stop",
+      "modelR": -1.0850328266954736
+     }
+    }
+   },
+   "rollingGapStress1R": {
+    "starts": 150,
+    "firstStart": "2013-06-01",
+    "lastStart": "2025-11-01",
+    "phase1": {
+     "passRate": 0.13333333333333333,
+     "stillOpenRate": 0.06666666666666667,
+     "within1y": {
+      "rate": 0.07333333333333333,
+      "hits": 11,
+      "starts": 150
+     },
+     "within2y": {
+      "rate": 0.08695652173913043,
+      "hits": 12,
+      "starts": 138
+     },
+     "within3y": {
+      "rate": 0.07936507936507936,
+      "hits": 10,
+      "starts": 126
+     },
+     "medianDaysToPass": 365,
+     "meanDaysToPass": 401.5,
+     "medianTradesToPass": 15,
+     "meanTradesToPass": 13.95,
+     "breachDailyRate": 0,
+     "breachTotalRate": 0,
+     "deadBufferRate": 0.8
+    },
+    "phase1And2": {
+     "fundedRate": 0.03333333333333333,
+     "within1y": {
+      "rate": 0.006666666666666667,
+      "hits": 1,
+      "starts": 150
+     },
+     "within2y": {
+      "rate": 0.036231884057971016,
+      "hits": 5,
+      "starts": 138
+     },
+     "within3y": {
+      "rate": 0.015873015873015872,
+      "hits": 2,
+      "starts": 126
+     },
+     "breachRate": 0
+    },
+    "maxDailyDrawdownPct": 4.526452603844555,
+    "maxTotalDrawdownPct": 18.85083541542792,
+    "worstDay": {
+     "date": "2025-12-10",
+     "pctOfAccount": 4.526452603844555,
+     "start": "2025-06-01",
+     "trade": {
+      "sym": "NZDUSD",
+      "side": -1,
+      "entryDate": "2025-11-28",
+      "exitDate": "2025-12-10",
+      "reason": "stop",
+      "modelR": -1.0850328266954736
+     }
+    }
+   },
+   "rollingWithoutCostPriority": {
+    "starts": 150,
+    "firstStart": "2013-06-01",
+    "lastStart": "2025-11-01",
+    "phase1": {
+     "passRate": 0.9666666666666667,
+     "stillOpenRate": 0.03333333333333333,
+     "within1y": {
+      "rate": 0.10666666666666667,
+      "hits": 16,
+      "starts": 150
+     },
+     "within2y": {
+      "rate": 0.2391304347826087,
+      "hits": 33,
+      "starts": 138
+     },
+     "within3y": {
+      "rate": 0.42063492063492064,
+      "hits": 53,
+      "starts": 126
+     },
+     "medianDaysToPass": 1028,
+     "meanDaysToPass": 1193.9172413793103,
+     "medianTradesToPass": 40,
+     "meanTradesToPass": 43.43448275862069,
+     "breachDailyRate": 0,
+     "breachTotalRate": 0,
+     "deadBufferRate": 0
+    },
+    "phase1And2": {
+     "fundedRate": 0.8533333333333334,
+     "within1y": {
+      "rate": 0.006666666666666667,
+      "hits": 1,
+      "starts": 150
+     },
+     "within2y": {
+      "rate": 0.06521739130434782,
+      "hits": 9,
+      "starts": 138
+     },
+     "within3y": {
+      "rate": 0.12698412698412698,
+      "hits": 16,
+      "starts": 126
+     },
+     "breachRate": 0
+    },
+    "maxDailyDrawdownPct": 2.355526301922273,
+    "maxTotalDrawdownPct": 13.072618028332254,
+    "worstDay": {
+     "date": "2025-12-10",
+     "pctOfAccount": 2.355526301922273,
+     "start": "2013-06-01",
+     "trade": {
+      "sym": "NZDUSD",
+      "side": -1,
+      "entryDate": "2025-11-28",
+      "exitDate": "2025-12-10",
+      "reason": "stop",
+      "modelR": -1.0850328266954736
+     }
+    }
+   },
+   "monteCarlo": {
+    "paths": 5000,
+    "block": 8,
+    "seed": 20261113,
+    "poolSize": 186,
+    "tradesPerYear": 14,
+    "horizon1y": {
+     "pPass": 0.11,
+     "pDead": 0,
+     "pOpen": 0.89,
+     "medTradesToPass": 11,
+     "medYearsToPass": 0.7857142857142857,
+     "meanFinal": 10194.575640430141,
+     "horizonTrades": 14
+    },
+    "horizon2y": {
+     "pPass": 0.3692,
+     "pDead": 0.0052,
+     "pOpen": 0.6256,
+     "medTradesToPass": 18,
+     "medYearsToPass": 1.2857142857142858,
+     "meanFinal": 10335.309562895924,
+     "horizonTrades": 28
+    },
+    "horizon3y": {
+     "pPass": 0.4966,
+     "pDead": 0.0164,
+     "pOpen": 0.487,
+     "medTradesToPass": 21,
+     "medYearsToPass": 1.5,
+     "meanFinal": 10421.870260861246,
+     "horizonTrades": 42
+    },
+    "edgeSensitivity2y": {
+     "seOfMeanR": 0.04065860538682259,
+     "zeroEdge": 0.1994,
+     "minus1Se": 0.2688,
+     "plus1Se": 0.4756
+    },
+    "configAccount2y": {
+     "pPass": 0,
+     "pDead": 0.3592,
+     "pOpen": 0.6408,
+     "medTradesToPass": null,
+     "medYearsToPass": null,
+     "meanFinal": 9154.040479257172,
+     "horizonTrades": 28
+    }
+   }
+  },
+  "holdout10": {
+   "data": {
+    "file": "bars-holdout.json",
+    "sha256": "d61cf87d955c1110c11d091c3c3ad64ed8734dda0a15f58a26ee401dca7dc0a2",
+    "symbols": [
+     "EURCHF",
+     "EURAUD",
+     "EURCAD",
+     "GBPCHF",
+     "GBPAUD",
+     "AUDNZD",
+     "AUDJPY",
+     "CADJPY",
+     "CHFJPY",
+     "NZDJPY"
+    ],
+    "firstBar": "2012-10-30",
+    "lastBar": "2026-11-13"
+   },
+   "trades": {
+    "n": 188,
+    "winPct": 64.36170212765957,
+    "expR": 0.07335442720945304,
+    "sdR": 0.7317859139847449,
+    "tStat": 1.3744255163915438,
+    "profitFactor": 1.277934702065838,
+    "sumR": 13.79063231537717,
+    "maxDrawdownR": 12.845143409850508,
+    "tradesPerYear": 15.444669365721996,
+    "sharpeDaily": 0.3523278502246533,
+    "sharpePerTrade": 0.3939413713667781,
+    "firstEntry": "2014-09-11",
+    "lastExit": "2026-11-13"
+   },
+   "rolling": {
+    "starts": 66,
+    "firstStart": "2020-06-01",
+    "lastStart": "2025-11-01",
+    "phase1": {
+     "passRate": 0.7272727272727273,
+     "stillOpenRate": 0.2727272727272727,
+     "within1y": {
+      "rate": 0.21212121212121213,
+      "hits": 14,
+      "starts": 66
+     },
+     "within2y": {
+      "rate": 0.4444444444444444,
+      "hits": 24,
+      "starts": 54
+     },
+     "within3y": {
+      "rate": 0.6666666666666666,
+      "hits": 28,
+      "starts": 42
+     },
+     "medianDaysToPass": 529,
+     "meanDaysToPass": 602.2083333333334,
+     "medianTradesToPass": 21,
+     "meanTradesToPass": 24.083333333333332,
+     "breachDailyRate": 0,
+     "breachTotalRate": 0,
+     "deadBufferRate": 0
+    },
+    "phase1And2": {
+     "fundedRate": 0.21212121212121213,
+     "within1y": {
+      "rate": 0,
+      "hits": 0,
+      "starts": 66
+     },
+     "within2y": {
+      "rate": 0.07407407407407407,
+      "hits": 4,
+      "starts": 54
+     },
+     "within3y": {
+      "rate": 0.16666666666666666,
+      "hits": 7,
+      "starts": 42
+     },
+     "breachRate": 0
+    },
+    "maxDailyDrawdownPct": 2.3513432041139457,
+    "maxTotalDrawdownPct": 10.972855210995368,
+    "worstDay": {
+     "date": "2024-06-28",
+     "pctOfAccount": 2.3513432041139457,
+     "start": "2022-06-01",
+     "trade": {
+      "sym": "AUDNZD",
+      "side": -1,
+      "entryDate": "2024-06-20",
+      "exitDate": "2024-06-28",
+      "reason": "stop",
+      "modelR": -1.113437028043153
+     }
+    }
+   },
+   "rollingGapStress1R": {
+    "starts": 66,
+    "firstStart": "2020-06-01",
+    "lastStart": "2025-11-01",
+    "phase1": {
+     "passRate": 0.21212121212121213,
+     "stillOpenRate": 0.10606060606060606,
+     "within1y": {
+      "rate": 0.12121212121212122,
+      "hits": 8,
+      "starts": 66
+     },
+     "within2y": {
+      "rate": 0.12962962962962962,
+      "hits": 7,
+      "starts": 54
+     },
+     "within3y": {
+      "rate": 0.11904761904761904,
+      "hits": 5,
+      "starts": 42
+     },
+     "medianDaysToPass": 323,
+     "meanDaysToPass": 367.35714285714283,
+     "medianTradesToPass": 11,
+     "meanTradesToPass": 13.071428571428571,
+     "breachDailyRate": 0,
+     "breachTotalRate": 0,
+     "deadBufferRate": 0.6818181818181818
+    },
+    "phase1And2": {
+     "fundedRate": 0,
+     "within1y": {
+      "rate": 0,
+      "hits": 0,
+      "starts": 66
+     },
+     "within2y": {
+      "rate": 0,
+      "hits": 0,
+      "starts": 54
+     },
+     "within3y": {
+      "rate": 0,
+      "hits": 0,
+      "starts": 42
+     },
+     "breachRate": 0
+    },
+    "maxDailyDrawdownPct": 4.465875783005449,
+    "maxTotalDrawdownPct": 19.220004325465506,
+    "worstDay": {
+     "date": "2023-12-08",
+     "pctOfAccount": 4.465875783005449,
+     "start": "2023-08-01",
+     "trade": {
+      "sym": "EURCAD",
+      "side": 1,
+      "entryDate": "2023-12-01",
+      "exitDate": "2023-12-08",
+      "reason": "stop",
+      "modelR": -1.035422633266917
+     }
+    }
+   },
+   "rollingWithoutCostPriority": {
+    "starts": 66,
+    "firstStart": "2020-06-01",
+    "lastStart": "2025-11-01",
+    "phase1": {
+     "passRate": 0.45454545454545453,
+     "stillOpenRate": 0.5,
+     "within1y": {
+      "rate": 0.21212121212121213,
+      "hits": 14,
+      "starts": 66
+     },
+     "within2y": {
+      "rate": 0.37037037037037035,
+      "hits": 20,
+      "starts": 54
+     },
+     "within3y": {
+      "rate": 0.38095238095238093,
+      "hits": 16,
+      "starts": 42
+     },
+     "medianDaysToPass": 384,
+     "meanDaysToPass": 393.93333333333334,
+     "medianTradesToPass": 12,
+     "meanTradesToPass": 14.3,
+     "breachDailyRate": 0,
+     "breachTotalRate": 0,
+     "deadBufferRate": 0.045454545454545456
+    },
+    "phase1And2": {
+     "fundedRate": 0.07575757575757576,
+     "within1y": {
+      "rate": 0,
+      "hits": 0,
+      "starts": 66
+     },
+     "within2y": {
+      "rate": 0.09259259259259259,
+      "hits": 5,
+      "starts": 54
+     },
+     "within3y": {
+      "rate": 0.11904761904761904,
+      "hits": 5,
+      "starts": 42
+     },
+     "breachRate": 0
+    },
+    "maxDailyDrawdownPct": 2.3513432041139457,
+    "maxTotalDrawdownPct": 16.01193595359304,
+    "worstDay": {
+     "date": "2024-06-28",
+     "pctOfAccount": 2.3513432041139457,
+     "start": "2021-08-01",
+     "trade": {
+      "sym": "AUDNZD",
+      "side": -1,
+      "entryDate": "2024-06-20",
+      "exitDate": "2024-06-28",
+      "reason": "stop",
+      "modelR": -1.113437028043153
+     }
+    }
+   },
+   "monteCarlo": {
+    "paths": 5000,
+    "block": 8,
+    "seed": 20261113,
+    "poolSize": 119,
+    "tradesPerYear": 16.2,
+    "horizon1y": {
+     "pPass": 0.1792,
+     "pDead": 0,
+     "pOpen": 0.8208,
+     "medTradesToPass": 12,
+     "medYearsToPass": 0.7407407407407408,
+     "meanFinal": 10230.838719549694,
+     "horizonTrades": 16
+    },
+    "horizon2y": {
+     "pPass": 0.4022,
+     "pDead": 0.0006,
+     "pOpen": 0.5972,
+     "medTradesToPass": 18,
+     "medYearsToPass": 1.1111111111111112,
+     "meanFinal": 10383.642910820536,
+     "horizonTrades": 32
+    },
+    "horizon3y": {
+     "pPass": 0.536,
+     "pDead": 0.0068,
+     "pOpen": 0.4572,
+     "medTradesToPass": 22,
+     "medYearsToPass": 1.3580246913580247,
+     "meanFinal": 10477.246846252448,
+     "horizonTrades": 49
+    },
+    "edgeSensitivity2y": {
+     "seOfMeanR": 0.05337097306083191,
+     "zeroEdge": 0.2244,
+     "minus1Se": 0.2724,
+     "plus1Se": 0.5544
+    },
+    "configAccount2y": {
+     "pPass": 0.0008,
+     "pDead": 0.345,
+     "pOpen": 0.6542,
+     "medTradesToPass": 31,
+     "medYearsToPass": 1.9135802469135803,
+     "meanFinal": 9157.849574793217,
+     "horizonTrades": 32
+    }
+   }
+  },
+  "live20": {
+   "data": {
+    "file": "bars-20live.json",
+    "sha256": "8ff4fa14594d977bd15c1a4443c063023066b7d08d92cba192d83c751bdd4e68",
+    "symbols": [
+     "EURUSD",
+     "GBPUSD",
+     "USDJPY",
+     "AUDUSD",
+     "USDCAD",
+     "USDCHF",
+     "NZDUSD",
+     "EURJPY",
+     "GBPJPY",
+     "EURGBP",
+     "EURCHF",
+     "EURAUD",
+     "EURCAD",
+     "GBPCHF",
+     "GBPAUD",
+     "AUDNZD",
+     "AUDJPY",
+     "CADJPY",
+     "CHFJPY",
+     "NZDJPY"
+    ],
+    "firstBar": "2012-10-30",
+    "lastBar": "2026-12-02"
+   },
+   "trades": {
+    "n": 517,
+    "winPct": 62.0889748549323,
+    "expR": 0.06840407344482433,
+    "sdR": 0.734921878635003,
+    "tStat": 2.1163430174507094,
+    "profitFactor": 1.2589966838876776,
+    "sumR": 35.36490597097418,
+    "maxDrawdownR": 21.14721553522765,
+    "tradesPerYear": 38.41217453213995,
+    "sharpeDaily": 0.45205985043799246,
+    "sharpePerTrade": 0.5768663879558885,
+    "firstEntry": "2013-06-04",
+    "lastExit": "2026-11-19"
+   },
+   "rolling": {
+    "starts": 67,
+    "firstStart": "2020-06-01",
+    "lastStart": "2025-12-01",
+    "phase1": {
+     "passRate": 0.9701492537313433,
+     "stillOpenRate": 0.029850746268656716,
+     "within1y": {
+      "rate": 0.582089552238806,
+      "hits": 39,
+      "starts": 67
+     },
+     "within2y": {
+      "rate": 0.9090909090909091,
+      "hits": 50,
+      "starts": 55
+     },
+     "within3y": {
+      "rate": 1,
+      "hits": 43,
+      "starts": 43
+     },
+     "medianDaysToPass": 317,
+     "meanDaysToPass": 402.7846153846154,
+     "medianTradesToPass": 16,
+     "meanTradesToPass": 21.70769230769231,
+     "breachDailyRate": 0,
+     "breachTotalRate": 0,
+     "deadBufferRate": 0
+    },
+    "phase1And2": {
+     "fundedRate": 0.7761194029850746,
+     "within1y": {
+      "rate": 0.11940298507462686,
+      "hits": 8,
+      "starts": 67
+     },
+     "within2y": {
+      "rate": 0.6363636363636364,
+      "hits": 35,
+      "starts": 55
+     },
+     "within3y": {
+      "rate": 0.9302325581395349,
+      "hits": 40,
+      "starts": 43
+     },
+     "breachRate": 0
+    },
+    "maxDailyDrawdownPct": 2.3513432041139457,
+    "maxTotalDrawdownPct": 13.416498477659497,
+    "worstDay": {
+     "date": "2024-06-28",
+     "pctOfAccount": 2.3513432041139457,
+     "start": "2023-08-01",
+     "trade": {
+      "sym": "AUDNZD",
+      "side": -1,
+      "entryDate": "2024-06-20",
+      "exitDate": "2024-06-28",
+      "reason": "stop",
+      "modelR": -1.113437028043153
+     }
+    }
+   },
+   "rollingGapStress1R": {
+    "starts": 67,
+    "firstStart": "2020-06-01",
+    "lastStart": "2025-12-01",
+    "phase1": {
+     "passRate": 0.4925373134328358,
+     "stillOpenRate": 0.14925373134328357,
+     "within1y": {
+      "rate": 0.29850746268656714,
+      "hits": 20,
+      "starts": 67
+     },
+     "within2y": {
+      "rate": 0.509090909090909,
+      "hits": 28,
+      "starts": 55
+     },
+     "within3y": {
+      "rate": 0.6046511627906976,
+      "hits": 26,
+      "starts": 43
+     },
+     "medianDaysToPass": 310,
+     "meanDaysToPass": 374.24242424242425,
+     "medianTradesToPass": 16,
+     "meanTradesToPass": 18.060606060606062,
+     "breachDailyRate": 0,
+     "breachTotalRate": 0,
+     "deadBufferRate": 0.3582089552238806
+    },
+    "phase1And2": {
+     "fundedRate": 0.11940298507462686,
+     "within1y": {
+      "rate": 0,
+      "hits": 0,
+      "starts": 67
+     },
+     "within2y": {
+      "rate": 0.14545454545454545,
+      "hits": 8,
+      "starts": 55
+     },
+     "within3y": {
+      "rate": 0.13953488372093023,
+      "hits": 6,
+      "starts": 43
+     },
+     "breachRate": 0
+    },
+    "maxDailyDrawdownPct": 4.463131428227862,
+    "maxTotalDrawdownPct": 17.606691827283083,
+    "worstDay": {
+     "date": "2024-06-28",
+     "pctOfAccount": 4.463131428227862,
+     "start": "2021-10-01",
+     "trade": {
+      "sym": "AUDNZD",
+      "side": -1,
+      "entryDate": "2024-06-20",
+      "exitDate": "2024-06-28",
+      "reason": "stop",
+      "modelR": -1.113437028043153
+     }
+    }
+   },
+   "rollingWithoutCostPriority": {
+    "starts": 67,
+    "firstStart": "2020-06-01",
+    "lastStart": "2025-12-01",
+    "phase1": {
+     "passRate": 0.9104477611940298,
+     "stillOpenRate": 0.08955223880597014,
+     "within1y": {
+      "rate": 0.4925373134328358,
+      "hits": 33,
+      "starts": 67
+     },
+     "within2y": {
+      "rate": 0.7818181818181819,
+      "hits": 43,
+      "starts": 55
+     },
+     "within3y": {
+      "rate": 0.8837209302325582,
+      "hits": 38,
+      "starts": 43
+     },
+     "medianDaysToPass": 337,
+     "meanDaysToPass": 466.4918032786885,
+     "medianTradesToPass": 19,
+     "meanTradesToPass": 25.81967213114754,
+     "breachDailyRate": 0,
+     "breachTotalRate": 0,
+     "deadBufferRate": 0
+    },
+    "phase1And2": {
+     "fundedRate": 0.7014925373134329,
+     "within1y": {
+      "rate": 0.07462686567164178,
+      "hits": 5,
+      "starts": 67
+     },
+     "within2y": {
+      "rate": 0.34545454545454546,
+      "hits": 19,
+      "starts": 55
+     },
+     "within3y": {
+      "rate": 0.4418604651162791,
+      "hits": 19,
+      "starts": 43
+     },
+     "breachRate": 0
+    },
+    "maxDailyDrawdownPct": 2.3513432041139457,
+    "maxTotalDrawdownPct": 13.455524533928855,
+    "worstDay": {
+     "date": "2024-06-28",
+     "pctOfAccount": 2.3513432041139457,
+     "start": "2022-06-01",
+     "trade": {
+      "sym": "AUDNZD",
+      "side": -1,
+      "entryDate": "2024-06-20",
+      "exitDate": "2024-06-28",
+      "reason": "stop",
+      "modelR": -1.113437028043153
+     }
+    }
+   },
+   "monteCarlo": {
+    "paths": 5000,
+    "block": 8,
+    "seed": 20261113,
+    "poolSize": 235,
+    "tradesPerYear": 21,
+    "horizon1y": {
+     "pPass": 0.2564,
+     "pDead": 0.0004,
+     "pOpen": 0.7432,
+     "medTradesToPass": 15,
+     "medYearsToPass": 0.7142857142857143,
+     "meanFinal": 10266.234703343081,
+     "horizonTrades": 21
+    },
+    "horizon2y": {
+     "pPass": 0.4878,
+     "pDead": 0.0114,
+     "pOpen": 0.5008,
+     "medTradesToPass": 21,
+     "medYearsToPass": 1,
+     "meanFinal": 10412.238025825489,
+     "horizonTrades": 42
+    },
+    "horizon3y": {
+     "pPass": 0.6,
+     "pDead": 0.0332,
+     "pOpen": 0.3668,
+     "medTradesToPass": 24,
+     "medYearsToPass": 1.1428571428571428,
+     "meanFinal": 10506.43024908456,
+     "horizonTrades": 63
+    },
+    "edgeSensitivity2y": {
+     "seOfMeanR": 0.032321827265611267,
+     "zeroEdge": 0.2942,
+     "minus1Se": 0.3932,
+     "plus1Se": 0.5892
+    },
+    "configAccount2y": {
+     "pPass": 0.0046,
+     "pDead": 0.501,
+     "pOpen": 0.4944,
+     "medTradesToPass": 37,
+     "medYearsToPass": 1.7619047619047619,
+     "meanFinal": 9179.579486809871,
+     "horizonTrades": 42
+    }
+   }
+  },
+  "fresh8": {
+   "data": {
+    "file": "bars-fresh.json",
+    "sha256": "dd251aa24f6e6041dcdc6d713e8ccf1e1a01d5fd614bb109d01c47d8ed31edbb",
+    "symbols": [
+     "EURNZD",
+     "GBPCAD",
+     "GBPNZD",
+     "AUDCAD",
+     "AUDCHF",
+     "NZDCAD",
+     "NZDCHF",
+     "CADCHF"
+    ],
+    "firstBar": "2020-01-29",
+    "lastBar": "2026-11-13"
+   },
+   "trades": {
+    "n": 106,
+    "winPct": 62.264150943396224,
+    "expR": -0.023155771551477106,
+    "sdR": 0.6677159796179266,
+    "tStat": -0.3570429146530441,
+    "profitFactor": 0.920161752332862,
+    "sumR": -2.454511784456573,
+    "maxDrawdownR": 11.776428300665833,
+    "tradesPerYear": 16.906768558951967,
+    "sharpeDaily": -0.13682599101945964,
+    "sharpePerTrade": -0.14259286343764507,
+    "firstEntry": "2020-07-30",
+    "lastExit": "2026-11-06"
+   },
+   "rolling": {
+    "starts": 66,
+    "firstStart": "2020-06-01",
+    "lastStart": "2025-11-01",
+    "phase1": {
+     "passRate": 0.25757575757575757,
+     "stillOpenRate": 0.7424242424242424,
+     "within1y": {
+      "rate": 0,
+      "hits": 0,
+      "starts": 66
+     },
+     "within2y": {
+      "rate": 0.037037037037037035,
+      "hits": 2,
+      "starts": 54
+     },
+     "within3y": {
+      "rate": 0,
+      "hits": 0,
+      "starts": 42
+     },
+     "medianDaysToPass": 653,
+     "meanDaysToPass": 648,
+     "medianTradesToPass": 16,
+     "meanTradesToPass": 16.823529411764707,
+     "breachDailyRate": 0,
+     "breachTotalRate": 0,
+     "deadBufferRate": 0
+    },
+    "phase1And2": {
+     "fundedRate": 0,
+     "within1y": {
+      "rate": 0,
+      "hits": 0,
+      "starts": 66
+     },
+     "within2y": {
+      "rate": 0,
+      "hits": 0,
+      "starts": 54
+     },
+     "within3y": {
+      "rate": 0,
+      "hits": 0,
+      "starts": 42
+     },
+     "breachRate": 0
+    },
+    "maxDailyDrawdownPct": 2.3509289212977817,
+    "maxTotalDrawdownPct": 12.352760508264272,
+    "worstDay": {
+     "date": "2021-04-20",
+     "pctOfAccount": 2.3509289212977817,
+     "start": "2020-08-01",
+     "trade": {
+      "sym": "CADCHF",
+      "side": 1,
+      "entryDate": "2021-04-08",
+      "exitDate": "2021-04-20",
+      "reason": "stop",
+      "modelR": -1.0733876482043174
+     }
+    }
+   },
+   "rollingGapStress1R": {
+    "starts": 66,
+    "firstStart": "2020-06-01",
+    "lastStart": "2025-11-01",
+    "phase1": {
+     "passRate": 0.10606060606060606,
+     "stillOpenRate": 0.2727272727272727,
+     "within1y": {
+      "rate": 0,
+      "hits": 0,
+      "starts": 66
+     },
+     "within2y": {
+      "rate": 0.018518518518518517,
+      "hits": 1,
+      "starts": 54
+     },
+     "within3y": {
+      "rate": 0,
+      "hits": 0,
+      "starts": 42
+     },
+     "medianDaysToPass": 689,
+     "meanDaysToPass": 684.2857142857143,
+     "medianTradesToPass": 16,
+     "meanTradesToPass": 16.428571428571427,
+     "breachDailyRate": 0,
+     "breachTotalRate": 0,
+     "deadBufferRate": 0.6212121212121212
+    },
+    "phase1And2": {
+     "fundedRate": 0,
+     "within1y": {
+      "rate": 0,
+      "hits": 0,
+      "starts": 66
+     },
+     "within2y": {
+      "rate": 0,
+      "hits": 0,
+      "starts": 54
+     },
+     "within3y": {
+      "rate": 0,
+      "hits": 0,
+      "starts": 42
+     },
+     "breachRate": 0
+    },
+    "maxDailyDrawdownPct": 4.541124537234555,
+    "maxTotalDrawdownPct": 14.898587753017818,
+    "worstDay": {
+     "date": "2021-04-20",
+     "pctOfAccount": 4.541124537234555,
+     "start": "2020-09-01",
+     "trade": {
+      "sym": "CADCHF",
+      "side": 1,
+      "entryDate": "2021-04-08",
+      "exitDate": "2021-04-20",
+      "reason": "stop",
+      "modelR": -1.0733876482043174
+     }
+    }
+   },
+   "rollingWithoutCostPriority": {
+    "starts": 66,
+    "firstStart": "2020-06-01",
+    "lastStart": "2025-11-01",
+    "phase1": {
+     "passRate": 0.25757575757575757,
+     "stillOpenRate": 0.7424242424242424,
+     "within1y": {
+      "rate": 0,
+      "hits": 0,
+      "starts": 66
+     },
+     "within2y": {
+      "rate": 0.037037037037037035,
+      "hits": 2,
+      "starts": 54
+     },
+     "within3y": {
+      "rate": 0,
+      "hits": 0,
+      "starts": 42
+     },
+     "medianDaysToPass": 653,
+     "meanDaysToPass": 648,
+     "medianTradesToPass": 16,
+     "meanTradesToPass": 16.823529411764707,
+     "breachDailyRate": 0,
+     "breachTotalRate": 0,
+     "deadBufferRate": 0
+    },
+    "phase1And2": {
+     "fundedRate": 0,
+     "within1y": {
+      "rate": 0,
+      "hits": 0,
+      "starts": 66
+     },
+     "within2y": {
+      "rate": 0,
+      "hits": 0,
+      "starts": 54
+     },
+     "within3y": {
+      "rate": 0,
+      "hits": 0,
+      "starts": 42
+     },
+     "breachRate": 0
+    },
+    "maxDailyDrawdownPct": 2.3509289212977817,
+    "maxTotalDrawdownPct": 12.352760508264272,
+    "worstDay": {
+     "date": "2021-04-20",
+     "pctOfAccount": 2.3509289212977817,
+     "start": "2020-08-01",
+     "trade": {
+      "sym": "CADCHF",
+      "side": 1,
+      "entryDate": "2021-04-08",
+      "exitDate": "2021-04-20",
+      "reason": "stop",
+      "modelR": -1.0733876482043174
+     }
+    }
+   },
+   "monteCarlo": {
+    "paths": 5000,
+    "block": 8,
+    "seed": 20261113,
+    "poolSize": 62,
+    "tradesPerYear": 9.6,
+    "horizon1y": {
+     "pPass": 0.0586,
+     "pDead": 0,
+     "pOpen": 0.9414,
+     "medTradesToPass": 8,
+     "medYearsToPass": 0.8333333333333334,
+     "meanFinal": 9967.623853183046,
+     "horizonTrades": 10
+    },
+    "horizon2y": {
+     "pPass": 0.1414,
+     "pDead": 0.0002,
+     "pOpen": 0.8584,
+     "medTradesToPass": 13,
+     "medYearsToPass": 1.3541666666666667,
+     "meanFinal": 9952.530920205696,
+     "horizonTrades": 19
+    },
+    "horizon3y": {
+     "pPass": 0.2082,
+     "pDead": 0.0072,
+     "pOpen": 0.7846,
+     "medTradesToPass": 15,
+     "medYearsToPass": 1.5625,
+     "meanFinal": 9932.82778348407,
+     "horizonTrades": 29
+    },
+    "edgeSensitivity2y": {
+     "seOfMeanR": 0.06485430910729233,
+     "zeroEdge": 0.1638,
+     "minus1Se": 0.0792,
+     "plus1Se": 0.2092
+    },
+    "configAccount2y": {
+     "pPass": 0,
+     "pDead": 0.3734,
+     "pOpen": 0.6266,
+     "medTradesToPass": null,
+     "medYearsToPass": null,
+     "meanFinal": 9114.348935954902,
+     "horizonTrades": 19
+    }
+   }
+  }
+ },
+ "speed": {
+  "machine": "Apple M1 Pro, 8 cores, Node v24.22.3, single thread",
+  "dataset": "bars-20live.json",
+  "workPerConfig": "20 pairs · 1 continuous portfolio · 67 rolling starts · 5000 Monte Carlo paths × 42 trades",
+  "parity": {
+   "defaultParamsBySymbol": [
+    {
+     "sym": "EURUSD",
+     "trades": 27,
+     "identical": true
+    },
+    {
+     "sym": "GBPUSD",
+     "trades": 37,
+     "identical": true
+    },
+    {
+     "sym": "USDJPY",
+     "trades": 46,
+     "identical": true
+    },
+    {
+     "sym": "AUDUSD",
+     "trades": 31,
+     "identical": true
+    },
+    {
+     "sym": "USDCAD",
+     "trades": 28,
+     "identical": true
+    },
+    {
+     "sym": "USDCHF",
+     "trades": 33,
+     "identical": true
+    },
+    {
+     "sym": "NZDUSD",
+     "trades": 10,
+     "identical": true
+    },
+    {
+     "sym": "EURJPY",
+     "trades": 40,
+     "identical": true
+    },
+    {
+     "sym": "GBPJPY",
+     "trades": 44,
+     "identical": true
+    },
+    {
+     "sym": "EURGBP",
+     "trades": 32,
+     "identical": true
+    },
+    {
+     "sym": "EURCHF",
+     "trades": 28,
+     "identical": true
+    },
+    {
+     "sym": "EURAUD",
+     "trades": 10,
+     "identical": true
+    },
+    {
+     "sym": "EURCAD",
+     "trades": 17,
+     "identical": true
+    },
+    {
+     "sym": "GBPCHF",
+     "trades": 20,
+     "identical": true
+    },
+    {
+     "sym": "GBPAUD",
+     "trades": 10,
+     "identical": true
+    },
+    {
+     "sym": "AUDNZD",
+     "trades": 17,
+     "identical": true
+    },
+    {
+     "sym": "AUDJPY",
+     "trades": 28,
+     "identical": true
+    },
+    {
+     "sym": "CADJPY",
+     "trades": 24,
+     "identical": true
+    },
+    {
+     "sym": "CHFJPY",
+     "trades": 19,
+     "identical": true
+    },
+    {
+     "sym": "NZDJPY",
+     "trades": 16,
+     "identical": true
+    }
+   ],
+   "rules": {
+    "engineRuns": 2020,
+    "trades": 61867
+   },
+   "lengths": {
+    "engineRuns": 2020,
+    "trades": 48020
+   },
+   "numbersCompared": 659322,
+   "maxAbsDiff": 0
+  },
+  "rules": {
+   "configs": 100,
+   "parity": {
+    "identical": true,
+    "portfolioRuns": 100,
+    "rollingRuns": 6700,
+    "monteCarloRuns": 100
+   },
+   "reference": {
+    "medianMs": 41293.99,
+    "medianCpuMs": 25558.57,
+    "allMs": [
+     41293.99
+    ],
+    "prepMs": 0,
+    "stageCpuMs": {
+     "engine": 1457.59,
+     "portfolio": 866.71,
+     "rolling": 21688.07,
+     "monteCarlo": 1544.49
+    }
+   },
+   "fastFull": {
+    "medianMs": 1223.97,
+    "medianCpuMs": 1335.1,
+    "allMs": [
+     2113.12,
+     1223.97,
+     1207.48
+    ],
+    "prepMs": 79.22,
+    "stageCpuMs": {
+     "engine": 60.44,
+     "portfolio": 79.44,
+     "rolling": 166.22,
+     "monteCarlo": 922.7
+    }
+   },
+   "fastMetrics": {
+    "medianMs": 589.35,
+    "medianCpuMs": 622.72,
+    "allMs": [
+     1980.15,
+     583.12,
+     589.35
+    ],
+    "prepMs": 83.4,
+    "stageCpuMs": {
+     "engine": 55.1,
+     "portfolio": 28.74,
+     "rolling": 162.7,
+     "monteCarlo": 288.49
+    }
+   },
+   "speedupFull": {
+    "totalWall": 33.74,
+    "totalCpu": 19.14,
+    "engine": 24.12,
+    "portfolio": 10.91,
+    "rolling": 130.48,
+    "monteCarlo": 1.67
+   },
+   "speedupMetrics": {
+    "totalWall": 70.07,
+    "totalCpu": 41.04,
+    "engine": 26.45,
+    "portfolio": 30.16,
+    "rolling": 133.3,
+    "monteCarlo": 5.35
+   },
+   "loadAverage1m": [
+    35.72,
+    33.25
+   ]
+  },
+  "lengths": {
+   "configs": 100,
+   "parity": {
+    "identical": true,
+    "portfolioRuns": 100,
+    "rollingRuns": 6700,
+    "monteCarloRuns": 100
+   },
+   "reference": {
+    "medianMs": 25833.38,
+    "medianCpuMs": 25382.41,
+    "allMs": [
+     25833.38
+    ],
+    "prepMs": 0,
+    "stageCpuMs": {
+     "engine": 1523.32,
+     "portfolio": 852.61,
+     "rolling": 21441.83,
+     "monteCarlo": 1563.02
+    }
+   },
+   "fastFull": {
+    "medianMs": 2211.11,
+    "medianCpuMs": 2534.68,
+    "allMs": [
+     2471.1,
+     2211.11,
+     2164.71
+    ],
+    "prepMs": 83.88,
+    "stageCpuMs": {
+     "engine": 1244.03,
+     "portfolio": 49.2,
+     "rolling": 235.81,
+     "monteCarlo": 963.65
+    }
+   },
+   "fastMetrics": {
+    "medianMs": 1570.02,
+    "medianCpuMs": 1814.11,
+    "allMs": [
+     1591.44,
+     1542.04,
+     1570.02
+    ],
+    "prepMs": 83.99,
+    "stageCpuMs": {
+     "engine": 1256.8,
+     "portfolio": 30.34,
+     "rolling": 160.21,
+     "monteCarlo": 295.81
+    }
+   },
+   "speedupFull": {
+    "totalWall": 11.68,
+    "totalCpu": 10.01,
+    "engine": 1.22,
+    "portfolio": 17.33,
+    "rolling": 90.93,
+    "monteCarlo": 1.62
+   },
+   "speedupMetrics": {
+    "totalWall": 16.45,
+    "totalCpu": 13.99,
+    "engine": 1.21,
+    "portfolio": 28.1,
+    "rolling": 133.84,
+    "monteCarlo": 5.28
+   },
+   "loadAverage1m": [
+    34.91,
+    33.67
+   ]
+  },
+  "pairs": {
+   "unit": "CPU ms per evaluation, mean of 100 after 20 warm-up runs",
+   "referenceMs": 13.622,
+   "fastColdMs": 22.136,
+   "fastDropInWarmMs": 2.938,
+   "fastTradesOnlyWarmMs": 0.27,
+   "speedupCold": 0.62,
+   "speedupDropInWarm": 4.64,
+   "speedupTradesOnlyWarm": 50.45,
+   "loadAverage1m": 32.25
+  }
+ }
+}
