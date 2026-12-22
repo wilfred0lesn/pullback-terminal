@@ -73,16 +73,16 @@ enum Screen: String, CaseIterable, Identifiable, Sendable {
     }
     var symbol: String {
         switch self {
-        case .overview: "scope"
-        case .signals: "dot.radiowaves.left.and.right"
-        case .accounts: "person.text.rectangle"
+        case .overview: "square.grid.2x2"
+        case .signals: "bell"
+        case .accounts: "creditcard"
         case .calculator: "plus.forwardslash.minus"
-        case .stocks: "chart.xyaxis.line"
+        case .stocks: "chart.bar"
         case .crypto: "bitcoinsign"
         case .news: "newspaper"
-        case .edge: "waveform.path.ecg"
-        case .lab: "flask"
-        case .simulators: "dice"
+        case .edge: "chart.pie"
+        case .lab: "slider.horizontal.3"
+        case .simulators: "play.rectangle"
         case .tokens: "number"
         case .settings: "gearshape"
         }
@@ -130,12 +130,13 @@ enum Hub: String, CaseIterable, Identifiable, Sendable {
     case overview, signals, markets, research, accounts
     var id: String { rawValue }
     var title: String { rawValue.capitalized }
+    /// iOS fylder selv ikonerne på fanebladene. Alle fem skal derfor findes som ".fill", ellers blandes fyldte og tynde.
     var symbol: String {
         switch self {
         case .overview: Screen.overview.symbol
         case .signals: Screen.signals.symbol
         case .markets: Screen.stocks.symbol
-        case .research: Screen.lab.symbol
+        case .research: "doc.text"
         case .accounts: Screen.accounts.symbol
         }
     }

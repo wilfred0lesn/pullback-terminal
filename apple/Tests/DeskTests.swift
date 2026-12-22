@@ -1,4 +1,5 @@
 // Stocks, Crypto, My Edge og Token Usage: afkodning af svar fra den rigtige TypeScript, tilgivende felter, adresser og navigation.
+import AppKit
 import Foundation
 
 private func data(_ name: String) throws -> Data { try Data(contentsOf: fixtures.appendingPathComponent(name)) }
@@ -207,6 +208,9 @@ private func near(_ a: Double?, _ b: Double?) -> Bool { a == nil && b == nil || 
     await T.run("navigation: hver skærm har én plads, og gamle valg virker") {
         T.equal(ScreenGroup.allCases.flatMap(\.screens), Screen.allCases, "sidebjælken har alle skærme i samme rækkefølge som ⌘-tallene")
         T.equal(Set(Hub.allCases.flatMap(\.screens)).union([.settings]), Set(Screen.allCases), "fanebladene når alle skærme")
+        for n in Screen.allCases.map(\.symbol) + Hub.allCases.flatMap({ [$0.symbol, $0.symbol + ".fill"] }) {
+            T.check(NSImage(systemSymbolName: n, accessibilityDescription: nil) != nil, "ikonet findes: \(n)")
+        }
         T.equal(Hub.allCases.flatMap(\.screens).count, Screen.allCases.count - 1, "ingen skærm står to steder")
         T.equal(Screen.allCases.compactMap(\.shortcut).map(String.init).joined(), "123456789")
         for s in Screen.allCases { T.equal(Screen(saved: s.saved), s) }
