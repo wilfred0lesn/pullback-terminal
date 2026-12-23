@@ -7,6 +7,7 @@ import {
   closeTradeAction,
   createAccountAction,
   deleteTradeAction,
+  journalAction,
   openTradeAction,
   updateAccountAction,
   type ActionState,
@@ -16,6 +17,7 @@ import { COST_PIPS, LIVE_SYMBOLS, REALISM, SYMBOL_MAP, TV_REFERENCE, type Accoun
 import { derive, livePx, mcPool, ticketText, type AccountView, type OpenPosition, type Ticket } from "@/lib/derive";
 import { ago, clock, cls, countdown, day, isNum, lots, pct, px, signed, signedUsd, stamp, move, tone, usd } from "@/lib/format";
 import { FUNCTIONS, parseCommand } from "@/lib/functions";
+import { journalNews, journalStamp } from "@/lib/journalStamp";
 import { quotesFromSnapshot, QUOTES_KEY } from "@/lib/lotcalc";
 import { defaultLayout, parseLayout, setTile, type Layout, type Tile } from "@/lib/launchpad";
 import type { TerminalData } from "@/lib/load";
@@ -276,28 +278,81 @@ export default function Terminal({
   const mc = useMemo(() => simulateChallenge(mcInput), [mcInput]);
 
   // ── Datasynk ─────────────────────────────────────────────────────────────
+  /** Lægger serverens konti, handler og balancer ind i fanen. Lukker ikke dialoger og rydder ikke formularfejl. */
+  const apply = useCallback(
+    (r: ActionState): boolean => {
+      if (!r.ok) {
+        setFormErr(r.error ?? "Fejl");
+        return false;
+      }
+      if (r.accounts) {
+        setAccounts(r.accounts);
+        const next = r.newAccountId ?? (r.accounts.some((a) => a.id === activeId) ? null : (r.accounts[0]?.id ?? null));
+        if (next) switchAccount(next);
+      }
+      if (r.trades) setTrades(r.trades);
+      if (r.balances) setBalances(r.balances);
+      return true;
+    },
+    [activeId, switchAccount],
+  );
+
+  /** Brugerens egne ændringer: antal i gang, og en tæller der skifter, når en starter eller slutter */
+  const mut = useRef({ active: 0, seq: 0 });
+  // Seneste journal i en ref, så polling ikke starter forfra, hver gang den ændrer sig
+  const latest = useRef({ accounts, trades, apply });
+  useEffect(() => {
+    latest.current = { accounts, trades, apply };
+  }, [accounts, trades, apply]);
+  /** Det stempelpar (server|fane), der stadig var forskelligt efter en hentning: hentes ikke igen */
+  const settled = useRef("");
+
+  /** Henter journalen, når den er ændret uden om fanen (fx af MT5). seq = mut-tælleren, da stemplet blev bestilt. */
+  const syncJournal = useCallback(
+    async (server: string | null, seq: number): Promise<boolean> => {
+      const quiet = () => mut.current.active === 0 && mut.current.seq === seq;
+      if (!server || !quiet()) return false;
+      const local = journalStamp(latest.current.accounts, latest.current.trades);
+      if (server === local || settled.current === `${server}|${local}`) return false;
+      const r = await journalAction().catch(() => null);
+      // Fejl, eller brugeren nåede at ændre noget imens: prøv igen ved næste tik
+      if (!r?.ok || !r.accounts?.length || !r.trades || !quiet()) return false;
+      const { accounts: acc, trades: before, apply: put } = latest.current;
+      const fresh = journalStamp(r.accounts, r.trades);
+      settled.current = `${server}|${fresh}`;
+      if (fresh === journalStamp(acc, before)) return false;
+      put(r);
+      flash(journalNews(before, r.trades));
+      return true;
+    },
+    [flash],
+  );
+
   const pull = useCallback(async () => {
+    const seq = mut.current.seq;
     try {
       const st = (await (await fetch("/api/state", { cache: "no-store" })).json()) as {
         ok: boolean;
         asof: number | null;
         refreshing: boolean;
         lastError: string | null;
+        journal: string | null;
       };
       if (!st.ok) return;
       setRefreshing(st.refreshing);
       setSysErr(st.lastError);
+      const synced = await syncJournal(st.journal, seq);
       if (st.asof && st.asof > snap.asof) {
         const r = (await (await fetch("/api/snapshot", { cache: "no-store" })).json()) as { ok: boolean; snapshot: Snapshot | null };
         if (r.ok && r.snapshot) {
           setSnap(r.snapshot);
-          flash("Nye kurser indlæst");
+          if (!synced) flash("Nye kurser indlæst");
         }
       }
     } catch {
       // netværksfejl: prøv igen ved næste tik
     }
-  }, [snap.asof, flash]);
+  }, [snap.asof, flash, syncJournal]);
 
   const requestRefresh = useCallback(
     async (manual: boolean) => {
@@ -338,7 +393,7 @@ export default function Terminal({
       wasHidden.current = false;
       void pull();
     }
-    const id = setInterval(pull, refreshing ? 10000 : 60000);
+    const id = setInterval(pull, refreshing ? 10000 : 30000);
     return () => clearInterval(id);
   }, [live, pull, refreshing, visible]);
 
@@ -392,36 +447,22 @@ export default function Terminal({
   }, [live, visible, now, snap, requestRefresh, initial.snapshot.asof]);
 
   // ── Mutationer ───────────────────────────────────────────────────────────
-  const apply = useCallback(
-    (r: ActionState): boolean => {
-      if (!r.ok) {
-        setFormErr(r.error ?? "Fejl");
-        return false;
-      }
-      if (r.accounts) {
-        setAccounts(r.accounts);
-        const next = r.newAccountId ?? (r.accounts.some((a) => a.id === activeId) ? null : (r.accounts[0]?.id ?? null));
-        if (next) switchAccount(next);
-      }
-      if (r.trades) setTrades(r.trades);
-      if (r.balances) setBalances(r.balances);
-      setFormErr(null);
-      return true;
-    },
-    [activeId, switchAccount],
-  );
-
   const run = useCallback(
     async (fn: () => Promise<ActionState>, done: string) => {
       setBusy(true);
+      mut.current.active++;
+      mut.current.seq++;
       try {
         if (apply(await fn())) {
+          setFormErr(null);
           setModal(null);
           flash(done);
         }
       } catch {
         setFormErr("Ingen forbindelse til serveren");
       } finally {
+        mut.current.active--;
+        mut.current.seq++;
         setBusy(false);
       }
     },

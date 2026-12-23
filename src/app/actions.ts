@@ -173,6 +173,13 @@ export async function openTradeAction(inp: OpenTradeInput): Promise<ActionState>
     const [acc, snap] = await Promise.all([findAccount(me.uid, inp.accountId), loadSnapshot()]);
     const usd = snap?.syms.find((s) => s.sym === inp.symbol)?.usdPerUnit ?? NaN;
     if (!fin(usd)) throw new Error("Mangler kurs til USD-omregning");
+    // MT5-synken kan have registreret handlen, før fanen har set det
+    const twin = (await repo(me.uid).listTrades()).some(
+      (t) =>
+        t.account_id === acc.id && t.status === "open" && t.symbol === inp.symbol && t.side === inp.side &&
+        Math.abs(t.lots - inp.lots) < 0.005 && Math.abs(t.entry_px / inp.entryPx - 1) < 0.002,
+    );
+    if (twin) throw new Error("Handlen er allerede i journalen");
     const risk = inp.lots * Math.abs(inp.entryPx - inp.stopPx) * usd * acc.settings.lotUnits;
     await repo(me.uid).insertTrade({
       account_id: acc.id,
@@ -237,6 +244,16 @@ export async function deleteTradeAction(id: string): Promise<ActionState> {
     if (typeof id !== "string" || !ID_RE.test(id)) throw new Error("Ugyldigt id");
     await repo(me.uid).deleteTrade(id);
     return state(me.uid);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Kun læsning: frisk journal, når /api/state viser, at den er ændret uden om fanen. */
+export async function journalAction(): Promise<ActionState> {
+  try {
+    const me = await assertSession();
+    return await state(me.uid);
   } catch (e) {
     return fail(e);
   }

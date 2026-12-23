@@ -358,8 +358,9 @@ export function SettingsModal(props: {
   const a = props.account;
   const [name, setName] = useState(props.name);
   const [confirmArchive, setConfirmArchive] = useState(false);
+  const [balance0] = useState(() => a.balance.toFixed(2));
   const [f, setF] = useState({
-    balance: a.balance.toFixed(2),
+    balance: balance0,
     acctSize: String(a.acctSize),
     targetPct: String(a.targetPct),
     maxLossPct: String(a.maxLossPct),
@@ -387,7 +388,8 @@ export function SettingsModal(props: {
   const submit = () =>
     props.onSubmit(
       {
-        balance: parse(f.balance),
+        // Kun hvis feltet er rettet: MT5 kan have ændret balancen, mens dialogen var åben
+        ...(f.balance === balance0 ? {} : { balance: parse(f.balance) }),
         acctSize: parse(f.acctSize),
         targetPct: parse(f.targetPct),
         maxLossPct: parse(f.maxLossPct),
