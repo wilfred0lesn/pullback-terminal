@@ -76,6 +76,7 @@ struct SolLeg: Decodable, Sendable, Hashable {
         "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263": "BONK", "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm": "WIF", "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN": "JUP",
         "2zMMhcVQEXDtdE6vsFS7S7D5oUodfJHE8vd1gnBouauv": "PENGU", "6p6xgHyF7AeE6TZkSmFsko444wqoP15icUSqi2jfGiPN": "TRUMP",
     ]
+    var amount: String { q.formatted(.number.precision(.significantDigits(1...6)).locale(Locale(identifier: "en_US"))) }
     var symbol: String { Self.known[a] ?? (a.count > 30 ? "\(a.prefix(4))…\(a.suffix(4))" : a) }
 }
 
@@ -104,7 +105,7 @@ struct SolEntry: Decodable, Sendable, Identifiable {
         default: "Other"
         }
     }
-    private static func side(_ l: [SolLeg]) -> String { l.map { "\($0.q.formatted(.number.precision(.significantDigits(1...6)).locale(Locale(identifier: "en_US")))) \($0.symbol)" }.joined(separator: " + ") }
+    private static func side(_ l: [SolLeg]) -> String { l.map { "\($0.amount) \($0.symbol)" }.joined(separator: " + ") }
     var line: String {
         let a = Self.side(out), b = Self.side(got)
         if !a.isEmpty, !b.isEmpty { return "\(a) → \(b)" }
@@ -123,6 +124,19 @@ struct SolPage: Decodable, Sendable {
         next = c.maybe(.next)
     }
     init(entries: [SolEntry], next: String?) { self.entries = entries; self.next = next }
+}
+
+/// Hvad der ligger på adressen lige nu
+struct SolBalance: Decodable, Sendable {
+    let sol: Double
+    let tokens: [SolLeg]
+    private enum K: String, CodingKey { case sol, tokens }
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: K.self)
+        sol = try c.decode(Double.self, forKey: .sol)
+        tokens = c.list(.tokens)
+    }
+    init(sol: Double, tokens: [SolLeg]) { self.sol = sol; self.tokens = tokens }
 }
 
 /// Port af classifyInput i tax.ts. Alt, der kan være en seed phrase eller en privat nøgle, afvises og gemmes aldrig.

@@ -13,6 +13,7 @@ struct CryptoScreen: View {
             } else {
                 Deck {
                     KPIStrip(strip(desk.sol.value, desk.rates.value))
+                    WalletPanel(desk: desk)
                     Columns {
                         Feed(name: "The SOL price", remote: desk.sol, retry: reload) { s in sol(s) }
                         Feed(name: "The dollar rate", remote: desk.rates, retry: reload) { r in dollar(r) }
@@ -21,7 +22,6 @@ struct CryptoScreen: View {
                     BotPanel(title: "Turbo robots", meta: "leveraged, both ways", bots: CryptoBot.turbo)
                     Note("Paper trading only. The robots run in the web terminal's browser tab and keep their accounts there, so the app has no results to show.")
                     fees
-                    WalletPanel(desk: desk)
                 }
             }
         }
@@ -117,6 +117,7 @@ private struct WalletPanel: View {
     let desk: Desk
     @State private var text = ""
     @State private var wrong: String?
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         Panel("Solana wallet", meta: desk.walletLoaded ? "\(desk.walletEntries.count) entries" : nil, padded: false) {
@@ -128,7 +129,12 @@ private struct WalletPanel: View {
                         if !desk.walletLoaded { Button(desk.walletLoading ? "Loading" : "Load history") { load() }.buttonStyle(EdgeStyle()).disabled(desk.walletLoading) }
                         Button("Forget") { desk.forgetWallet() }.buttonStyle(EdgeStyle())
                     }
+                    holdings
+                    Note("View only. The app cannot trade or move anything, and the robots stay on paper money.")
                 } else {
+                    #if os(iOS)
+                    Button("Connect Phantom") { wrong = nil; openURL(desk.connectPhantom()) }.buttonStyle(EdgeStyle())
+                    #endif
                     HStack(spacing: 8) {
                         TextField("Public address", text: $text, prompt: Text("Public Solana address").foregroundStyle(QS.dim))
                             .textFieldStyle(.plain).qsMono(13).autocorrectionDisabled()
@@ -168,11 +174,28 @@ private struct WalletPanel: View {
         }
     }
 
+    @ViewBuilder private var holdings: some View {
+        if let b = desk.balance.value {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("\(SolLeg(a: "SOL", q: b.sol).amount) SOL").qsMono(20, .bold)
+                    Spacer(minLength: 0)
+                    if let p = desk.sol.value?.last { Text("$\(Fmt.number(b.sol * p.px))").qsMono(13).foregroundStyle(QS.dim) }
+                }
+                ForEach(b.tokens, id: \.a) { t in
+                    HStack { Text(t.symbol).qsText(13).foregroundStyle(QS.dim); Spacer(minLength: 0); Text(t.amount).qsMono(12) }
+                        .accessibilityElement(children: .combine)
+                }
+            }
+        } else if desk.balance.loading { Text("Loading the balance").qsText(13).foregroundStyle(QS.dim) }
+        if let p = desk.balance.problem { Note("Balance: \(p)", .warn) }
+    }
+
     private func add() {
         wrong = desk.setWallet(text)
         // Også en afvist tekst fjernes: den kan være en nøgle
         text = ""
-        if wrong == nil { load() }
+        if wrong == nil { load(); Task { await desk.loadBalance() } }
     }
     private func load() { Task { await desk.loadWallet() } }
 }

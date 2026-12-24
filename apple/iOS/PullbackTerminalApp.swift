@@ -74,6 +74,12 @@ struct RootView: View {
             lock.scene(new)
             shell.scene(new)
         }
+        // Svaret fra Phantom. Den eneste adresse, appen tager imod.
+        .onOpenURL { url in
+            guard model.phase == .loggedIn, PhantomLink.isReply(url) else { return }
+            shell.go(.crypto)
+            Task { await model.desk.phantomReplied(url) }
+        }
         // Ældre udgaver viste websider i appen. Deres cookie slettes stadig ved log ud og 401.
         .onAppear { TerminalWebStore.shared.follow(model) }
     }

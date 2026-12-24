@@ -2,7 +2,7 @@
 // Alt udledes af saldi før og efter, så det virker uanset hvilken børs eller router handlen gik igennem.
 import { USDC, USDT, type Chain, type Leg } from "./tax";
 
-const WSOL = "So11111111111111111111111111111111111111112";
+export const WSOL = "So11111111111111111111111111111111111111112";
 /** Små SOL-beløb ud ved siden af et bytte er drikkepenge til netværket eller depositum */
 const TIP = 0.02;
 /** Under dette er "token ind, SOL ud" for tvetydigt til at kalde et køb */
@@ -21,7 +21,7 @@ export interface SolTx {
   transaction: { message: { accountKeys: { pubkey: string; signer: boolean }[] } };
 }
 
-const asset = (mint: string) => (mint === USDC ? "USDC" : mint === USDT ? "USDT" : mint);
+export const asset = (mint: string) => (mint === USDC ? "USDC" : mint === USDT ? "USDT" : mint);
 
 /** Findes, men kunne ikke læses: skal stå i loggen, så den ikke forsvinder i stilhed */
 export function unread(sig: string, addr: string, t: number, ord = 0): Chain {

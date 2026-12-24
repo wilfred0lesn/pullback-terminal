@@ -44,6 +44,7 @@ protocol TerminalAPI: Sendable {
     func solPrices(days: [String]) async throws -> SolPrices
     /// Én side af en offentlig adresses historik, nyeste først
     func solWallet(_ address: String, before: String?) async throws -> SolPage
+    func solBalance(_ address: String) async throws -> SolBalance
     func personal() async throws -> Personal
     /// nil = der er ikke lagt en optælling op endnu
     func tokenUsage() async throws -> TokenUsage?

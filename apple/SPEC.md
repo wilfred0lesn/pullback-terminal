@@ -73,10 +73,11 @@ og `AlertRules.events(old:new:oldMt5:newMt5:now:) -> [AppAlert]` (AppAlert: id, 
 - `model.desk` har ét `Remote<Value>` pr. kald: `value`, `problem`, `loading`, `fetchedAt`. Hentes, når skærmen åbnes, og højst hvert femte minut; ⌘R henter altid. Ingen fast takt.
 - En fejl beholder de gamle tal og rører ikke dashboardet. 401 logger ud. Alt ryddes ved log ud, og et sent svar til den forrige bruger smides væk.
 - Afkodningen er tilgivende (`Decoding.swift`): et ukendt felt eller en ødelagt række springes over. Handler, der ikke kan læses, tælles og nævnes. Tokens er strenge: en dag, der mangler, ville give en forkert sum.
-- Endpoints, alle GET: `/api/equity/{snapshot,watchlist,analysis,bars}`, `/api/crypto/{rates,sol-price,solana}`, `/api/personal` og siden `/tokens`.
+- Endpoints, alle GET: `/api/equity/{snapshot,watchlist,analysis,bars}`, `/api/crypto/{rates,sol-price,solana,balance}`, `/api/personal` og siden `/tokens`.
   Der findes intet API til tokens, så `TokenPage` læser tallene i sidens indlejrede data. Skifter formatet, siger skærmen det. Data har ikke model, funktion eller pris.
 - Krypto-robotternes konti findes kun i browseren. Appen viser regler og udgifter (`CryptoBot`, `CryptoFee`), som skal følge src/lib/crypto.
 - Wallet: kun en offentlig adresse, på enheden. Alt, der ligner en nøgle eller seed phrase, afvises, før det gemmes eller sendes.
+- `Phantom.swift` (iPhone): Connect Phantom beder via Phantoms deeplink om den offentlige adresse. Sessionen kasseres. Ingen kode må bede om en underskrift.
 - `Tests/gen-desk.ts` laver testens svar og tekster med den rigtige TypeScript. `test.sh` fejler, når serverens form eller tekster er ændret.
 
 ## Skærme (apple/Shared/Screens, ejes af Skærme)

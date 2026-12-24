@@ -33,3 +33,18 @@ export async function getJson(url: string, init: RequestInit = {}, ms = 10000, m
   return JSON.parse(text);
 }
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// Fast offentligt RPC (browseren får 403 der)
+const SOL_RPC = "https://api.mainnet-beta.solana.com";
+export async function solRpc<T>(method: string, params: unknown[]): Promise<T> {
+  for (let i = 0; ; i++) {
+    try {
+      const r = (await getJson(SOL_RPC, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) }, 12000)) as { result?: T; error?: { code?: number } };
+      if (r.error) throw new Upstream(r.error.code === 429 ? 429 : 502);
+      return r.result as T;
+    } catch (e) {
+      if (i >= 3) throw e;
+      await sleep(e instanceof Upstream && e.status === 429 ? 2500 * (i + 1) : 800 * (i + 1));
+    }
+  }
+}

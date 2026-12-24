@@ -155,6 +155,7 @@ final class FakeAPI: SessionAPI, @unchecked Sendable {
     func equityBars(_ sym: String) async throws -> [EqBar] { try await desk("bars", DemoDesk.bars(sym, now: Date())) }
     func usdRates() async throws -> UsdRates { try await desk("rates", DemoDesk.rates(now: Date())) }
     func solPrices(days _: [String]) async throws -> SolPrices { try await desk("sol", DemoDesk.sol(now: Date())) }
+    func solBalance(_: String) async throws -> SolBalance { try await desk("balance", SolBalance(sol: 1.5, tokens: [])) }
     func solWallet(_: String, before _: String?) async throws -> SolPage { try await desk("wallet", DemoDesk.wallet(now: Date())) }
     func personal() async throws -> Personal { try await desk("personal", DemoDesk.personal(now: Date())) }
     func tokenUsage() async throws -> TokenUsage? { try await desk("tokens", DemoDesk.tokens(now: Date())) }

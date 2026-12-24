@@ -89,6 +89,36 @@ private func near(_ a: Double?, _ b: Double?) -> Bool { a == nil && b == nil || 
         T.check(many.recent(4000).count <= 320 && many.recent(4000).last?.day == "3999", "udtynding beholder det nyeste")
         T.equal(SolPrices.days(try Date("2027-01-01T00:30:00Z", strategy: .iso8601)), ["2026-12-31", "2027-01-01"])
     }
+    await T.run("Phantom: link, svar og afvisning") {
+        struct Box: Decodable { let text, data: String }
+        struct File: Decodable { let appSecret, appPublic, phantom, nonce, address, data, bad: String; let boxes: [Box] }
+        let f: File = try read("phantom.json"), hex = Array(f.appSecret)
+        let secret = stride(from: 0, to: hex.count, by: 2).map { UInt8(String(hex[$0...($0 + 1)]), radix: 16)! }
+        let link = PhantomLink(key: try .init(rawRepresentation: secret))
+        func reply(_ data: String, _ nonce: String? = nil) -> URL { URL(string: "pullbackterminal://phantom?phantom_encryption_public_key=\(f.phantom)&nonce=\(nonce ?? f.nonce)&data=\(data)")! }
+        T.equal(link.url.absoluteString, "https://phantom.com/ul/v1/connect?app_url=pullbackterminal%3A%2F%2Fapp&dapp_encryption_public_key=\(f.appPublic)&redirect_link=pullbackterminal%3A%2F%2Fphantom&cluster=mainnet-beta")
+        T.equal(try link.address(from: reply(f.data)), f.address)
+        for b in f.boxes { T.equal(link.open(Base58.decode(b.data)!, nonce: Base58.decode(f.nonce)!, from: Base58.decode(f.phantom)!).map { String(decoding: $0, as: UTF8.self) }, b.text, "som TweetNaCl, \(b.text.count) tegn") }
+        var bent = Base58.decode(f.data)!; bent[40] ^= 1
+        for bad in [reply(f.bad), reply(Base58.encode(bent)), reply(f.data, f.phantom), reply("0OIl"), URL(string: "pullbackterminal://phantom")!] {
+            T.equal(await T.error { _ = try link.address(from: bad) } as? PhantomLink.Failure, .unreadable)
+        }
+        T.check((try? PhantomLink().address(from: reply(f.data))) == nil, "en anden nøgle kan ikke læse svaret")
+        T.equal(await T.error { _ = try link.address(from: URL(string: "pullbackterminal://phantom?errorCode=4001&errorMessage=x")!) } as? PhantomLink.Failure, .rejected)
+        for raw: [UInt8] in [[], [0, 0, 1], [255, 254, 0]] where !raw.isEmpty { T.equal(Base58.decode(Base58.encode(raw)), raw) }
+
+        let api = FakeAPI(), m = AppModel(api: api)
+        await m.desk.phantomReplied(reply(f.data))
+        T.check(m.desk.walletAddress == nil && m.desk.walletProblem == nil, "et svar, ingen har bedt om")
+        _ = m.desk.connectPhantom()
+        await m.desk.phantomReplied(URL(string: "pullbackterminal://phantom?errorCode=4001")!)
+        T.check(m.desk.walletAddress == nil && m.desk.walletProblem?.contains("Nothing was shared") == true, "afvist")
+        T.check(m.desk.setWallet(f.address) == nil, "adresse")
+        await m.desk.loadBalance()
+        T.equal(m.desk.balance.value?.sol, 1.5)
+        m.desk.forgetWallet()
+        T.check(m.desk.balance.value == nil, "glemt")
+    }
     await T.run("tokens: siden læses, og perioderne er som på nettet") {
         struct Cell: Decodable { let s: String?; let n: Int?; init(from d: Decoder) throws { let c = try d.singleValueContainer(); s = try? c.decode(String.self); n = try? c.decode(Int.self) } }
         struct View: Decodable { let total: Int; let days, weeks: [[Cell]] }

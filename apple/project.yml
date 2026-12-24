@@ -43,6 +43,10 @@ targets:
         LSApplicationCategoryType: public.app-category.finance
         QSServerURL: $(QS_SERVER_URL)
         QSAppGroup: $(QS_APP_GROUP)
+        # Phantom sender brugeren tilbage hertil (Shared/Core/Phantom.swift)
+        CFBundleURLTypes:
+          - CFBundleURLName: dk.pullback.terminal
+            CFBundleURLSchemes: [pullbackterminal]
         NSSupportsLiveActivities: true
         NSFaceIDUsageDescription: Face ID is only used to unlock the app, if you turn the lock on.
         BGTaskSchedulerPermittedIdentifiers: [dk.pullback.terminal.refresh]

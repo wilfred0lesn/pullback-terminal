@@ -24,6 +24,7 @@ struct DemoAPI: TerminalAPI {
     func usdRates() async throws -> UsdRates { try guardOld(); return DemoDesk.rates(now: Date()) }
     func solPrices(days _: [String]) async throws -> SolPrices { try guardOld(); return DemoDesk.sol(now: Date()) }
     func solWallet(_: String, before _: String?) async throws -> SolPage { try guardOld(); return DemoDesk.wallet(now: Date()) }
+    func solBalance(_: String) async throws -> SolBalance { try guardOld(); return SolBalance(sol: 2.866, tokens: [.init(a: "USDC", q: 124.2)]) }
     func personal() async throws -> Personal { try guardOld(); return none ? DemoDesk.noTrades() : DemoDesk.personal(now: Date()) }
     func tokenUsage() async throws -> TokenUsage? { try guardOld(); return none ? nil : DemoDesk.tokens(now: Date()) }
     func lab() async throws -> LabStatus { try guardOld(); return none ? DemoDesk.noLab() : DemoDesk.lab(now: Date()) }

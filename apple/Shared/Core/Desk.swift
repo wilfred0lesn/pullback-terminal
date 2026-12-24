@@ -84,6 +84,9 @@ import Observation
     private(set) var walletLoaded = false
     private(set) var walletLoading = false
     private(set) var walletProblem: String?
+    let balance = Remote<SolBalance>()
+    /// Venter på svar fra Phantom. Kun i hukommelsen, og hver nøgle bruges højst én gang.
+    @ObservationIgnored private var phantom: PhantomLink?
 
     @ObservationIgnored private var stocks: [String: StockFile] = [:]
     @ObservationIgnored private var walletGeneration = 0
@@ -101,7 +104,7 @@ import Observation
         blind = BlindBook(defaults: defaults)
         if let saved = defaults?.string(forKey: Self.walletKey), case .address(let a) = SolAddress(saved) { walletAddress = a }
         snapshot.signedOut = signedOut; watchlist.signedOut = signedOut; rates.signedOut = signedOut
-        sol.signedOut = signedOut; personal.signedOut = signedOut; tokens.signedOut = signedOut
+        sol.signedOut = signedOut; balance.signedOut = signedOut; personal.signedOut = signedOut; tokens.signedOut = signedOut
         lab.signedOut = signedOut; surface.signedOut = signedOut; market.signedOut = signedOut
     }
 
@@ -125,7 +128,8 @@ import Observation
         case .crypto:
             async let a: Void = sol.load(maxAge: age) { try await api.solPrices(days: SolPrices.days(Date())) }
             async let b: Void = rates.load(maxAge: age) { try await api.usdRates() }
-            _ = await (a, b)
+            async let c: Void = loadBalance(maxAge: force ? 0 : 60)
+            _ = await (a, b, c)
         case .edge: await personal.load(maxAge: age) { try await api.personal() }
         case .tokens: await tokens.load(maxAge: age) { try await api.tokenUsage() }
         case .lab:
@@ -167,7 +171,34 @@ import Observation
         }
     }
 
+    /// Adressen, der åbner Phantom og beder om lov til at se den offentlige adresse
+    func connectPhantom() -> URL {
+        let link = PhantomLink()
+        phantom = link
+        walletProblem = nil
+        return link.url
+    }
+
+    /// Phantom har sendt brugeren tilbage. Et svar, ingen har bedt om, gør ingenting.
+    func phantomReplied(_ url: URL) async {
+        guard PhantomLink.isReply(url), let link = phantom else { return }
+        phantom = nil
+        do {
+            walletProblem = setWallet(try link.address(from: url))
+            await loadBalance()
+        } catch .rejected { walletProblem = "Phantom did not connect. Nothing was shared."
+        } catch { walletProblem = "Phantom's reply could not be read. Try again, or paste the public address." }
+    }
+
+    func loadBalance(maxAge: TimeInterval = 0) async {
+        guard let address = walletAddress else { return }
+        let api = api
+        await balance.load(maxAge: maxAge) { try await api.solBalance(address) }
+    }
+
     func forgetWallet() {
+        phantom = nil
+        balance.clear()
         walletGeneration += 1
         walletAddress = nil; walletEntries = []; walletNext = nil; walletLoaded = false; walletLoading = false; walletProblem = nil
         defaults?.removeObject(forKey: Self.walletKey)

@@ -198,6 +198,9 @@ final class LiveAPI: SessionAPI, @unchecked Sendable {
         // Serveren læser op til 15 transaktioner én ad gangen
         try await Self.decode(SolPage.self, get("/api/crypto/solana", [.init(name: "address", value: address)] + (before.map { [.init(name: "before", value: $0)] } ?? []), timeout: 44))
     }
+    func solBalance(_ address: String) async throws -> SolBalance {
+        try await Self.decode(SolBalance.self, get("/api/crypto/balance", [.init(name: "address", value: address)], timeout: 40))
+    }
     func personal() async throws -> Personal { try await Self.decode(Personal.self, get("/api/personal")) }
 
     /// Siden /tokens har ingen API: serveren lægger tallene ind i selve siden. Den hentes med samme session og læses som tekst; intet på den køres.
