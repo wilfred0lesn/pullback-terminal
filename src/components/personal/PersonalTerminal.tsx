@@ -20,6 +20,8 @@ import {
   suggestKant,
   type KantCmdId,
 } from "./commands";
+import { Compare } from "./Compare";
+import { f, pct, sgnR, usd } from "./format";
 import {
   isFullReport,
   type AnalyzedTrade,
@@ -93,22 +95,18 @@ const realApi: Api = {
     }),
 };
 
-// Testdata hentes først, når de bruges (?mock=1 i udvikling), så de aldrig ligger i produktionens bundle
-const devMockApi: Api = {
-  get: () => import("./mock").then((m) => m.mockApi.get()),
-  put: (a) => import("./mock").then((m) => m.mockApi.put(a)),
-  import: (f) => import("./mock").then((m) => m.mockApi.import(f)),
-  delete: () => import("./mock").then((m) => m.mockApi.delete()),
-};
+// Kun i udvikling (?mock=1). NODE_ENV-tjekket fjerner importen i produktion, så testdata ikke ender i dens filer
+const devMockApi: Api | null =
+  process.env.NODE_ENV === "production"
+    ? null
+    : {
+        get: () => import("./mock").then((m) => m.mockApi.get()),
+        put: (a) => import("./mock").then((m) => m.mockApi.put(a)),
+        import: (f) => import("./mock").then((m) => m.mockApi.import(f)),
+        delete: () => import("./mock").then((m) => m.mockApi.delete()),
+      };
 
-// ── Formatering (punktum som decimaltegn) ──────────────────────────────────
-const f = (v: number, d: number) => v.toFixed(d);
-const pct = (v: number, d = 0) => `${(v * 100).toFixed(d)}%`;
-const sgnR = (v: number, d = 2) => `${v >= 0 ? "+" : ""}${v.toFixed(d)}R`;
-const usd = (v: number) => {
-  const n = Math.round(v);
-  return `${n < 0 ? "−" : ""}$${Math.abs(n).toLocaleString("en-US")}`;
-};
+// ── Formatering ────────────────────────────────────────────────────────────
 const phaseText = (p: Phase) => (p === "funded" ? "FUNDED" : `FASE ${p}`);
 // Tidspunkter kommer som ISO UTC ("…Z"); de vises i dansk tid
 const dkDateFmt = new Intl.DateTimeFormat("en-CA", {
@@ -132,7 +130,7 @@ type Load =
 
 export default function PersonalTerminal({ mock }: { mock: boolean }) {
   const router = useRouter();
-  const api = mock ? devMockApi : realApi;
+  const api = (mock && devMockApi) || realApi;
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [msg, setMsg] = useState<{ text: string; warn: boolean } | null>(null);
   const [imp, setImp] = useState<
@@ -219,6 +217,22 @@ export default function PersonalTerminal({ mock }: { mock: boolean }) {
     }
   };
 
+  // Siden er allerede hentet, så en fejl her må ikke fjerne den
+  const [retrying, setRetrying] = useState(false);
+  const reload = async () => {
+    setRetrying(true);
+    try {
+      const d = await api.get();
+      setLoad({ state: "ok", data: d });
+      if (!d.current)
+        flash("Dine nuværende konti kunne stadig ikke læses.", true);
+    } catch (e) {
+      flash((e as Error).message, !(e instanceof BusyError));
+    } finally {
+      setRetrying(false);
+    }
+  };
+
   const saveAccount = async (a: PersonalAccount | null) => {
     try {
       setLoad({ state: "ok", data: await api.put(a) });
@@ -253,6 +267,8 @@ export default function PersonalTerminal({ mock }: { mock: boolean }) {
         return goto("pk-konto");
       case "OVERBLIK":
         return goto("pk-overblik");
+      case "SAMMENLIGN":
+        return goto("pk-sammenlign");
       case "ADVARSLER":
         return goto("pk-adv");
       case "PASS":
@@ -287,6 +303,16 @@ export default function PersonalTerminal({ mock }: { mock: boolean }) {
   };
 
   const s = report?.summary ?? null;
+  const compare = data && (
+    <Compare
+      report={report}
+      journal={report ? "ok" : data.count > 0 ? "pending" : "none"}
+      current={data.current}
+      onRetry={reload}
+      retrying={retrying}
+      onImport={() => fileRef.current?.click()}
+    />
+  );
 
   return (
     <div className="term kant fx2 p2">
@@ -341,6 +367,7 @@ export default function PersonalTerminal({ mock }: { mock: boolean }) {
             "IMPORT",
             "KONTO",
             "OVERBLIK",
+            "SAMMENLIGN",
             "ADVARSLER",
             "PASS",
             "HANDLER",
@@ -371,7 +398,7 @@ export default function PersonalTerminal({ mock }: { mock: boolean }) {
           inputRef={cmdRef}
           suggestFn={(r) => suggestKant(r)}
           accepts={accepts}
-          placeholder="IMPORT · KONTO · PASS · HANDLER · SLET · FX · HJÆLP"
+          placeholder="IMPORT · KONTO · SAMMENLIGN · PASS · HANDLER · SLET · FX · HJÆLP"
         />
       </nav>
 
@@ -443,9 +470,10 @@ export default function PersonalTerminal({ mock }: { mock: boolean }) {
                 </div>
                 <button
                   className="btn sm"
-                  onClick={() => setTries((n) => n + 1)}
+                  disabled={retrying}
+                  onClick={reload}
                 >
-                  HENT IGEN
+                  {retrying ? "HENTER…" : "HENT IGEN"}
                 </button>
               </div>
             </Panel>
@@ -466,8 +494,12 @@ export default function PersonalTerminal({ mock }: { mock: boolean }) {
               </div>
             </Panel>
           ) : (
+            <Overview s={s} />
+          )}
+          {/* Fast plads, så valgt konto og enhed bliver husket. Uden journal vises kontoens egne tal stadig */}
+          {compare}
+          {report && s && (
             <>
-              <Overview s={s} />
               <Warnings w={report.warnings} trades={trades} />
               <PassTable p={report.pass} account={report.account} />
               <TradeList trades={trades} />

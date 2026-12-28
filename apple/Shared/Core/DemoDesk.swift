@@ -134,37 +134,79 @@ enum DemoDesk {
 
     // MARK: Min kant
 
-    static func noTrades() -> Personal { decode(["count": 0]) }
+    /// Intet importeret. Kontiene er der stadig.
+    static func noTrades(now: Date = Date()) -> Personal { decode(["count": 0, "current": current(now: now, imported: [])]) }
 
-    static func personal(now: Date) -> Personal {
-        var d = Dice("journal-7"), t = now.addingTimeInterval(-112 * 86_400), trades: [[String: Any]] = [], rs: [Double] = [], net = 0.0, won = 0.0, lost = 0.0, wins = 0, id = 81_000
-        let pairs = ["EURUSD", "GBPUSD", "USDJPY", "XAUUSD"]
-        while trades.count < 64 {
+    /// Opdigtede lukkede handler fra `days` dage siden til i går, højst `most`
+    private static func journal(_ seed: String, days: Double, most: Int, dollars: Double, now: Date) -> (trades: [[String: Any]], rs: [Double], summary: [String: Any]) {
+        var d = Dice(seed), t = now.addingTimeInterval(-days * 86_400), trades: [[String: Any]] = [], rs: [Double] = [], risks: [Double] = [], start = now, end = t, net = 0.0, won = 0.0, lost = 0.0, wins = 0, id = 81_000
+        let pairs = ["EURUSD", "GBPUSD", "USDJPY", "AUDUSD"]
+        while trades.count < most {
             t.addTimeInterval((12 + d.next() * 58) * 3600)
             guard t < now.addingTimeInterval(-86_400) else { break }
             id += 7
             let sell = d.next() < 0.45, risk = 40 + d.next() * 70, scratch = d.next() < 0.07, win = d.next() < 0.45
-            let r = r2(win ? 0.5 + d.next() * 2.1 : -1 + (d.next() < 0.2 ? 0.5 : 0) - 0.03), usd = r2(scratch ? 1.2 : risk * r)
+            let r = r2(win ? 0.5 + d.next() * 2.1 : -1 + (d.next() < 0.2 ? 0.5 : 0) - 0.03), usd = r2(scratch ? 1.2 : risk * dollars * r)
             net += usd
-            if usd > 0 { won += usd; wins += 1 } else { lost -= usd }
-            if !scratch { rs.append(r) }
-            var x: [String: Any] = ["id": "\(id)", "symbol": pairs[min(3, Int(d.next() * 4.4))], "side": sell ? "sell" : "buy", "openTime": t.formatted(.iso8601), "closeTime": t.addingTimeInterval((1 + d.next() * 9) * 3600).formatted(.iso8601),
+            if usd > 0 { won += usd } else { lost -= usd }
+            if !scratch { rs.append(r); if r > 0 { wins += 1 } }
+            if trades.isEmpty { start = t }
+            func closed() -> Date { let c = t.addingTimeInterval((1 + d.next() * 9) * 3600); end = max(end, c); return c }
+            var x: [String: Any] = ["id": "\(id)", "symbol": pairs[min(3, Int(d.next() * 4.4))], "side": sell ? "sell" : "buy", "openTime": t.formatted(.iso8601), "closeTime": closed().formatted(.iso8601),
                                    "volume": r2(0.05 + d.next() * 0.3), "profitUsd": usd, "inR": !scratch, "flags": scratch ? ["scratch"] : risk > 106 ? ["risk-high"] : []]
-            if !scratch { x["r"] = r; x["riskPct"] = r2(risk / 100) }
+            if !scratch { x["r"] = r; x["riskPct"] = r2(risk / 100); risks.append(r2(risk / 100)) }
             trades.append(x)
         }
-        let n = Double(rs.count), mean = rs.reduce(0, +) / n, se = sqrt(rs.map { ($0 - mean) * ($0 - mean) }.reduce(0, +) / (n - 1) / n), p = Double(wins) / Double(trades.count)
+        var s: [String: Any] = ["n": trades.count, "nWithR": rs.count, "fewTrades": rs.count < 30, "netUsd": r2(net), "notes": ["Demo: made-up numbers."]]
+        if rs.count > 1, let (mean, v) = spread(rs) {
+            let se = sqrt(v), p = Double(wins) / Double(rs.count), h = 1.96 * sqrt(p * (1 - p) / Double(rs.count))
+            s["expR"] = ["value": mean, "ci": [mean - 2 * se, mean + 2 * se], "t": mean / se]
+            s["win"] = ["value": p, "ci": [max(0, p - h), min(1, p + h)]]
+            s["pf"] = ["value": won / lost, "ci": [won / lost * 0.6, won / lost * 1.7]]
+            // Samme regnestykker som summarize på serveren
+            risks.sort()
+            s["tradesPerMonth"] = Double(rs.count) / (max(1, end.timeIntervalSince(start) / 86_400) / 30.4375)
+            s["riskPct"] = ["min": risks[0], "median": (risks[(risks.count - 1) / 2] + risks[risks.count / 2]) / 2, "max": risks[risks.count - 1]]
+            let top = trades.compactMap { $0["profitUsd"] as? Double }.sorted(by: >).prefix(3).reduce(0, +)
+            s["top3Share"] = top / won
+            s["from"] = start.formatted(.iso8601); s["to"] = end.formatted(.iso8601)
+        }
+        return (trades, rs, s)
+    }
+
+    /// Gennemsnit og gennemsnittets varians
+    private static func spread(_ x: [Double]) -> (Double, Double)? {
+        guard x.count > 1 else { return nil }
+        let n = Double(x.count), m = x.reduce(0, +) / n
+        return (m, x.map { ($0 - m) * ($0 - m) }.reduce(0, +) / (n - 1) / n)
+    }
+
+    /// Tre opdigtede konti: nok handler, for få handler og ingen lukkede handler. Navnene siger, at de er demo.
+    private static func current(now: Date, imported: [Double]) -> [String: Any] {
+        let list: [(String, String, String, Double, Int, Double)] = [("demo-a", "Demo 10K", "Verification", 10_000, 36, 85), ("demo-b", "Demo 25K", "Challenge", 25_000, 8, 20), ("demo-c", "Demo new", "Challenge", 10_000, 0, 1)]
+        return ["accounts": list.map { id, name, phase, size, most, days in
+            let j = journal(id, days: days, most: most, dollars: size / 10_000, now: now)
+            var diff: [String: Any] = ["nImported": imported.count, "nCurrent": j.rs.count, "minTrades": 30, "verdict": "too-few"]
+            if let a = spread(imported), let b = spread(j.rs) {
+                let value = b.0 - a.0, h = 2 * sqrt(a.1 + b.1), ci = [value - h, value + h]
+                diff["expR"] = ["value": value, "se": h / 2, "ci": ci]
+                diff["verdict"] = EdgeDiff.rule(min(imported.count, j.rs.count), 30, ci).rawValue
+            }
+            return ["id": id, "name": name, "phase": phase, "acctSize": size, "balance": r2(size + (j.summary["netUsd"] as? Double ?? 0)), "openCount": 1, "summary": j.summary, "trades": j.trades, "diff": diff] as [String: Any]
+        }]
+    }
+
+    static func personal(now: Date) -> Personal {
+        let j = journal("journal-7", days: 112, most: 64, dollars: 1, now: now)
         let risks = [0.5, 1, 1.5, 2], edges = [0, 0.5, 1]
-        return decode(["count": trades.count, "importedAt": now.addingTimeInterval(-3 * 86_400).formatted(.iso8601), "report": [
+        return decode(["count": j.trades.count, "importedAt": now.addingTimeInterval(-3 * 86_400).formatted(.iso8601), "report": [
             "account": ["size": 10000, "phase": 1, "dailyLossPct": 5, "maxLossPct": 10, "assumed": false],
-            "summary": ["n": trades.count, "nWithR": rs.count, "fewTrades": rs.count < 30, "netUsd": r2(net), "expR": ["value": mean, "ci": [mean - 2 * se, mean + 2 * se], "t": mean / se], "win": ["value": p, "ci": [p - 0.12, p + 0.12]],
-                        "pf": ["value": won / lost, "ci": [won / lost * 0.6, won / lost * 1.7]], "tradesPerMonth": 17.5, "riskPct": ["min": 0.4, "median": 0.74, "max": 1.1], "top3Share": 0.17,
-                        "from": (trades.first?["openTime"] as? String) ?? "", "to": (trades.last?["closeTime"] as? String) ?? "", "notes": ["Demo: made-up numbers."]] as [String: Any],
+            "summary": j.summary,
             "warnings": ["highRisk": [Any](), "dailyLoss": [Any](), "noSl": [Any]()],
             "pass": ["horizonMonths": 6, "edgeFracs": edges, "riskPcts": risks, "chosen": ["riskPct": 0.5, "edgeFrac": 0.5], "note": "Demo: made-up numbers, not a simulation.",
                      "cells": edges.flatMap { e in risks.map { r in ["edgeFrac": e, "riskPct": r, "pPass": min(0.9, 0.08 + e * 0.42 + r * 0.09), "pLose": min(0.9, r * 0.2 * (1.3 - e))] } }] as [String: Any],
-            "trades": trades,
-        ] as [String: Any]])
+            "trades": j.trades,
+        ] as [String: Any], "current": current(now: now, imported: j.rs)])
     }
 
     // MARK: Tokens

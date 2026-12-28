@@ -8,6 +8,8 @@ test("MIN KANT: koder, aliaser og <GO>", () => {
   assert.deepEqual(parseKantCmd("pass"), { code: "PASS" });
   assert.deepEqual(parseKantCmd("import <GO>"), { code: "IMPORT" });
   assert.deepEqual(parseKantCmd("trades"), { code: "HANDLER" });
+  assert.deepEqual(parseKantCmd("sammenlign <GO>"), { code: "SAMMENLIGN" });
+  assert.deepEqual(parseKantCmd("vs"), { code: "SAMMENLIGN" });
   assert.deepEqual(parseKantCmd("fx"), { code: "FX" });
   assert.deepEqual(parseKantCmd("xyz"), { unknown: "XYZ" });
   assert.equal(parseKantCmd("   "), null);

@@ -73,6 +73,99 @@ private func near(_ a: Double?, _ b: Double?) -> Bool { a == nil && b == nil || 
         T.equal(half.report?.trades.count, 1); T.equal(half.report?.unread, 1, "tabt handel skal kunne siges"); T.equal(half.report?.account?.phaseTitle, "Funded")
         T.check(half.report?.summary.fewTrades == true && half.report?.summary.win?.ci == nil && half.report?.warnings == nil, "manglende felter")
     }
+    await T.run("min kant: nuværende konti ved siden af journalen") {
+        let p: Personal = try read("desk-personal.json"), old = EdgeCompare.Side(p.report), all = p.current!.accounts
+        T.check(p.sendsCurrent && p.current!.unread == 0, "feltet er læst"); T.equal(all.map(\.id), ["a", "b", "c"], "serverens rækkefølge")
+        for a in all {
+            let side = EdgeCompare.Side(a), s = a.summary
+            T.equal(a.unread, 0); T.equal(a.trades.count, s.n, a.name); T.equal(side.r.count, s.nWithR); T.equal(a.diff?.nCurrent, s.nWithR); T.equal(a.diff?.nImported, p.report?.summary.nWithR)
+            T.check(abs((side.usd.last?.value ?? 0) - s.netUsd!) < 1e-6, "kurven ender i serverens netto")
+            if let e = s.expR { T.check(abs(side.r.last!.value / Double(s.nWithR) - e.value) < 1e-6, "snittet er serverens"); T.check(abs(a.diff!.expR!.value - (e.value - p.report!.summary.expR!.value)) < 1e-9, "nuværende minus importeret") }
+            let pairs = EdgeCompare.pairs(imported: p.report!.trades, current: a.trades)
+            T.equal(pairs.reduce(0) { $0 + ($1.current?.n ?? 0) }, s.n); T.equal(pairs.reduce(0) { $0 + ($1.imported?.n ?? 0) }, 44)
+        }
+        T.equal(all.map { $0.diff!.verdict }, [.unclear, .tooFew, .tooFew])
+        let rows = EdgeCompare.rows(imported: old, current: .init(all[0]), diff: all[0].diff), row = Dictionary(uniqueKeysWithValues: rows.map { ($0.name, $0) })
+        T.equal(rows.count, 10)
+        T.equal(row["Trades"]?.change?.value, "+1"); T.equal(row["Trades"]?.current.detail, "37 with R")
+        T.equal(row["Average R"]?.imported, .init(value: "+0.22R", detail: "-0.29R to +0.73R")); T.equal(row["Average R"]?.change, .init(value: "+0.02R", detail: "-0.65R to +0.69R"))
+        T.equal(row["Win rate"]?.current, .init(value: "49%", detail: "33% to 64%")); T.equal(row["Win rate"]?.change?.value, "+2 pp")
+        T.equal(row["Profit factor"]?.change?.value, "+0.06"); T.equal(row["Net result"]?.change?.value, "+$607.13")
+        T.equal(row["Trades per month"]?.current.value, "32.5"); T.equal(row["Median risk"]?.change?.value, "+0.18 pp"); T.equal(row["Top 3 share of gains"]?.change?.value, "-3 pp")
+        T.check(row["Max drawdown, R"]!.current.value.hasPrefix("-") && row["Max drawdown, $"]!.current.value.hasPrefix("-$"), "fald med minus")
+        // Forskellen skal stemme med de to tal, også i retning
+        for inR in [true, false] {
+            let gap = EdgeCompare.Side(all[0]).fall(inR: inR)! - old!.fall(inR: inR)!, cell = row[inR ? "Max drawdown, R" : "Max drawdown, $"]!.change!
+            T.equal(cell.detail, gap < 0 ? "deeper" : "smaller", cell.value); T.equal(cell.value, inR ? Fmt.number(abs(gap)) + "R" : Fmt.money(abs(gap)))
+        }
+        T.check(row["Win rate"]!.spoken("Test 10k").contains("Difference: +2 percentage points."), "VoiceOver")
+        let alone = EdgeCompare.rows(imported: nil, current: .init(all[1]), diff: all[1].diff)
+        T.check(alone.allSatisfy { $0.imported == nil && $0.change == nil } && alone.count == 10, "uden journal")
+        let none = EdgeCompare.rows(imported: old, current: .init(all[2]), diff: all[2].diff)
+        T.check(none.filter { $0.name != "Trades" && $0.name != "Net result" }.allSatisfy { $0.current.value == Fmt.missing && $0.change?.value == Fmt.missing }, "ukendte tal gættes ikke")
+        T.check(EdgeCompare.caveats(p.report, all[1]).contains { $0.contains("$25,000") && $0.contains("compare in R") }, "kontostørrelse")
+        T.equal(EdgeCompare.account(all, picked: "c")?.id, "c"); T.equal(EdgeCompare.account(all, picked: nil)?.id, "a", "samme konto som på nettet")
+        T.equal(EdgeCompare.account([all[2], all[1]], picked: "væk")?.id, "b", "en konto uden handler vælges ikke af sig selv"); T.check(EdgeCompare.account([], picked: nil) == nil, "ingen konti")
+        T.equal(EdgeCompare.steps(old!.usd).count, 45); T.equal(EdgeCompare.steps(old!.usd).first?.value, 0); T.check(EdgeCompare.steps([]).isEmpty, "ingen kurve")
+        func trade(_ sym: String) throws -> PersonalTrade { try json(#"{"id":"1","symbol":"\#(sym)","side":"buy","openTime":"2026-12-01T07:00:00Z","closeTime":"2026-12-01T08:00:00Z","profitUsd":5}"#) }
+        let same = EdgeCompare.pairs(imported: [try trade("US100.CASH")], current: [try trade("US100.cash")])
+        T.equal(same.count, 1, "store og små bogstaver"); T.check(same[0].imported != nil && same[0].current?.avgR == nil, "begge sider")
+        T.check(same[0].change?.r == nil && same[0].change?.usd == 0, "ingen forskel i R uden R"); T.check(EdgeCompare.pairs(imported: [], current: [try trade("X")])[0].change == nil, "kun den ene side")
+        let eur = EdgeCompare.pairs(imported: p.report!.trades, current: all[0].trades).first { $0.change?.r != nil }!
+        T.check(near(eur.change!.r, eur.current!.avgR! - eur.imported!.avgR!) && near(eur.change!.usd, eur.current!.netUsd - eur.imported!.netUsd), "nuværende minus importeret pr. par")
+        T.equal([0, -0.001, 5, -5].map { EdgeCompare.signed($0, digits: 0) }, ["0", "0", "+5", "-5"])
+    }
+    await T.run("min kant: dom, ældre server og ulæselige konti") {
+        func diff(_ a: Int, _ b: Int, _ verdict: String, _ ci: String = ",\"ci\":[0.1,0.9]") throws -> EdgeDiff { try json("{\"nImported\":\(a),\"nCurrent\":\(b),\"minTrades\":30,\"expR\":{\"value\":0.5,\"se\":0.2\(ci)},\"verdict\":\"\(verdict)\"}") }
+        T.equal(try diff(30, 30, "better").verdict, .better); T.equal(try diff(40, 40, "worse", ",\"ci\":[-0.9,-0.1]").verdict, .worse)
+        T.equal(try diff(18, 90, "better").verdict, .tooFew, "aldrig bedre med under 30"); T.equal(try diff(90, 29, "worse").verdict, .tooFew)
+        T.equal(try diff(40, 40, "better", "").verdict, .unclear, "intet interval"); T.equal(try diff(40, 40, "no-clear-difference").verdict, .unclear); T.equal(try diff(40, 40, "nyt ord", ",\"ci\":[-1,1]").verdict, .unclear)
+        T.equal(try diff(40, 40, "worse").verdict, .unclear, "dom og interval er uenige"); T.equal(try diff(40, 40, "nyt ord").verdict, .unclear)
+        let low: EdgeDiff = try json(#"{"nImported":5,"nCurrent":5,"minTrades":3,"expR":{"value":0.5,"ci":[0.1,0.9]},"verdict":"better"}"#)
+        T.equal(low.verdict, .tooFew, "grænsen kan ikke sættes under 30"); T.equal(low.minTrades, 30)
+        func held(_ ci: String, _ word: String = "no-clear-difference") throws -> EdgeDiff { try json("{\"nImported\":40,\"nCurrent\":40,\"minTrades\":30,\"expR\":{\"value\":0.5,\"ci\":\(ci)},\"verdict\":\"\(word)\",\"movedImported\":3,\"withheld\":true}") }
+        let kept = EdgeCompare.finding(try held("[0.1,0.9]"), account: "X")
+        T.check(kept.title == "Cannot be decided" && kept.text.contains("3 journal trades") && !kept.text.contains("chance"), kept.text); T.check(try !held("[-0.1,0.9]").withheld, "kun når tallene pegede på bedre")
+        T.check(EdgeCompare.finding(try diff(40, 40, "better"), account: "X").text.contains("X is 0.50R above the journal"), "retning i ord")
+        func text(_ value: String, _ ci: String, _ word: String) throws -> String { EdgeCompare.finding(try json("{\"nImported\":40,\"nCurrent\":40,\"expR\":{\"value\":\(value),\"ci\":\(ci)},\"verdict\":\"\(word)\"}"), account: "X").text }
+        T.check(try text("-0.25", "[-0.4,-0.1]", "worse").contains("X is 0.25R below the journal"), "værre"); T.check(try text("-0.25", "[-0.6,0.1]", "no-clear-difference").contains("X is 0.25R below the journal, but"), "uklar")
+        T.check(try text("-0.001", "[-0.3,0.3]", "no-clear-difference").contains("about the same as in the journal"), "nul")
+        let few = EdgeCompare.finding(try diff(18, 12, "too-few"), account: "X")
+        T.check(few.few && few.text.contains("The journal has 18 and X has 12") && !few.text.lowercased().contains("better"), few.text)
+        T.check(EdgeCompare.finding(try diff(40, 40, "no-clear-difference", ",\"ci\":[-0.1,1.1]"), account: "X").text.contains("-0.10R to +1.10R"), "interval i sætningen")
+        T.check(EdgeCompare.finding(nil, account: "X").few, "uden sammenligning")
+        let old: Personal = try json(#"{"count":0,"report":null}"#), failed: Personal = try json(#"{"count":0,"report":null,"current":null}"#), odd: Personal = try json(#"{"count":0,"current":"nej"}"#)
+        T.check(old.current == nil && !old.sendsCurrent, "ældre server"); T.check(failed.current == nil && failed.sendsCurrent && odd.current == nil && odd.sendsCurrent, "kunne ikke læses")
+        let part: Personal = try json(#"{"count":0,"current":{"accounts":[{"id":"1","summary":{"n":1},"trades":[{"id":"1"}]},{"name":"uden id"}]}}"#)
+        T.equal(part.current?.accounts.count, 1); T.equal(part.current?.unread, 1); T.equal(part.current?.accounts[0].unread, 1); T.equal(part.current?.accounts[0].name, "Account"); T.check(part.current?.accounts[0].diff == nil, "ingen forskel")
+        // Handler, der mangler i svaret, tælles også, når listen slet ikke kan læses
+        let lost: Personal = try json(#"{"count":3,"report":{"summary":{"n":3,"nWithR":3},"trades":[{"id":"1","symbol":"X","side":"buy","openTime":"2026-12-01T07:00:00Z","closeTime":"2026-12-01T08:00:00Z","profitUsd":-5},{"id":"2"},{"id":"3"}]},"current":{"accounts":[{"id":"1","summary":{"n":2,"nWithR":2},"trades":"x"}]}}"#)
+        let account = lost.current!.accounts[0], said = EdgeCompare.caveats(lost.report, account)
+        T.equal(lost.report?.unread, 2); T.equal(account.unread, 2)
+        T.check(said.contains { $0.hasPrefix("2 imported trades could not be read") && $0.contains("drawdown") } && said.contains { $0.hasPrefix("2 trades on Account could not be read") }, "\(said)")
+        T.check(said.contains { $0.contains("20 currency pairs") } && said.contains { $0.contains("typed in by hand") }, "samme forbehold som på nettet")
+        func span(_ a: String, _ b: String) throws -> PersonalSummary { try json(#"{"n":1,"from":"\#(a)T07:00:00Z","to":"\#(b)T07:00:00Z"}"#) }
+        let autumn = try span("2026-09-01", "2026-10-01")
+        let touch = try span("2026-10-01", "2026-11-01"), after = try span("2026-10-02", "2026-11-01"), none: PersonalSummary = try json(#"{"n":0}"#)
+        T.check(EdgeCompare.overlap(autumn, touch) && !EdgeCompare.overlap(autumn, after) && !EdgeCompare.overlap(autumn, none), "perioder, der overlapper")
+        let early = EdgeCompare.finding(try json(#"{"nImported":14,"nCurrent":3,"verdict":"too-few"}"#), account: "FTMO", journalR: 0.62, currentR: -0.2)
+        T.check(early.few && early.text.contains("\(Fmt.r(0.62)) a trade and FTMO \(Fmt.r(-0.2))"), early.text)
+        // Sætningen om $0 kommer kun, når et resultat mangler
+        func left(_ flag: String, _ usd: Int) throws -> [String] {
+            let x: Personal = try json("{\"count\":0,\"current\":{\"accounts\":[{\"id\":\"1\",\"summary\":{\"n\":1,\"nWithR\":0},\"trades\":[{\"id\":\"1\",\"symbol\":\"X\",\"side\":\"buy\",\"openTime\":\"2026-12-01T07:00:00Z\",\"closeTime\":\"2026-12-01T08:00:00Z\",\"profitUsd\":\(usd),\"flags\":[\"\(flag)\"]}]}]}}")
+            return EdgeCompare.caveats(nil, x.current!.accounts[0])
+        }
+        T.check(try left("scratch", 4).contains { $0.contains("under a minute") && !$0.contains("$0") }, "scratch"); T.check(try left("no-value", 0).contains { $0.contains("A missing result counts as $0.") }, "intet resultat")
+        let bare: Personal = try json(#"{"count":0,"current":{"accounts":[]}}"#)
+        T.check(bare.current?.accounts.isEmpty == true, "ingen konti")
+        let demo = DemoDesk.personal(now: Date()), empty = DemoDesk.noTrades()
+        T.check(demo.current!.accounts.allSatisfy { $0.name.hasPrefix("Demo") }, "demo er mærket"); T.equal(demo.current!.accounts.map { $0.diff!.verdict == .tooFew }, [false, true, true], "demo viser begge slags")
+        T.check(empty.report == nil && empty.current!.accounts[0].summary.n > 0, "konto uden journal")
+        for (s, t) in [(demo.report!.summary, demo.report!.trades)] + demo.current!.accounts.prefix(2).map({ ($0.summary, $0.trades) }) {
+            let risk = t.compactMap(\.riskPct).sorted(), days = max(1, t.map(\.close).max()!.timeIntervalSince(t.map(\.open).min()!) / 86_400)
+            T.check(abs(s.tradesPerMonth! - Double(s.nWithR) / (days / 30.4375)) < 1e-3 && near(s.riskPct?.min, risk.first) && near(s.riskPct?.max, risk.last) && near(s.riskPct?.median, (risk[(risk.count - 1) / 2] + risk[risk.count / 2]) / 2), "demo regnet af sine egne handler")
+        }
+    }
     await T.run("krypto: kurser, wallet og adresser") {
         struct File: Decodable { struct Case: Decodable { let text, kind: String }; let rates: UsdRates; let sol: SolPrices; let wallet: SolPage; let addresses: [Case] }
         let f: File = try read("desk-crypto.json")

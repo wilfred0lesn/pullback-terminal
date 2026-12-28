@@ -43,5 +43,6 @@ export function personalReport(trades: PersonalTrade[], account: PersonalAccount
 export { parseJournalCsv } from "./csv";
 export { DEFAULT_CSV_TZ, DEFAULT_RESET_TZ, dayIn, isoUtc, validTimeZone, wallToUtcMs } from "./tz";
 export { analyzeTrades, summarize, warnings, FEW_TRADES } from "./analyze";
+export { analyzeCurrent, currentReport, edgeDiff, type CurrentAccountRow, type CurrentTradeRow } from "./current";
 export { passGrid, MIN_R_FOR_PASS, TRADING_DAYS_PER_MONTH } from "./pass";
 export type * from "./types";

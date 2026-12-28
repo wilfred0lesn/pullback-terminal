@@ -1,4 +1,4 @@
-// Kommandolinjen på MIN KANT: IMPORT, KONTO, OVERBLIK, ADVARSLER, PASS, HANDLER, SLET, FX, AKT, LAB, HJÆLP.
+// Kommandolinjen på MIN KANT: IMPORT, KONTO, OVERBLIK, SAMMENLIGN, ADVARSLER, PASS, HANDLER, SLET, FX, AKT, LAB, HJÆLP.
 
 import type { Suggestion } from "@/lib/functions";
 
@@ -6,6 +6,7 @@ export type KantCmdId =
   | "IMPORT"
   | "KONTO"
   | "OVERBLIK"
+  | "SAMMENLIGN"
   | "ADVARSLER"
   | "PASS"
   | "HANDLER"
@@ -40,6 +41,12 @@ export const KANT_CMDS: Cmd[] = [
     alias: ["KANT", "EDGE", "STAT"],
     name: "Overblik",
     desc: "E[R], vinderandel, profit factor og risiko pr. handel",
+  },
+  {
+    code: "SAMMENLIGN",
+    alias: ["SML", "VS", "COMPARE", "NU"],
+    name: "Sammenlign",
+    desc: "Journalen over for de lukkede handler på en konto, du handler nu",
   },
   {
     code: "ADVARSLER",

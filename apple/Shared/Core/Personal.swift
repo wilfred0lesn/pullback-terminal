@@ -1,4 +1,4 @@
-// Min kant: brugerens egne handler fra FTMO's journal (src/lib/quant/personal/types.ts). Helt adskilt fra modellen.
+// Min kant: brugerens egne handler fra FTMO's journal og fra de konti, der handles på nu (src/lib/quant/personal/types.ts). Helt adskilt fra modellen.
 // Serveren regner nøgletal og usikkerhed. Appen lægger kun lukkede handler sammen til kurven og opdelingerne.
 import Foundation
 
@@ -80,7 +80,7 @@ struct PersonalTrade: Decodable, Sendable, Identifiable {
         profitUsd = try c.decode(Double.self, forKey: .profitUsd)
         riskPct = c.maybe(.riskPct); r = c.maybe(.r); inR = c.maybe(.inR) ?? false; flags = c.list(.flags)
     }
-    private static func date(_ s: String) -> Date? { (try? Date(s, strategy: .iso8601)) ?? (try? Date(s, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))) }
+    static func date(_ s: String) -> Date? { (try? Date(s, strategy: .iso8601)) ?? (try? Date(s, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))) }
 
     static func flag(_ f: String) -> String {
         switch f {
@@ -133,7 +133,72 @@ struct PersonalReport: Decodable, Sendable {
         account = c.maybe(.account); warnings = c.maybe(.warnings); pass = c.maybe(.pass)
         let t = c.maybe(.trades, Lossy<PersonalTrade>.self)
         trades = (t?.items ?? []).sorted { $0.close < $1.close }
-        unread = t?.skipped ?? 0
+        unread = max(t?.skipped ?? 0, summary.n - trades.count)
+    }
+}
+
+/// Forskellen i gennemsnitlig R, nuværende minus importeret, med serverens 95 %-interval
+struct EdgeDiff: Decodable, Sendable {
+    enum Verdict: String, Sendable { case tooFew = "too-few", unclear = "no-clear-difference", better, worse }
+    let nImported, nCurrent, minTrades: Int
+    let expR: Estimate?
+    let verdict: Verdict
+    /// Handler i journalen med stoppet flyttet til entry eller i plus. De har ingen R der.
+    let movedImported: Int
+    /// Tallene pegede på "better", men serveren holdt dommen tilbage på grund af `movedImported`
+    let withheld: Bool
+    private enum K: String, CodingKey { case nImported, nCurrent, minTrades, expR, verdict, movedImported, withheld }
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: K.self)
+        nImported = try c.decode(Int.self, forKey: .nImported)
+        nCurrent = try c.decode(Int.self, forKey: .nCurrent)
+        minTrades = max(30, c.maybe(.minTrades) ?? 30)
+        expR = c.maybe(.expR)
+        // Serverens dom gælder, men bedre og værre vises kun, når handlerne og intervallet siger det samme
+        let own = Self.rule(min(nImported, nCurrent), minTrades, expR?.ci), served = Verdict(rawValue: c.text(.verdict))
+        verdict = own == .tooFew || served == .tooFew ? .tooFew : served == own ? own : .unclear
+        movedImported = c.maybe(.movedImported) ?? 0
+        withheld = verdict == .unclear && own == .better && c.maybe(.withheld) == true
+    }
+    /// Samme regel som edgeDiff i src/lib/quant/personal/current.ts, på nær `withheld`
+    static func rule(_ n: Int, _ least: Int, _ ci: [Double]?) -> Verdict {
+        if n < least { return .tooFew }
+        guard let ci else { return .unclear }
+        return ci[0] > 0 ? .better : ci[1] < 0 ? .worse : .unclear
+    }
+}
+
+/// En konto, der handles på nu, og dens lukkede handler (accounts og trades på serveren)
+struct CurrentAccount: Decodable, Sendable, Identifiable {
+    let id, name, phase: String
+    let size, balance: Double?
+    let openCount: Int
+    let summary: PersonalSummary
+    let trades: [PersonalTrade]
+    let unread: Int
+    let diff: EdgeDiff?
+    private enum K: String, CodingKey { case id, name, phase, acctSize, balance, openCount, summary, trades, diff }
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: K.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = c.text(.name).isEmpty ? "Account" : c.text(.name)
+        phase = c.text(.phase)
+        size = c.maybe(.acctSize); balance = c.maybe(.balance); openCount = c.maybe(.openCount) ?? 0
+        summary = try c.decode(PersonalSummary.self, forKey: .summary)
+        let t = c.maybe(.trades, Lossy<PersonalTrade>.self)
+        trades = (t?.items ?? []).sorted { $0.close < $1.close }
+        unread = max(t?.skipped ?? 0, summary.n - trades.count)
+        diff = c.maybe(.diff)
+    }
+}
+
+struct CurrentTrading: Decodable, Sendable {
+    let accounts: [CurrentAccount]
+    let unread: Int
+    private enum K: String, CodingKey { case accounts }
+    init(from d: Decoder) throws {
+        let l = try d.container(keyedBy: K.self).decode(Lossy<CurrentAccount>.self, forKey: .accounts)
+        accounts = l.items; unread = l.skipped
     }
 }
 
@@ -142,12 +207,17 @@ struct Personal: Decodable, Sendable {
     let importedAt: String?
     /// nil = intet importeret, eller rapporten er ikke klar endnu
     let report: PersonalReport?
-    private enum K: String, CodingKey { case count, importedAt, report }
+    /// nil = serveren er ældre, eller kontiene kunne ikke læses. `sendsCurrent` skiller de to.
+    let current: CurrentTrading?
+    let sendsCurrent: Bool
+    private enum K: String, CodingKey { case count, importedAt, report, current }
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: K.self)
         count = try c.decode(Int.self, forKey: .count)
         importedAt = c.maybe(.importedAt)
         report = c.maybe(.report)
+        current = c.maybe(.current)
+        sendsCurrent = c.contains(.current)
     }
 }
 
@@ -205,10 +275,12 @@ enum EdgeStats {
         var winRate: Double { n > 0 ? Double(wins) / Double(n) : 0 }
     }
 
+    static func group(_ name: String, _ t: [PersonalTrade]) -> Group {
+        let r = t.compactMap { $0.inR ? $0.r : nil }
+        return Group(name: name, n: t.count, wins: t.filter { $0.profitUsd > 0 }.count, netUsd: t.reduce(0) { $0 + $1.profitUsd }, avgR: r.isEmpty ? nil : r.reduce(0, +) / Double(r.count), nWithR: r.count)
+    }
+
     static func groups(_ trades: [PersonalTrade], by split: Split) -> [Group] {
-        Dictionary(grouping: trades, by: split.key).map { name, t in
-            let r = t.compactMap { $0.inR ? $0.r : nil }
-            return Group(name: name, n: t.count, wins: t.filter { $0.profitUsd > 0 }.count, netUsd: t.reduce(0) { $0 + $1.profitUsd }, avgR: r.isEmpty ? nil : r.reduce(0, +) / Double(r.count), nWithR: r.count)
-        }.sorted { $0.n == $1.n ? $0.name < $1.name : $0.n > $1.n }
+        Dictionary(grouping: trades, by: split.key).map(group).sorted { $0.n == $1.n ? $0.name < $1.name : $0.n > $1.n }
     }
 }

@@ -23,6 +23,8 @@ enum DemoData {
     static let stock = option("--stock")
     /// `--simulator "Time Machine"`
     static let simulator = option("--simulator")
+    /// `--edge compare` åbner sammenligningen på My Edge, og `--edge demo-b` vælger også konto
+    static let edge = option("--edge")
     /// `--size 1480x940`: vinduets størrelse på Mac
     static let size: (width: Double, height: Double)? = option("--size").flatMap {
         let n = $0.split(separator: "x").compactMap { Double($0) }

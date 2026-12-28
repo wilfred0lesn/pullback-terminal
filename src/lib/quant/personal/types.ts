@@ -52,7 +52,8 @@ export interface AnalyzedTrade {
   closeTime: string;
   volume: number;
   entry: number;
-  exit: number;
+  /** null only for a current trade without an exit price */
+  exit: number | null;
   sl: number | null;
   tp: number | null;
   /** Net incl. swap and commission */
@@ -149,6 +150,43 @@ export interface PersonalReport {
   warnings: PersonalWarnings;
   pass: PassGrid | null;
   trades: AnalyzedTrade[];
+}
+
+/** Too few = either side has under minTrades trades in R; then no better/worse is ever given. */
+export type EdgeVerdict = "too-few" | "no-clear-difference" | "better" | "worse";
+
+export interface EdgeDiff {
+  /** Mean R, current − imported, with a Welch 95 % interval. null when either side has < 2 trades in R; ci missing without any spread */
+  expR: Est | null;
+  verdict: EdgeVerdict;
+  /** Trades in R on each side */
+  nImported: number;
+  nCurrent: number;
+  minTrades: number;
+  /** Imported trades missing from R because the stop was moved to or past entry (scratch trades not counted) */
+  movedImported: number;
+  /** true = the numbers said "better", but it was held back because of movedImported */
+  withheld?: true;
+}
+
+/** An account the user trades now, with its closed trades in the journal's shape */
+export interface CurrentAccount {
+  id: string;
+  name: string;
+  /** The account's own phase id, e.g. "Challenge", "Verification", "Funded" */
+  phase: string;
+  acctSize: number;
+  balance: number;
+  openCount: number;
+  /** Closed trades only */
+  summary: PersonalSummary;
+  /** Closed trades only; empty with ?summary=1 */
+  trades: AnalyzedTrade[];
+  diff: EdgeDiff;
+}
+
+export interface CurrentTrading {
+  accounts: CurrentAccount[];
 }
 
 /** The account the report is calculated against. Percentages IN PERCENT (5 = 5 %). */

@@ -1,4 +1,4 @@
-// Min kant: brugerens egne lukkede handler. Serveren regner nøgletal og usikkerhed; appen lægger kun sammen.
+// Min kant: brugerens egne lukkede handler, og dem ved siden af kontoen nu (EdgeCompareView.swift). Serveren regner nøgletal og usikkerhed; appen lægger kun sammen.
 import SwiftUI
 
 struct MyEdgeScreen: View {
@@ -6,12 +6,16 @@ struct MyEdgeScreen: View {
     @State private var inR = true
     @State private var split = EdgeStats.Split.pair
     @State private var all = false
+    @State private var compare = DemoData.edge != nil
+    @State private var account = DemoData.edge
 
     var body: some View {
         Page { size in
             Deck {
                 Feed(name: "Your trades", remote: model.desk.personal, retry: reload) { p in
-                    if let r = p.report, r.summary.n > 0 { report(p, r, narrow: size.width < 620) } else { empty(p) }
+                    WideChoice(name: "View", options: [(false, "Journal"), (true, "Compare")], chosen: compare) { compare = $0 }
+                    if compare { EdgeCompareView(personal: p, picked: $account, retry: reload) }
+                    else if let r = p.report, r.summary.n > 0 { report(p, r, narrow: size.width < 620) } else { empty(p) }
                 }
             }
         }

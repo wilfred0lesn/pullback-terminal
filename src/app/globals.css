@@ -3321,6 +3321,194 @@ table.fx td button span:last-child {
 .pk-scroll .pk-pass {
   min-width: 520px;
 }
+/* SAMMENLIGN: journalen (stiplet) over for den nuværende konto (fuld linje) */
+.pk-cmp-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 8px;
+  font-size: 11px;
+}
+.pk-cmp-bar label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.pk-cmp-bar label > span {
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: var(--dim);
+}
+.pk-cmp-bar b {
+  color: var(--white);
+}
+.pk-cmp-v {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 8px 8px;
+  font-size: 13px;
+  color: var(--white);
+}
+.pk-cmp-v.few {
+  color: var(--amber);
+}
+.pk-cmp-btn {
+  margin-top: 8px;
+}
+.pk-cmp-imp {
+  margin: 0 8px 8px;
+}
+.pk-cmp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+  gap: 1px;
+  background: var(--line);
+  border-block: 1px solid var(--line);
+}
+.pk-cmp-grid > * {
+  min-width: 0;
+  overflow-x: auto;
+  background: var(--panel);
+}
+.pk-cmp caption,
+.pk-cmp-h h3 {
+  margin: 0;
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-align: left;
+  color: var(--dim);
+}
+.pk-cmp caption {
+  padding: 10px 8px 6px;
+}
+.pk-cmp tbody th {
+  position: static;
+  background: transparent;
+  color: var(--dim);
+  letter-spacing: 0.04em;
+  white-space: normal;
+}
+.pk-cmp th,
+.pk-cmp td {
+  vertical-align: top;
+}
+.pk-cmp thead th {
+  position: static;
+}
+.pk-cmp td b {
+  font-weight: 500;
+  color: var(--white);
+}
+.pk-cmp .unc {
+  font-size: 9.5px;
+  color: var(--dim);
+}
+.pk-cmp-main td b {
+  font-size: 13px;
+}
+.pk-cmp-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+}
+.pk-cmp-h .seg button {
+  min-width: 28px;
+  min-height: 24px;
+}
+.pk-cmp-leg {
+  border-top: 0;
+}
+.pk-cmp-leg > span:first-child {
+  min-width: 96px;
+}
+.pk-cmp-leg svg {
+  margin-right: 5px;
+  vertical-align: middle;
+}
+.pk-cmp-leg b {
+  color: var(--white);
+  font-weight: 500;
+}
+.pk-cmp-chart:focus-visible {
+  outline: 1px solid var(--amber);
+  outline-offset: -1px;
+}
+.pk-cmp-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.pk-cmp-chart svg {
+  display: block;
+  touch-action: pan-y;
+}
+.pk-cmp-chart text {
+  font-size: 9px;
+  fill: var(--dim);
+}
+.pk-cmp-chart .grid {
+  stroke: var(--line);
+}
+.pk-cmp-chart .zero {
+  stroke: var(--line-2);
+}
+.pk-cmp-chart .cross {
+  stroke: var(--faint);
+}
+.pk-cmp-chart path,
+.pk-cmp-leg line {
+  fill: none;
+  stroke-width: 2;
+}
+.pk-cmp-chart path.now,
+.pk-cmp-leg line.now {
+  stroke: var(--white);
+}
+.pk-cmp-chart path.old,
+.pk-cmp-leg line.old {
+  stroke: var(--dim);
+  stroke-dasharray: 5 3;
+}
+.pk-cmp-chart circle {
+  stroke: var(--bg);
+  stroke-width: 2;
+}
+.pk-cmp-chart circle.now {
+  fill: var(--white);
+}
+.pk-cmp-chart circle.old {
+  fill: var(--dim);
+}
+#pk-sammenlign .note {
+  margin: 8px;
+}
+@media (max-width: 860px) {
+  .pk-cmp th,
+  .pk-cmp td {
+    padding: 5px 4px;
+  }
+  .pk-cmp .unc {
+    white-space: normal;
+  }
+  .pk-cmp-bar select {
+    min-height: 32px;
+  }
+  .pk-cmp-h .seg button {
+    min-width: 44px;
+    min-height: 32px;
+  }
+}
 
 /* ── LAB: kandidater i skyggedrift (neutrale farver; kun rav som tone) ───── */
 .lab-mock {

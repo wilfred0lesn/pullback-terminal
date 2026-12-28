@@ -9,7 +9,7 @@ import { buildEquitySnapshot } from "../../src/lib/equity/build";
 import { EQ_UNIVERSE } from "../../src/lib/equity/universe";
 import { pos52, relVol, vsSma200 } from "../../src/lib/equity/view";
 import { analyzeStock, pcaPanel, type AnalysisPanel, type EquityBars } from "../../src/lib/quant/equity";
-import { personalReport, type PersonalTrade } from "../../src/lib/quant/personal";
+import { currentReport, personalReport, type CurrentTradeRow, type PersonalTrade } from "../../src/lib/quant/personal";
 import { compact, isoWeek, usageView, type TokenUsage, type UsageDay } from "../../src/lib/tokens/usage";
 
 let seed = 20261222;
@@ -98,11 +98,27 @@ const addresses = inputs.map((text) => { const c = classifyInput(text); return {
 const wallet = { ok: true, top: "x", next: null, entries: [unread("sig1", sol, Date.UTC(2026, 11, 20), 1), { id: "sol:2", t: Date.UTC(2026, 11, 21), ord: 2, addr: sol, ref: "sig2", src: "sol", kind: "swap", out: [{ a: "SOL", q: 1.5 }], in: [{ a: mint, q: 1234.5678 }], fees: [{ a: "SOL", q: 0.000005 }] }] };
 void parseSolanaTx;
 
+/** Nuværende konti som accounts/trades-tabellerne giver dem. Laves til sidst, så de andre filers tilfældige tal er de samme. */
+function rows(account_id: string, n: number, open: number): CurrentTradeRow[] {
+  let t = Date.parse("2026-11-02T08:00:00Z");
+  return Array.from({ length: n + open }, (_, i) => {
+    t += (6 + rnd() * 30) * 3600_000;
+    const side = rnd() < 0.5 ? 1 : -1, entry_px = r(1.07 + rnd() * 0.03, 5), stop = 0.002 + rnd() * 0.002, risk_usd = r(50 + rnd() * 60, 2), rr = rnd() < 0.5 ? 0.5 + rnd() * 2 : -1, done = i < n, pnl = r(risk_usd * rr, 2);
+    return {
+      id: `${account_id}-${i + 1}`, account_id, symbol: i % 4 ? "EURUSD" : "GBPAUD", side, lots: i % 12 === 7 ? 0.01 : 0.25, entry_px, stop_px: i % 10 === 3 ? entry_px : r(entry_px - side * stop, 5), risk_usd: i % 10 === 3 ? 0 : risk_usd,
+      opened_at: new Date(t).toISOString(), status: done ? "closed" : "open", exit_px: done ? r(entry_px + side * stop * rr, 5) : null, closed_at: done ? new Date(t + (1 + rnd() * 20) * 3600_000).toISOString() : null, pnl_usd: done ? pnl : null, r_mult: done && i % 10 !== 3 ? pnl / risk_usd : null,
+    };
+  });
+}
+const acct = (id: string, name: string, phase: string, acctSize: number, balance: number) => ({ id, name, settings: { phase, acctSize, balance } });
+const current = { accounts: currentReport([acct("a", "Test 10k", "Verification", 10000, 10240.5), acct("b", "Test 25k", "Challenge", 25000, 24890), acct("c", "Test new", "Challenge", 10000, 10000)], [...rows("a", 45, 1), ...rows("b", 6, 0), ...rows("c", 0, 1)], report.trades) };
+for (const a of current.accounts) a.summary.notes.forEach((n) => texts.add(n));
+
 const out = {
   "desk-analysis.json": analysis,
   "desk-watchlist.json": { ok: true, items: [{ sym: "SPY", benchmark: true }, { sym: "AAPL" }, { sym: "MSFT" }], structure },
   "desk-snapshot.json": { body: { ok: true, snapshot }, derived },
-  "desk-personal.json": { ok: true, account, importedAt: "2026-11-17T09:12:00.000Z", count: list.length, report },
+  "desk-personal.json": { ok: true, account, importedAt: "2026-11-17T09:12:00.000Z", count: list.length, report, current },
   "desk-crypto.json": { rates: { ok: true, source: "Danmarks Nationalbank", asOf: Date.UTC(2026, 11, 22), rates: [["2026-12-18", 6.41], ["2026-12-21", 6.4243]] }, sol: { ok: true, source: "Coinbase SOL-USD", prices: { "2026-12-22": [[1797897600, 60.5], [1797897900, 60.2]], "2026-12-21": [[1797811200, 59.42], [1797811500, 59.37]] } }, wallet, addresses },
   "desk-tokens.json": { page, periods, compact: [0, 999, 1000, 999_499, 1_234_567, 412_345_678, 2_345_678_901].map((n) => [String(n), compact(n)]) },
   "desk-texts.json": [...texts].sort(),

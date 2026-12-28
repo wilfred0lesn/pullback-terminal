@@ -79,7 +79,8 @@ export function analyzeTrades(trades: PersonalTrade[], opts: PersonalOpts): Anal
   });
 }
 
-export function summarize(at: AnalyzedTrade[]): PersonalSummary {
+/** source "account": trades from the user's own account, so the notes about the CSV file's last SL are left out. */
+export function summarize(at: AnalyzedTrade[], source: "file" | "account" = "file"): PersonalSummary {
   const r = at.filter((t) => t.inR).map((t) => t.r!);
   const n = r.length;
   const notes: string[] = [];
@@ -110,8 +111,8 @@ export function summarize(at: AnalyzedTrade[]): PersonalSummary {
 
   if (n < FEW_TRADES) notes.push(`For få handler til at kende din kant: ${n} handler med kendt risiko (mindst ${FEW_TRADES} skal der til, og først ved flere hundrede bliver tallet sikkert).`);
   const moved = at.filter((t) => t.flags.includes("sl-moved")).length;
-  if (moved) notes.push(`${moved} handel(er) har SL flyttet til break-even eller i plus. Filen har kun det sidste SL, så den oprindelige risiko kendes ikke, og handlen er udeladt af R.`);
-  notes.push("R regnes med det SL, der står i filen (det sidste). Er SL strammet undervejs, bliver R for den handel overvurderet.");
+  if (moved && source === "file") notes.push(`${moved} handel(er) har SL flyttet til break-even eller i plus. Filen har kun det sidste SL, så den oprindelige risiko kendes ikke, og handlen er udeladt af R.`);
+  if (source === "file") notes.push("R regnes med det SL, der står i filen (det sidste). Er SL strammet undervejs, bliver R for den handel overvurderet.");
   if (top3Share != null && top3Share > 0.5 && wins.length > 3) notes.push(`${(top3Share * 100).toFixed(0)} % af gevinsterne kommer fra de 3 største handler. Resultatet hviler på få handler.`);
 
   return {

@@ -2,12 +2,17 @@
 // kontrakten med backend (/api/personal).
 
 import type {
+  CurrentTrading,
   PersonalAccount,
   PersonalReport,
 } from "@/lib/quant/personal/types";
 
 export type {
   AnalyzedTrade,
+  CurrentAccount,
+  CurrentTrading,
+  EdgeDiff,
+  EdgeVerdict,
   Est,
   PassCell,
   PassGrid,
@@ -27,6 +32,8 @@ export interface PersonalResp {
   count: number;
   /** null, når intet er importeret (eller mens backend kører sin midlertidige stub) */
   report: PersonalReport | null;
+  /** Nuværende konti. null = kunne ikke læses; mangler på en ældre server */
+  current?: CurrentTrading | null;
 }
 
 export interface ImportResp {

@@ -3,7 +3,12 @@
 // Rapporten regnes med Quants egne funktioner på opdigtede journalhandler, så visningen testes mod
 // præcis samme form som den rigtige.
 
-import { personalReport } from "@/lib/quant/personal";
+import {
+  currentReport,
+  personalReport,
+  type CurrentAccountRow,
+  type CurrentTradeRow,
+} from "@/lib/quant/personal";
 import type { PersonalTrade } from "@/lib/quant/personal/types";
 import type { ImportResp, PersonalAccount, PersonalResp } from "./types";
 
@@ -57,6 +62,70 @@ function makeTrades(n: number, seed = 42): PersonalTrade[] {
   return out;
 }
 
+/** Opdigtede nuværende konti: én med nok handler, én med for få og én uden lukkede handler */
+const CURRENT_ACCOUNTS: CurrentAccountRow[] = [
+  {
+    id: "mock-a",
+    name: "TESTDATA 10K",
+    settings: { phase: "Verification", acctSize: 10000, balance: 10240 },
+  },
+  {
+    id: "mock-b",
+    name: "TESTDATA 25K",
+    settings: { phase: "Challenge", acctSize: 25000, balance: 24890 },
+  },
+  {
+    id: "mock-c",
+    name: "TESTDATA NY",
+    settings: { phase: "Challenge", acctSize: 10000, balance: 10000 },
+  },
+];
+
+function makeRows(
+  account_id: string,
+  n: number,
+  open: number,
+  riskUsd: number,
+  seed: number,
+): CurrentTradeRow[] {
+  const r = rng(seed);
+  let t = Date.parse("2026-11-02T08:00:00Z");
+  return Array.from({ length: n + open }, (_, i) => {
+    t += (8 + r() * 36) * 3600_000;
+    const side = r() < 0.5 ? 1 : -1;
+    const gbp = r() < 0.4;
+    const entry = +((gbp ? 1.31 : 1.07) + r() * 0.03).toFixed(5);
+    const stop = 0.002 + r() * 0.002;
+    const risk = +(riskUsd * (0.7 + r() * 0.6)).toFixed(2);
+    const rr = r() < 0.5 ? 0.5 + r() * 2 : -1;
+    const closedMs = t + (1 + r() * 20) * 3600_000;
+    const done = i < n;
+    const pnl = +(risk * rr).toFixed(2);
+    return {
+      id: `${account_id}-${i + 1}`,
+      account_id,
+      symbol: gbp ? "GBPUSD" : "EURUSD",
+      side,
+      lots: +(risk / (stop * 100000)).toFixed(2),
+      entry_px: entry,
+      stop_px: +(entry - side * stop).toFixed(5),
+      risk_usd: risk,
+      opened_at: wall(t),
+      status: done ? "closed" : "open",
+      exit_px: done ? +(entry + side * stop * rr).toFixed(5) : null,
+      closed_at: done ? wall(closedMs) : null,
+      pnl_usd: done ? pnl : null,
+      r_mult: done ? pnl / risk : null,
+    };
+  });
+}
+
+const CURRENT_ROWS = [
+  ...makeRows("mock-a", 36, 1, 70, 7),
+  ...makeRows("mock-b", 6, 0, 150, 11),
+  ...makeRows("mock-c", 0, 1, 60, 13),
+];
+
 let state: {
   account: PersonalAccount | null;
   trades: PersonalTrade[];
@@ -67,15 +136,25 @@ let state: {
   importedAt: "2026-11-17T09:12:00Z",
 };
 
-const resp = (): PersonalResp => ({
-  ok: true,
-  account: state.account,
-  importedAt: state.importedAt,
-  count: state.trades.length,
-  report: state.trades.length
+const resp = (): PersonalResp => {
+  const report = state.trades.length
     ? personalReport(state.trades, state.account)
-    : null,
-});
+    : null;
+  return {
+    ok: true,
+    account: state.account,
+    importedAt: state.importedAt,
+    count: state.trades.length,
+    report,
+    current: {
+      accounts: currentReport(
+        CURRENT_ACCOUNTS,
+        CURRENT_ROWS,
+        report?.trades ?? [],
+      ),
+    },
+  };
+};
 
 const delay = <T>(v: T) =>
   new Promise<T>((res) => setTimeout(() => res(v), 250));
