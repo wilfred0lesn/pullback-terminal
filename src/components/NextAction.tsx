@@ -297,12 +297,15 @@ export function NextAction(props: {
               <span className="v2-edge">
                 edge {rTxt(pass.data.edgeR.mean)} ({rTxt(pass.data.edgeR.lo)} … {rTxt(pass.data.edgeR.hi)}) · n={pass.data.edgeR.n}
               </span>
-              <p className="v2-caps">
-                {pass.data.captions.map((c) => (
-                  <span key={c}>{c}</span>
-                ))}
-                {pass.data.mcHalfWidth != null && <span>MC-støj ±{(pass.data.mcHalfWidth * 100).toFixed(1)} pp</span>}
-              </p>
+              <details className="nx-more">
+                <summary>Sådan er chancen regnet</summary>
+                <p className="v2-caps">
+                  {pass.data.captions.map((c) => (
+                    <span key={c}>{c}</span>
+                  ))}
+                  {pass.data.mcHalfWidth != null && <span>MC-støj ±{(pass.data.mcHalfWidth * 100).toFixed(1)} pp</span>}
+                </p>
+              </details>
             </>
           ) : (
             <span className={isFail(pass) ? "dn" : "faint"}>

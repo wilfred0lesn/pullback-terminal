@@ -3,6 +3,7 @@
 // /lab: LAB som egen skærm. Rød funktionsbjælke med nummererede menuer, gule felter, grå faner (1–6) og
 // to 3D-overflader. Kun information: LAB ændrer aldrig signal, parametre eller sizing.
 
+import { dialogOpen } from "@/lib/dialog";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { clock, cls, dayYear } from "@/lib/format";
@@ -162,7 +163,7 @@ export default function LabTerminal(props: { mock: boolean; initialTab: LabTab; 
   // Tasterne 1–6 skifter fane, når man ikke skriver i et felt
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || !isDigit(e.key)) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || !isDigit(e.key) || dialogOpen()) return;
       const el = document.activeElement as HTMLElement | null;
       if (el && (el.tagName === "INPUT" || el.tagName === "SELECT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
       const t = LAB_TABS.find((x) => x.n === Number(e.key));

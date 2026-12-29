@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { Suspense } from "react";
+import { PageFrame } from "@/components/PageFrame";
 import LuckTerminal from "@/components/timeluck/LuckTerminal";
 import { requireSession } from "@/lib/auth";
 import { loadSnapshot } from "@/lib/load";
@@ -41,8 +41,8 @@ function Boot() {
 
 export default function Page() {
   return (
-    <Suspense fallback={<Boot />}>
+    <PageFrame fallback={<Boot />}>
       <Loader />
-    </Suspense>
+    </PageFrame>
   );
 }

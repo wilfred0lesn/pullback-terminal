@@ -26,6 +26,13 @@ export function signed(x: number | null | undefined, d = 2): string {
   return isNum(x) ? `${x >= 0 ? "+" : ""}${x.toFixed(d)}` : "–";
 }
 
+/** En simuleret chance i hele procent. Et endeligt antal stier kan ikke vise en sikker ting, så 99,6 bliver ikke til 100. */
+export function chance(p: number): string {
+  if (p > 0 && p < 0.005) return "<1%";
+  if (p < 1 && p >= 0.995) return ">99%";
+  return pct(p * 100);
+}
+
 export function pct(x: number | null | undefined, d = 0): string {
   return isNum(x) ? `${x.toFixed(d)}%` : "–";
 }

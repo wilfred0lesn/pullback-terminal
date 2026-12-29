@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import "./obsidian-core.css";
+import "./overview.css";
 
 const plexMono = IBM_Plex_Mono({
   variable: "--font-plex-mono",

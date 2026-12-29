@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
+import { PageFrame } from "@/components/PageFrame";
 import PersonalTerminal from "@/components/personal/PersonalTerminal";
 import { requireSession } from "@/lib/auth";
 import { getUser } from "@/lib/users";
@@ -41,8 +41,8 @@ function Boot() {
 
 export default function Page({ searchParams }: PageProps<"/kant">) {
   return (
-    <Suspense fallback={<Boot />}>
+    <PageFrame fallback={<Boot />}>
       <Loader searchParams={searchParams} />
-    </Suspense>
+    </PageFrame>
   );
 }

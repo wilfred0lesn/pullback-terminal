@@ -1,5 +1,6 @@
 "use client";
 
+import { dialogOpen } from "@/lib/dialog";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -121,7 +122,7 @@ function Play({ deck, i, setups, onAnswer }: { deck: Card[]; i: number; setups: 
   );
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || dialogOpen()) return;
       if (e.key === "ArrowLeft") answer(false, e.timeStamp);
       else if (e.key === "ArrowRight") answer(true, e.timeStamp);
       else return;

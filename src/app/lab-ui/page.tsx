@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { Suspense } from "react";
+import { PageFrame } from "@/components/PageFrame";
 import Cockpit, { type ViewMode } from "@/components/labui/Cockpit";
 import { requireSession } from "@/lib/auth";
 import { toFeed, type LabFeed } from "@/lib/labui/feed";
@@ -47,8 +47,8 @@ async function Loader({ searchParams }: { searchParams: PageProps<"/lab-ui">["se
 
 export default function Page({ searchParams }: PageProps<"/lab-ui">) {
   return (
-    <Suspense fallback={<div className="ob ob-boot" data-theme="obsidian">Starter cockpit…</div>}>
+    <PageFrame fallback={<div className="ob ob-boot" data-theme="obsidian">Starter cockpit…</div>}>
       <Loader searchParams={searchParams} />
-    </Suspense>
+    </PageFrame>
   );
 }

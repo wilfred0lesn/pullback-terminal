@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { PageFrame } from "@/components/PageFrame";
 import type { StockView } from "@/components/stocks/commands";
 import StocksTerminal from "@/components/stocks/StocksTerminal";
 import { redirect } from "next/navigation";
@@ -42,8 +42,8 @@ function Boot() {
 
 export default function Page({ searchParams }: PageProps<"/aktier">) {
   return (
-    <Suspense fallback={<Boot />}>
+    <PageFrame fallback={<Boot />}>
       <Loader searchParams={searchParams} />
-    </Suspense>
+    </PageFrame>
   );
 }

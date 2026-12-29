@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
+import { PageFrame } from "@/components/PageFrame";
 import TokensTerminal from "@/components/tokens/TokensTerminal";
 import { requireSession } from "@/lib/auth";
 import { getTokenUsage } from "@/lib/tokens/store";
@@ -36,8 +36,8 @@ function Boot() {
 
 export default function Page() {
   return (
-    <Suspense fallback={<Boot />}>
+    <PageFrame fallback={<Boot />}>
       <Loader />
-    </Suspense>
+    </PageFrame>
   );
 }

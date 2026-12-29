@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
+import { PageFrame } from "@/components/PageFrame";
 import CalculatorTerminal from "@/components/calc/CalculatorTerminal";
 import { requireSession } from "@/lib/auth";
 import { getUser } from "@/lib/users";
@@ -34,8 +34,8 @@ function Boot() {
 
 export default function Page() {
   return (
-    <Suspense fallback={<Boot />}>
+    <PageFrame fallback={<Boot />}>
       <Loader />
-    </Suspense>
+    </PageFrame>
   );
 }

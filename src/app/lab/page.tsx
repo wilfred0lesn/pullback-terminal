@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
+import { PageFrame } from "@/components/PageFrame";
 import { LAB_TABS, type LabTab } from "@/components/lab/commands";
 import LabTerminal from "@/components/lab/LabTerminal";
 import { protocolTexts, round4Summary } from "@/components/lab/round4";
@@ -47,8 +47,8 @@ function Boot() {
 
 export default function Page({ searchParams }: PageProps<"/lab">) {
   return (
-    <Suspense fallback={<Boot />}>
+    <PageFrame fallback={<Boot />}>
       <Loader searchParams={searchParams} />
-    </Suspense>
+    </PageFrame>
   );
 }

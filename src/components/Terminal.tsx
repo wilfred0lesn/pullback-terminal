@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import {
   archiveAccountAction,
   closeTradeAction,
@@ -15,7 +15,7 @@ import {
 } from "@/app/actions";
 import { COST_PIPS, LIVE_SYMBOLS, REALISM, SYMBOL_MAP, TV_REFERENCE, type AccountSettings } from "@/lib/config";
 import { derive, livePx, mcPool, ticketText, type AccountView, type OpenPosition, type Ticket } from "@/lib/derive";
-import { ago, clock, cls, countdown, day, isNum, lots, pct, px, signed, signedUsd, stamp, move, tone, usd } from "@/lib/format";
+import { chance, ago, clock, cls, countdown, day, isNum, lots, px, signed, signedUsd, stamp, move, tone, usd } from "@/lib/format";
 import { FUNCTIONS, parseCommand } from "@/lib/functions";
 import { journalNews, journalStamp } from "@/lib/journalStamp";
 import { quotesFromSnapshot, QUOTES_KEY } from "@/lib/lotcalc";
@@ -26,6 +26,8 @@ import type { Snapshot } from "@/lib/snapshot";
 import type { Account, TradeRow } from "@/lib/store";
 import { execWindow, sessionClock } from "@/lib/time";
 import { useStored } from "@/lib/useStored";
+import { accountCols } from "@/lib/compare";
+import { linkable, parseView, VIEW_COOKIE, viewOf, VIEWS, type View } from "@/lib/views";
 import { AccountSwitcher } from "./AccountSwitcher";
 import { InviteModal, ProfileModal, UserChip, type MeInfo } from "./profile";
 import { AlrtScreen } from "./AlrtScreen";
@@ -68,6 +70,11 @@ import {
 import { NewsPanel, TvPanel } from "./news";
 import { FwdScreen, PassScreen, VolScreen } from "./quantScreens";
 import { Mt5Live } from "./labui/Mt5Live";
+import { AccountCards, AccountTable } from "./overview/Accounts";
+import { CompareLinks } from "./overview/CompareLinks";
+import { Num } from "./overview/Num";
+import { PairCompare } from "./overview/Pairs";
+import { Still } from "./overview/Still";
 import { ScreenTabs } from "./stocks/ScreenTabs";
 import { useTabVisible } from "./useTabVisible";
 import { useTypeToCommand } from "./useTypeToCommand";
@@ -116,6 +123,7 @@ export default function Terminal({
   initial,
   initialAccountId,
   initialWs = 0,
+  initialView = "overblik",
   me: meInitial,
   mock = null,
 }: {
@@ -127,6 +135,8 @@ export default function Terminal({
   initialAccountId: string;
   /** Launchpad-skærmbillede fra adressen (?ws=1…4), 0 = standardvisningen */
   initialWs?: number;
+  /** Sidst valgte visning (cookie) eller ?v=… */
+  initialView?: View;
 }) {
   const [snap, setSnap] = useState<Snapshot>(initial.snapshot);
   const [accounts, setAccounts] = useState<Account[]>(initial.accounts);
@@ -171,6 +181,22 @@ export default function Terminal({
   useEffect(() => {
     document.title = ws > 0 ? `FTMO-QS · Skærm ${ws}` : "FTMO-QS Terminal";
   }, [ws]);
+  // ── Visninger ────────────────────────────────────────────────────────────
+  const [screen, setScreen] = useState<View>(initialView);
+  const setView = useCallback((v: View) => {
+    setScreen(v);
+    try {
+      document.cookie = `${VIEW_COOKIE}=${v}; path=/; max-age=31536000; samesite=lax`;
+      // ?v= fra et link må ikke vinde over det nye valg ved næste genindlæsning
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("v")) {
+        url.searchParams.delete("v");
+        window.history.replaceState(null, "", url);
+      }
+    } catch {
+      // cookies eller adressen er låst: valget gælder kun denne visning
+    }
+  }, []);
   const popout = useCallback(() => {
     const w = window.open(`/?ws=${ws}`, `qs-ws-${ws}`, "popup=yes,width=1500,height=950");
     if (!w) setMsg("Browseren blokerede det nye vindue. Tillad pop op-vinduer for siden, og prøv igen.");
@@ -210,7 +236,7 @@ export default function Terminal({
     try {
       document.cookie = `qs_acct=${encodeURIComponent(id)}; path=/; max-age=31536000; samesite=lax`;
     } catch {
-      // cookies blokeret: valget gælder kun denne visning
+      // cookies eller adressen er låst: valget gælder kun denne visning
     }
   }, []);
 
@@ -496,16 +522,34 @@ export default function Terminal({
       };
     });
 
-  const goto = useCallback((id: string) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, []);
+  /** Viser panelet. Bor det i en anden visning, skiftes der først. */
+  const goto = useCallback(
+    (id: string) => {
+      const show = () => document.getElementById(id)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+      if (document.getElementById(id)) return show();
+      // Egne skærme har ikke alle paneler: tilbage til visningerne, hvor panelet bor
+      if (ws > 0) setWs(0);
+      setView(viewOf(id));
+      window.setTimeout(show, 80);
+    },
+    [ws, setWs, setView],
+  );
+  const showView = useCallback(
+    (v: View) => {
+      if (ws > 0) setWs(0);
+      setView(v);
+      window.scrollTo({ top: 0 });
+    },
+    [ws, setWs, setView],
+  );
 
   const select = useCallback(
     (sym: string, scroll = false) => {
       setSel(sym);
-      if (scroll) goto("sec-chart");
+      // På egne skærme følger chart-felterne selv det valgte par
+      if (scroll && ws === 0) goto("sec-chart");
     },
-    [goto],
+    [goto, ws],
   );
 
   const copyTicket = async (t: Ticket) => {
@@ -534,6 +578,8 @@ export default function Terminal({
     return ["MC", "BT", "JRNL", "RISK"].includes(head) || SECTIONS.some(([n, name]) => head === n || name.startsWith(head));
   };
   const runCmd = (raw: string) => {
+    const go = VIEWS.find(([id]) => raw === `vis:${id}`);
+    if (go) return showView(go[0]);
     const c = parseCommand(
       raw,
       snap.syms.map((s) => s.sym),
@@ -654,6 +700,26 @@ export default function Terminal({
     }
   };
 
+  // En funktion fra adressen åbnes én gang. Kun visninger kan åbnes sådan, aldrig noget, der ændrer en konto.
+  // Next gemmer siden, når man går til en anden, så adressen læses hver gang og ikke kun ved start.
+  const params = useSearchParams();
+  const linkView = params.get("v");
+  const linkFn = params.get("fn");
+  const openLink = useEffectEvent(() => {
+    if (linkView) showView(parseView(linkView));
+    if (!linkFn) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("fn");
+    window.history.replaceState(null, "", url);
+    const f = parseCommand(linkFn.slice(0, 12), []).fn;
+    if (f && linkable(f.code)) runCmd(f.code);
+  });
+  useEffect(() => {
+    if (!linkView && !linkFn) return;
+    const id = window.setTimeout(openLink, 0);
+    return () => window.clearTimeout(id);
+  }, [linkView, linkFn]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
@@ -722,7 +788,8 @@ export default function Terminal({
         account={account}
         d={d}
         mc={mc}
-        horizonTrades={horizonTrades}
+        simTrades={mcInput.horizon}
+        simEdge={mcEdge}
         onSettings={() => openModal({ kind: "settings", balanceOnly: false })}
         onBalance={() => openModal({ kind: "settings", balanceOnly: true })}
         onPhase={() => openModal({ kind: "phase" })}
@@ -811,7 +878,11 @@ export default function Terminal({
   const age = now - snap.asof;
   const b = d.budget;
   // Serverfelter til overblikket (dashboard-kontrakten fra /api/dashboard). Intet svar endnu: null → "afventer data". Testdata kun med ?mock=1.
-  const dash = mock ? mockDashboard(mock, accounts.map((a) => ({ id: a.id, name: a.name, phase: a.settings.phase, accType: a.settings.accType })), now) : apiDash;
+  const minute = Math.floor(now / 60000);
+  const dash = useMemo(
+    () => (mock ? mockDashboard(mock, accounts.map((a) => ({ id: a.id, name: a.name, phase: a.settings.phase, accType: a.settings.accType })), minute * 60000) : apiDash),
+    [mock, accounts, minute, apiDash],
+  );
   const sess = dash?.session.state === "ok" ? dash.session.data : null;
   // Horisont i handler: kun serverens tal for den aktive konto (pass.horizonTrades fra /api/dashboard). Intet tal → ingen horisont vist.
   const dashAcct = dash?.accounts.state === "ok" ? (dash.accounts.data.find((x) => x.id === active.id) ?? null) : null;
@@ -825,12 +896,18 @@ export default function Terminal({
         reopenDk: (sess.activeRollover ?? sess.rolloverWindow).end.dkClock,
       }
     : execWindow(now);
+  const cols = useMemo(() => accountCols(views, dash, minute * 60000), [views, dash, minute]);
+  const hotPairs = useMemo(() => [...new Set([...views.flatMap((v) => v.d.open.map((p) => p.t.symbol)), ...d.tickets.map((t) => t.s.sym)])], [views, d]);
   const paletteItems: PaletteItem[] = [
+    ...VIEWS.map(([id, name, desc]) => ({ run: `vis:${id}`, code: name, name: desc, group: "VISNING" })),
     ...SECTIONS.map(([k, name]) => ({ run: name, code: k, name, desc: "Hop til panelet", group: "PANEL" })),
     ...FUNCTIONS.map((f) => ({ run: f.code, code: f.code, name: f.name, desc: f.desc, group: f.group })),
     ...snap.syms.map((x) => ({ run: x.sym, code: x.sym, name: `Vis ${x.sym} i chartet`, group: "PAR" })),
   ];
-  const pKpi = funded ? mc.pDead : mc.pPass;
+  // Serverens chance, når den er der. Backtestens tal er langt højere og må ikke stå uden sit navn.
+  const pass = dashAcct?.pass.state === "ok" ? dashAcct.pass.data : null;
+  // Alt, panelerne i Still bruger. Uret er med som hele minutter (kalenderen tæller ned).
+  const still = [screen, snap, accounts, marked, balances, active.id, sel, mc, mcYears, mcEdge, horizonTrades, cols, live, refreshing, sysErr, me, ws, minute];
   const closeView = modal?.kind === "close" ? (views.find((v) => v.a.id === modal.accountId) ?? view) : null;
 
   return (
@@ -843,93 +920,94 @@ export default function Terminal({
             <div className="brand-sub">TREND-PULLBACK · CPPI</div>
           </div>
         </div>
-        <ScreenTabs active="fx" />
+        <ScreenTabs active="fx" onSearch={() => setPalette(true)} />
+        <span className="topbar-sp" />
         <AccountSwitcher views={views} activeId={active.id} onSwitch={switchAccount} onNew={() => openModal({ kind: "newAccount" })} />
         <UserChip me={me} onClick={() => openModal({ kind: me.profile ? "profile" : "invite" })} />
+      </header>
+
+      <div className="statbar">
         <div className="kpis">
           <div className="kpi">
             <span className="kpi-l">BALANCE</span>
-            <span className="kpi-v">{usd(account.balance)}</span>
+            <Num className="kpi-v" v={account.balance} f={usd} />
           </div>
           <div className="kpi">
             <span className="kpi-l">BUFFER</span>
-            <span className={cls("kpi-v", b.cushion <= 0 && "dn")}>{usd(b.cushion)}</span>
+            <Num className={cls("kpi-v", b.cushion <= 0 && "dn")} v={b.cushion} f={usd} />
           </div>
           <div className="kpi">
             <span className="kpi-l">RISIKO / HANDEL</span>
-            <span className="kpi-v amber">{usd(b.riskUsd)}</span>
+            <Num className="kpi-v" v={b.riskUsd} f={usd} />
           </div>
           <div className="kpi">
-            <span className="kpi-l">{funded ? "PROFIT" : "TIL TARGET"}</span>
-            <span className={cls("kpi-v", funded && tone(account.balance - account.acctSize))}>
-              {funded ? signedUsd(account.balance - account.acctSize, 0) : usd(b.need, 0)}
-            </span>
+            <span className="kpi-l">{funded ? "PROFIT" : "TIL MÅL"}</span>
+            {funded ? (
+              <Num className={cls("kpi-v", tone(account.balance - account.acctSize))} v={account.balance - account.acctSize} f={(x) => signedUsd(x, 0)} />
+            ) : (
+              <Num className="kpi-v" v={b.need} f={(x) => (x > 0 ? usd(x, 0) : "nået")} />
+            )}
           </div>
           <div className="kpi">
             <span className="kpi-l">ÅBNE</span>
             <span className="kpi-v">
               {d.slotsUsed}/{account.maxOpen}
+              {d.slotsUsed > 0 && <Num className={cls("kpi-x", tone(d.floating))} v={d.floating} f={(x) => signedUsd(x, 0)} />}
             </span>
           </div>
-          <div className="kpi">
-            <span className="kpi-l">
-              {funded ? "P(TAB)" : "P(PASS)"}{horizonTrades != null ? ` · ${horizonTrades} HANDLER` : ""}
+          <div className="kpi" title={pass ? "Beregnet på serveren ud fra den usikre kant" : "Serverens tal er ikke hentet endnu"}>
+            <span className="kpi-l">{(pass ? pass.metric === "survive" : funded) ? "CHANCE FOR AT OVERLEVE" : "CHANCE FOR AT BESTÅ"}</span>
+            <span className="kpi-v">
+              {pass ? chance(pass.p) : "–"}
+              {pass && (
+                <span className="kpi-x dim">
+                  {chance(pass.lo)}–{chance(pass.hi)}
+                </span>
+              )}
             </span>
-            <span className="kpi-v cyan">
-              {isNum(pKpi) ? pct(pKpi * 100, 1) : "–"}
-            </span>
-          </div>
-          <div className="kpi">
-            <span className="kpi-l">E[R] BACKTEST</span>
-            <span className={cls("kpi-v", tone(snap.portfolio.all.expR))}>{signed(snap.portfolio.all.expR, 3)}R</span>
           </div>
         </div>
         <div className="clocks">
-          <div className="clock opt">
-            <span className="kpi-l">NYC</span>
-            <span className="kpi-v">{clock(now, "America/New_York", false)}</span>
-          </div>
-          <div className="clock opt">
-            <span className="kpi-l">LDN</span>
-            <span className="kpi-v">{clock(now, "Europe/London", false)}</span>
-          </div>
-          <div className="clock opt">
-            <span className="kpi-l">TKY</span>
-            <span className="kpi-v">{clock(now, "Asia/Tokyo", false)}</span>
-          </div>
           <div className="clock">
             <span className="kpi-l">{sc.open ? "CLOSE OM" : "MARKED LUKKET · CLOSE OM"}</span>
             <span className="kpi-v">{countdown(sc.nextCloseMs - now)}</span>
           </div>
-          <div className="clock clock-main">
+          <div className="clock clock-main" title={`New York ${clock(now, "America/New_York", false)} · London ${clock(now, "Europe/London", false)} · Tokyo ${clock(now, "Asia/Tokyo", false)}`}>
             <span className="kpi-l">KBH</span>
             <span className="kpi-v">{clock(now, "Europe/Copenhagen")}</span>
           </div>
         </div>
-      </header>
+      </div>
 
       <Mt5Live />
 
-      <nav className="fnbar" aria-label="Paneler">
-        {SECTIONS.map(([k, name, id]) => (
-          <button key={k} className="fn" onClick={() => goto(id)}>
-            <b>{k})</b>
-            {name}
-          </button>
-        ))}
-        <button className="fn" onClick={() => openModal({ kind: "pine", at: new Date().toISOString() })} title="Kopiér de seneste TradingView-scripts">
-          <b>⧉</b>PINE-SCRIPTS
-        </button>
-        <button className="fn" onClick={() => openModal({ kind: "help" })}>
-          <b>?)</b>HJÆLP
-        </button>
-        <button className="fn fn-pal" onClick={() => setPalette(true)} title="Hurtig-palet: hop til panel, funktion eller par (Ctrl+K)">
-          <b>⌘K</b>SØG
-        </button>
+      <nav className="viewbar" aria-label="Visninger">
+        <div className="views">
+          {VIEWS.map(([id, name, desc]) => (
+            <button key={id} type="button" className={cls("view-tab", ws === 0 && screen === id && "on")} aria-current={ws === 0 && screen === id ? "true" : undefined} title={desc} onClick={() => showView(id)}>
+              {name}
+              {id === "overblik" && exits.length + pending.length > 0 && <i className="view-dot" aria-label="Noget venter på dig" />}
+            </button>
+          ))}
+        </div>
+        <span className="view-pads" role="group" aria-label="Egne skærme">
+          <span className="kpi-l">EGNE SKÆRME</span>
+          {[1, 2, 3, 4].map((n) => (
+            <button key={n} type="button" className={cls("view-tab", ws === n && "on")} aria-pressed={ws === n} title={`Skærm ${n}: vælg selv charts, nyheder og TV`} onClick={() => setWs(ws === n ? 0 : n)}>
+              {n}
+            </button>
+          ))}
+        </span>
         <CommandLine syms={symList} onRun={runCmd} inputRef={cmdRef} accepts={cmdAccepts} />
+        <button type="button" className="view-tab" onClick={() => openModal({ kind: "pine", at: new Date().toISOString() })} title="Kopiér de seneste TradingView-scripts">
+          Pine
+        </button>
+        <button type="button" className="view-tab" onClick={() => openModal({ kind: "help" })} title="Hjælp (?)">
+          Hjælp
+        </button>
       </nav>
 
-      <div className={ws === 0 ? "lb-home" : undefined}>
+      {ws > 0 && (
         <LaunchBar
           ws={ws}
           onWs={setWs}
@@ -940,7 +1018,7 @@ export default function Terminal({
           onReset={() => setLayout(defaultLayout(ws))}
           onPopout={popout}
         />
-      </div>
+      )}
 
       {ws > 0 ? (
         <div className={cls("banner", bannerKind)} role="status">
@@ -948,6 +1026,15 @@ export default function Terminal({
           <span className="grow">{msg ?? bannerText}</span>
           <span className="dim">close {day(snap.lastClosed)}</span>
         </div>
+      ) : screen !== "overblik" && screen !== "alt" ? (
+        // De andre visninger viser kun beskeden, når der er noget at gøre eller sige
+        (msg || bannerKind === "act") && (
+          <button type="button" className={cls("banner", "slim", bannerKind)} onClick={() => showView("overblik")}>
+            <span className="tag">{bannerTag}</span>
+            <span className="grow">{msg ?? bannerText}</span>
+            <span aria-hidden>→</span>
+          </button>
+        )
       ) : (
         <NextAction
           snap={snap}
@@ -974,7 +1061,7 @@ export default function Terminal({
         />
       )}
 
-      <div className="tape" aria-hidden>
+      {(ws > 0 || screen === "marked" || screen === "alt") && <div className="tape" aria-hidden>
         <div className="tape-track">
           {[0, 1].map((k) =>
             snap.syms.map((s) => (
@@ -988,41 +1075,97 @@ export default function Terminal({
             )),
           )}
         </div>
-      </div>
+      </div>}
 
       {ws > 0 ? (
         <Launchpad layout={layout} onChange={setLayout} editing={editing} syms={symList} render={renderTile} />
       ) : (
-        <main className="grid">
-          <div className="stack col-3 row-a">
-            {W.orders()}
-            {W.pos("sec-pos")}
-          </div>
-          <div className="stack col-6 row-a">{W.chart(sel, (s) => select(s), "sec-chart")}</div>
-          <div className="stack col-3 row-a order-risk">
-            {W.risk()}
-            {W.strength()}
-          </div>
-
-          {W.scan((s) => select(s, true))}
-
-          {W.mc()}
-          {W.bt()}
-          {W.dist()}
-
-          {W.journal()}
-          {W.log()}
-          {W.corr((s) => select(s, true))}
-          <div className="col-2 stack">
-            <DataPanel snap={snap} live={live} refreshing={refreshing} sysErr={sysErr} onRefresh={() => requestRefresh(true)} />
-          </div>
-
-          {W.eco()}
-          {W.rank()}
-          {W.fn()}
-
-          <NewsPanel id="sec-news" fk="9" mine={mine} />
-          <TvPanel id="sec-tv" />
+        <main className={cls("grid", "view-in")} data-view={screen} key={screen}>
+          {screen === "overblik" && multi && <AccountCards cols={cols} activeId={active.id} onSwitch={switchAccount} />}
+          {(screen === "overblik" || screen === "alt") && (
+            <>
+              <div className="stack col-3 row-a">
+                {W.orders()}
+                {W.pos("sec-pos")}
+              </div>
+              <Still
+                on={still}
+                render={() => (
+                  <>
+                    <div className="stack col-6 row-a chart-col">{W.chart(sel, (s) => select(s), "sec-chart")}</div>
+                    <div className="stack col-3 row-a order-risk">
+                      {W.risk()}
+                      {screen === "alt" && W.strength()}
+                    </div>
+                  </>
+                )}
+              />
+            </>
+          )}
+          <Still
+            on={still}
+            render={() => (
+              <>
+                {screen === "sammenlign" && (
+                  <>
+                    <AccountTable cols={cols} activeId={active.id} onSwitch={switchAccount} />
+                    <PairCompare snap={snap} start={hotPairs} onSelect={(s) => select(s, true)} />
+                    <CompareLinks onRun={runCmd} />
+                  </>
+                )}
+                {screen === "marked" && (
+                  <>
+                    <div className="stack col-3">
+                      {W.strength()}
+                      {W.rank()}
+                    </div>
+                    <div className="col-9 wide-panel">{W.scan((s) => select(s, true))}</div>
+                    {W.eco()}
+                    {W.corr((s) => select(s, true))}
+                    <NewsPanel id="sec-news" fk="9" mine={mine} />
+                    <TvPanel id="sec-tv" />
+                  </>
+                )}
+                {screen === "analyse" && (
+                  <>
+                    {W.mc()}
+                    {W.bt()}
+                    {W.dist()}
+                    {W.log()}
+                    {W.fn()}
+                  </>
+                )}
+                {screen === "handler" && (
+                  <>
+                    <div className="stack col-9">{W.journal()}</div>
+                    <div className="stack col-3">
+                      {W.pos("sec-pos")}
+                      <DataPanel snap={snap} live={live} refreshing={refreshing} sysErr={sysErr} onRefresh={() => requestRefresh(true)} />
+                    </div>
+                  </>
+                )}
+                {screen === "alt" && (
+                  <>
+                    {W.scan((s) => select(s, true))}
+                    {W.mc()}
+                    {W.bt()}
+                    {W.dist()}
+                    {W.journal()}
+                    {W.log()}
+                    {W.corr((s) => select(s, true))}
+                    <div className="col-2 stack">
+                      <DataPanel snap={snap} live={live} refreshing={refreshing} sysErr={sysErr} onRefresh={() => requestRefresh(true)} />
+                    </div>
+                    {W.eco()}
+                    {W.rank()}
+                    {W.fn()}
+                    <NewsPanel id="sec-news" fk="9" mine={mine} />
+                    <TvPanel id="sec-tv" />
+                  </>
+                )}
+              </>
+            )}
+          />
         </main>
       )}
 

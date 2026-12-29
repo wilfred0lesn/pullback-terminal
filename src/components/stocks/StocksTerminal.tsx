@@ -4,6 +4,7 @@
 // Højre: varmekort / screener / brancher / bevægelser (prods visninger) eller én aktie (DES) med Quants analyser.
 // Analyserne er beskrivende — ingen handelssignaler. FX-terminalen er urørt bortset fra fanerne og koderne.
 
+import { dialogOpen } from "@/lib/dialog";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { EqPeriod, EqRow, EqSnapshot } from "@/lib/equity/types";
@@ -98,13 +99,13 @@ export default function StocksTerminal({ initialSym, initialView }: { initialSym
     };
   }, []);
 
-  // "/" eller ⌘K/Ctrl+K fokuserer kommandolinjen, som i FX-terminalen
+  // "/" fokuserer kommandolinjen, som i FX-terminalen. ⌘K åbner søgningen i menuen.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       const typing = !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
-      if ((e.key === "/" && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k")) {
-        if (document.querySelector('[aria-modal="true"]')) return;
+      if (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        if (dialogOpen()) return;
         e.preventDefault();
         cmdRef.current?.focus();
       }

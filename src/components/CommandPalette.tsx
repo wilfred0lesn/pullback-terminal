@@ -67,7 +67,7 @@ export function CommandPalette({ items, onRun, onClose }: { items: PaletteItem[]
           <input
             ref={input}
             value={q}
-            placeholder="Hop til panel, funktion eller par…"
+            placeholder="Søg efter side, panel, funktion eller par…"
             aria-label="Søg"
             aria-controls="pal-list"
             aria-activedescendant={list[cur] ? `pal-${cur}` : undefined}

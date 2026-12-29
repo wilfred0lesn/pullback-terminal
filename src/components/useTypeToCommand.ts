@@ -5,6 +5,7 @@
 // når en dialog er åben, eller når Cmd/Ctrl/Alt holdes nede. Telefoner uden tastatur sender ingen keydown
 // uden for felter, så dér har det ingen effekt.
 
+import { dialogOpen } from "@/lib/dialog";
 import { useEffect, type RefObject } from "react";
 
 /** Tegn der allerede er genveje på skærmen (fx 1–9, [ ] ? /) — de beholder deres betydning. */
@@ -46,7 +47,7 @@ export function useTypeToCommand(inputRef: RefObject<HTMLInputElement | null>, r
       if (document.activeElement === input) return;
       if (isEditable(e.target as Element) || isEditable(document.activeElement)) return;
       // Åben dialog (egne felter, ESC lukker): lad den være
-      if (document.querySelector('[aria-modal="true"]')) return;
+      if (dialogOpen()) return;
       if (reserved(e.key)) return;
       e.preventDefault();
       input.focus({ preventScroll: true });

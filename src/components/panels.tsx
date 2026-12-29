@@ -512,8 +512,9 @@ export function RiskPanel(props: {
   account: AccountSettings;
   d: Derived;
   mc: McResult;
-  /** Serverens horisont i handler (pass.horizonTrades fra /api/dashboard); null = ingen horisont vist */
-  horizonTrades: number | null;
+  /** Simuleringens egen horisont i handler og den kant, den regner med (vælges i Monte Carlo) */
+  simTrades: number;
+  simEdge: "own" | "tv";
   onSettings: () => void;
   onBalance: () => void;
   onPhase: () => void;
@@ -610,7 +611,7 @@ export function RiskPanel(props: {
           <>
             <span className="k">Mangler til target</span>
             <span className="v">
-              {usd(b.need)} <span className="dim">{isNum(needR) ? `≈ ${num(needR, 1)}R` : ""}</span>
+              {b.need > 0 ? usd(b.need) : "nået"} <span className="dim">{b.need > 0 && isNum(needR) ? `≈ ${num(needR, 1)}R` : ""}</span>
             </span>
           </>
         )}
@@ -630,10 +631,10 @@ export function RiskPanel(props: {
       <div className="pp">
         <div>
           <div className="kpi-l">
-            {funded ? "P(MISTE KONTO)" : "P(PASS)"}{props.horizonTrades != null ? ` · ${props.horizonTrades} HANDLER` : ""}
+            {funded ? "SIMULERET: MISTE KONTOEN" : "SIMULERET: BESTÅ"} · {props.simTrades} HANDLER
           </div>
           <div className="dim" style={{ fontSize: 10 }}>
-            Monte Carlo · {mc.finals.length.toLocaleString("en-US")} stier
+            {props.simEdge === "tv" ? "Med TradingViews kant" : "Ud fra backtesten"}, ikke serverens tal øverst
           </div>
         </div>
         <div className="big cyan">{isNum(pBox) ? pct(pBox * 100, 1) : "–"}</div>
