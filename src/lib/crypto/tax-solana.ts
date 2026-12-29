@@ -25,7 +25,7 @@ export const asset = (mint: string) => (mint === USDC ? "USDC" : mint === USDT ?
 
 /** Findes, men kunne ikke læses: skal stå i loggen, så den ikke forsvinder i stilhed */
 export function unread(sig: string, addr: string, t: number, ord = 0): Chain {
-  return { id: `sol:${sig}:${addr}`, t, ord, addr, ref: sig, src: "sol", kind: "other", out: [], in: [], fees: [], note: "Transaktionen kunne ikke læses. Slå den op selv" };
+  return { id: `sol:${sig}:${addr}`, t, ord, addr, ref: sig, src: "sol", kind: "other", out: [], in: [], fees: [], note: "The transaction could not be read. Look it up yourself" };
 }
 
 /**
@@ -41,7 +41,7 @@ export function parseSolanaTx(sig: string, tx: SolTx, addr: string, time: number
   const paid = me === 0 ? meta.fee : 0;
   const base = { id: `sol:${sig}:${addr}`, t, ord, addr, ref: sig, src: "sol" as const };
   const fees: Leg[] = paid ? [{ a: "SOL", q: paid / 1e9 }] : [];
-  if (meta.err) return paid ? { ...base, kind: "fee", out: [], in: [], fees, note: "Transaktionen mislykkedes, men kostede gebyr" } : null;
+  if (meta.err) return paid ? { ...base, kind: "fee", out: [], in: [], fees, note: "The transaction failed but still cost a fee" } : null;
 
   // Wallettens egne SOL plus SOL bundet i dens tokenkonti: depositum og indpakket SOL går dermed lige op
   const mine = new Set<number>(me < 0 ? [] : [me]);
@@ -76,12 +76,12 @@ export function parseSolanaTx(sig: string, tx: SolTx, addr: string, time: number
   if (tokens && sol < 0 && sol >= -TIP && out.length) fees.push({ a: "SOL", q: -sol });
   else if (tokens && sol < 0 && sol > -MIN_BUY && got.length) {
     out.push({ a: "SOL", q: -sol });
-    return entry("other", "Token ind og et meget lille SOL-beløb ud: køb eller gratis uddeling. Gennemgå selv");
+    return entry("other", "Token in and a very small SOL amount out: a buy or a free airdrop. Review it yourself");
   } else if (sol < 0) out.push({ a: "SOL", q: -sol });
   else if (sol > 0) got.push({ a: "SOL", q: sol });
 
-  if (out.length === 1 && got.length === 1) return signed ? entry("swap") : entry("other", "Bytte, som walletten ikke selv har underskrevet. Gennemgå selv");
-  if (out.length && got.length) return entry("other", "Flere tokens på én gang, fx likviditet. Gennemgå selv");
+  if (out.length === 1 && got.length === 1) return signed ? entry("swap") : entry("other", "A swap the wallet did not sign itself. Review it yourself");
+  if (out.length && got.length) return entry("other", "Several tokens at once, for example liquidity. Review it yourself");
   if (got.length) return entry("in");
   if (out.length) return entry("out");
   return fees.length ? entry("fee") : null;

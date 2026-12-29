@@ -25,33 +25,33 @@ const time = (v: unknown): string | undefined => (typeof v === "string" && ISO_R
 
 /** Byg en ren handel ud fra parserens output. Kun kendte felter kopieres; alt andet smides væk. null = afvist. */
 export function sanitizeTrade(x: unknown): { ok: true; trade: PersonalTrade } | { ok: false; reason: string } {
-  if (!x || typeof x !== "object") return { ok: false, reason: "Ikke en handel" };
+  if (!x || typeof x !== "object") return { ok: false, reason: "Not a trade" };
   const t = x as Record<string, unknown>;
   const ticket = typeof t.ticket === "string" ? t.ticket.trim() : typeof t.ticket === "number" && Number.isSafeInteger(t.ticket) ? String(t.ticket) : "";
-  if (!TICKET_RE.test(ticket)) return { ok: false, reason: "Ugyldigt ticket" };
+  if (!TICKET_RE.test(ticket)) return { ok: false, reason: "Invalid ticket" };
   const symbol = typeof t.symbol === "string" ? t.symbol.trim().toUpperCase() : "";
-  if (!SYMBOL_RE.test(symbol)) return { ok: false, reason: "Ugyldigt symbol" };
-  if (t.side !== "buy" && t.side !== "sell") return { ok: false, reason: "Type skal være buy eller sell" };
+  if (!SYMBOL_RE.test(symbol)) return { ok: false, reason: "Invalid symbol" };
+  if (t.side !== "buy" && t.side !== "sell") return { ok: false, reason: "Type must be buy or sell" };
   const volume = num(t.volume, 0, 1e6);
-  if (volume === undefined || volume <= 0) return { ok: false, reason: "Ugyldig volume" };
+  if (volume === undefined || volume <= 0) return { ok: false, reason: "Invalid volume" };
   const openTime = time(t.openTime);
   const closeTime = time(t.closeTime);
-  if (!openTime || !closeTime) return { ok: false, reason: "Ugyldigt tidspunkt" };
-  if (Date.parse(closeTime) < Date.parse(openTime)) return { ok: false, reason: "Lukket før åbnet" };
+  if (!openTime || !closeTime) return { ok: false, reason: "Invalid time" };
+  if (Date.parse(closeTime) < Date.parse(openTime)) return { ok: false, reason: "Closed before it was opened" };
   const openPrice = num(t.openPrice, 0);
   const closePrice = num(t.closePrice, 0);
-  if (openPrice === undefined || closePrice === undefined) return { ok: false, reason: "Ugyldig pris" };
+  if (openPrice === undefined || closePrice === undefined) return { ok: false, reason: "Invalid price" };
   const swap = num(t.swap);
   const commission = num(t.commission);
   const profit = num(t.profit);
-  if (swap === undefined || commission === undefined || profit === undefined) return { ok: false, reason: "Ugyldigt beløb" };
+  if (swap === undefined || commission === undefined || profit === undefined) return { ok: false, reason: "Invalid amount" };
   const sl = optNum(t.sl, 0);
   const tp = optNum(t.tp, 0);
   const pips = optNum(t.pips);
   const durationSec = optNum(t.durationSec, 0, 1e9);
   const mae = optNum(t.mae);
   const mfe = optNum(t.mfe);
-  if ([sl, tp, pips, durationSec, mae, mfe].some((v) => v === undefined)) return { ok: false, reason: "Ugyldigt tal" };
+  if ([sl, tp, pips, durationSec, mae, mfe].some((v) => v === undefined)) return { ok: false, reason: "Invalid number" };
   return {
     ok: true,
     trade: {
@@ -98,7 +98,7 @@ export function mergeTrades(stored: PersonalTrade[], incoming: PersonalTrade[], 
     fresh.push(t);
   }
   const all = [...stored, ...fresh];
-  if (all.length > max) return { ok: false, trades: stored, added: 0, duplicates, error: `Højst ${max} handler kan gemmes (filen ville give ${all.length})` };
+  if (all.length > max) return { ok: false, trades: stored, added: 0, duplicates, error: `At most ${max} trades can be stored (the file would give ${all.length})` };
   all.sort((a, b) => a.closeTime.localeCompare(b.closeTime) || a.ticket.localeCompare(b.ticket));
   return { ok: true, trades: all, added: fresh.length, duplicates };
 }
@@ -106,23 +106,23 @@ export function mergeTrades(stored: PersonalTrade[], incoming: PersonalTrade[], 
 /** Kontoindstillinger fra brugeren. Procenter i procent (5 = 5 %). null = ingen konto valgt. */
 export function sanitizeAccount(x: unknown): { ok: true; account: PersonalAccount | null } | { ok: false; error: string } {
   if (x === null) return { ok: true, account: null };
-  if (!x || typeof x !== "object") return { ok: false, error: "Ugyldig konto" };
+  if (!x || typeof x !== "object") return { ok: false, error: "Invalid account" };
   const a = x as Record<string, unknown>;
   const size = num(a.size, 1000, 2_000_000);
-  if (size === undefined) return { ok: false, error: "Kontostørrelse skal være 1.000–2.000.000" };
-  if (a.phase !== 1 && a.phase !== 2 && a.phase !== "funded") return { ok: false, error: "Fase skal være 1, 2 eller funded" };
+  if (size === undefined) return { ok: false, error: "The account size must be 1,000 to 2,000,000" };
+  if (a.phase !== 1 && a.phase !== 2 && a.phase !== "funded") return { ok: false, error: "The phase must be 1, 2 or funded" };
   const dailyLossPct = num(a.dailyLossPct, 0, 50);
   const maxLossPct = num(a.maxLossPct, 0, 50);
-  if (!dailyLossPct || !maxLossPct) return { ok: false, error: "Tabsgrænser skal være over 0 og højst 50 %" };
+  if (!dailyLossPct || !maxLossPct) return { ok: false, error: "Loss limits must be above 0 and at most 50%" };
   // Tidszoner (valgfri): kun gyldige IANA-navne af rimelig længde
   const zone = (v: unknown, label: string): { ok: true; tz?: string } | { ok: false; error: string } => {
     if (v === undefined || v === null || v === "") return { ok: true };
-    if (typeof v !== "string" || v.length > 64 || !validTimeZone(v)) return { ok: false, error: `Ukendt tidszone (${label})` };
+    if (typeof v !== "string" || v.length > 64 || !validTimeZone(v)) return { ok: false, error: `Unknown time zone (${label})` };
     return { ok: true, tz: v };
   };
   const csv = zone(a.csvTimeZone, "CSV");
   if (!csv.ok) return csv;
-  const reset = zone(a.dailyResetZone, "dagsgrænse");
+  const reset = zone(a.dailyResetZone, "daily limit");
   if (!reset.ok) return reset;
   return {
     ok: true,

@@ -61,10 +61,10 @@ enum Fmt {
     static func price(_ x: Double?, digits: Int) -> String { number(x, digits: digits, grouped: false) }
     /// Lots som i MT5: 0.16 → "0.16"
     static func lots(_ x: Double?) -> String { price(x, digits: 2) }
-    /// 0.52 → "+0.52R"
+    /// 0.52 → "+0.52 R"
     static func r(_ x: Double?) -> String {
         let s = number(x, digits: 2)
-        return s == missing ? s : (s.hasPrefix("-") ? "" : "+") + s + "R"
+        return s == missing ? s : (s.hasPrefix("-") ? "" : "+") + s + " R"
     }
     static func side(_ side: Int) -> String { side >= 0 ? "Buy" : "Sell" }
 

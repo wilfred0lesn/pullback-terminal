@@ -1,6 +1,5 @@
 // Lab og de tre simulatorer mod facit fra den rigtige TypeScript (gen-research.ts), plus det, appen selv har lagt til.
 import Foundation
-import JavaScriptCore
 
 private func read<V: Decodable>(_ name: String, _ type: V.Type = V.self) throws -> V { try JSONDecoder().decode(V.self, from: Data(contentsOf: fixtures.appendingPathComponent(name))) }
 private func near(_ a: Double?, _ b: Double?, _ e: Double = 1e-9) -> Bool {
@@ -99,6 +98,28 @@ private struct WebRound4: Decodable {
         m["trades"] = t; s["model"] = m; s["syms"] = p; raw["snapshot"] = s
         let broken = try JSONDecoder().decode(Body.self, from: JSONSerialization.data(withJSONObject: raw)).snapshot!
         T.equal(broken.unread, 3, "to handler og ét par"); T.equal(broken.pairs.count, 5); T.equal(broken.trades.count, snap.trades.count - 2)
+    }
+
+    await T.run("øjebliksbilledet: trend, grænser, samvariation og styrke") {
+        T.check(snap.strength.isEmpty && snap.corr == nil && snap.pairs.allSatisfy { $0.regime == nil && $0.longTrig == nil }, "ældre svar uden felterne")
+        T.check(PairMark.all(snap).allSatisfy { $0.trend == nil && $0.next == nil && $0.pips == nil && $0.limit == nil }, "ukendt trend er ikke ingen trend")
+        var raw = try JSONSerialization.jsonObject(with: Data(contentsOf: fixtures.appendingPathComponent("research-snapshot.json"))) as! [String: Any]
+        var s = raw["snapshot"] as! [String: Any], p = s["syms"] as! [[String: Any]]
+        let last = snap.pairs.map { $0.c.last! }, pip = snap.pairs.map(\.pip)
+        func set(_ i: Int, _ v: [String: Any]) { p[i].merge(v) { $1 } }
+        set(0, ["regime": 0.1, "score": 0.45, "longTrig": last[0] - 24 * pip[0], "shortTrig": last[0] + 90 * pip[0], "atr": 50 * pip[0], "sig": 0, "pos": 0])
+        set(1, ["regime": -0.6, "score": -0.6, "longTrig": last[1] - 80 * pip[1], "shortTrig": last[1] + 12 * pip[1], "atr": 100 * pip[1], "sig": 0, "pos": 0])
+        set(2, ["regime": 0.5, "score": 0.29, "longTrig": last[2] - pip[2], "shortTrig": last[2] + pip[2], "atr": pip[2], "sig": 0, "pos": 0])
+        set(3, ["regime": 0.9, "score": 0.9, "longTrig": last[3], "shortTrig": last[3], "atr": pip[3], "sig": 0, "pos": 1, "entryPx": last[3], "stop": last[3] - 60 * pip[3]])
+        s["syms"] = p; s["strength"] = [["ccy": "USD", "v": 0.4], ["ccy": "JPY", "v": -0.2]]; s["corr"] = ["syms": ["EURUSD", "USDJPY"], "m": [[1, -0.3], [-0.3, 1]]]
+        raw["snapshot"] = s
+        let full = try JSONDecoder().decode(Body.self, from: JSONSerialization.data(withJSONObject: raw)).snapshot!, m = PairMark.all(full)
+        T.equal(m[0].trend, 0); T.equal(m[0].next, 1); T.check(near(m[0].pips, 24, 1e-6), "køb under kursen: \(m[0].pips ?? 0)")
+        T.equal(m[1].next, -1); T.check(near(m[1].pips, 12, 1e-6) && m[1].limit == full.pairs[1].shortTrig, "salg over kursen: \(m[1].pips ?? 0)")
+        T.check(m[2].trend == 1 && m[2].next == 0 && m[2].limit == nil, "for svag ved næste lukning")
+        T.check(!m[3].flat && m[3].limit == nil && m[3].side == full.pairs[3].longTrig, "modellen er allerede inde")
+        T.equal(PairMark.nearest(full)?.id, full.pairs[1].sym, "målt i ATR og ikke i pips")
+        T.check(full.strength.map(\.ccy) == ["USD", "JPY"] && full.corr?.m[0][1] == -0.3, "samvariation og styrke")
     }
 
     await T.run("diagrammet: handlen, signalet og dagen i gang") {
@@ -343,8 +364,18 @@ private struct WebRound4: Decodable {
         T.check(zip([ModelEdge.mean, ModelEdge.lo, ModelEdge.hi, Double(ModelEdge.n)], web.edge).allSatisfy { near($0, $1) }, "kanten")
         T.equal([m.sigma, m.alpha, m.beta, m.edge, m.perYear], web.monitor)
     }
-    await T.run("lab: alle serverens tekster er oversat") {
+    await T.run("research-texts: på engelsk eller oversat") {
         let texts: [String] = try read("research-texts.json")
+        T.check(texts.count > 30, "for få: \(texts.count)")
+        for t in texts {
+            let e = ServerText.english(t)
+            T.check(!looksDanish(e) && !e.contains("samme") && !e.contains("Runde"), "dansk tilbage: \(e)")
+            T.equal(ServerText.english(e), e, "engelsk røres ikke")
+        }
+    }
+    // En ældre server sender stadig de danske tekster (de ligger fast i filen)
+    await T.run("lab: alle serverens tekster er oversat") {
+        let texts: [String] = try read("research-texts-da.json")
         func numbers(_ s: String) -> [String] { s.matches(of: /\d+(?:\.\d+)?/).map { String($0.0) }.sorted() }
         let same = /^(TSMOM (\d+m|blend)|XS-mom \d+m|Carry \+ trend \d+m?|Carry HML\d|Carry\/TSMOM (50\/50|blend)|Dollar[ -]carry|Ensemble F6a|C1 \+ T16)$/
         for t in texts where t.wholeMatch(of: same) == nil {
@@ -394,20 +425,12 @@ private struct WebRound4: Decodable {
         T.check(lab.unread == 0 && lab.candidates.count == 4 && lab.candidates.contains { $0.llrPath != nil } && lab.candidates.contains { $0.history.isEmpty }, "kandidater")
         T.check(surface.unread == 0 && surface.streams.count == 24 && surface.c1 != nil && surface.months.count > 100, "overflade")
         for c in lab.candidates { T.check(!looksDanish(c.change + c.origin + c.reason) && ServerText.english(c.reason) == c.reason, c.reason) }
+        let pairs = s.pairs, marks = PairMark.all(s)
+        T.check(pairs.count == 20 && s.corr?.syms.count == 20 && s.strength.count == 8 && marks.allSatisfy { $0.trend != nil && $0.next != nil }, "alle 20 par")
+        for (sym, side) in [("EURUSD", 1), ("GBPUSD", -1), ("USDJPY", -1)] { T.equal(marks.first { $0.id == sym }?.next, side, "\(sym): trenden passer med demoens handel") }
+        T.check(Set(marks.map(\.next)).count == 3 && PairMark.nearest(s) != nil, "alle tre grupper")
         T.check(DemoDesk.noLab().candidates.isEmpty && DemoDesk.noSurface().isEmpty, "tomt")
         let m = AppModel.demo()
         T.check(m.desk.lab.value != nil && m.desk.surface.value != nil && m.desk.market.value != nil, "fyldt")
-    }
-    await T.run("webvisning: terminalens egen bjælke skjules") {
-        let js = JSContext()!
-        js.exceptionHandler = { _, e in T.check(false, "script: \(e?.toString() ?? "")") }
-        js.evaluateScript("var later = []; class CSSStyleSheet { replaceSync(t) { this.text = t } }; var document = { adoptedStyleSheets: ['own'], addEventListener: (n, f) => later.push(f) };")
-        js.evaluateScript(WebRules.hideHeader)
-        T.equal(js.evaluateScript("document.adoptedStyleSheets.length").toInt32(), 2, "sidens eget ark bliver")
-        T.equal(js.evaluateScript("document.adoptedStyleSheets[1].text").toString(), "header.topbar, nav.screen-tabs { display: none !important; }")
-        js.evaluateScript("later.forEach((f) => f())")
-        T.equal(js.evaluateScript("document.adoptedStyleSheets.length").toInt32(), 2, "kun én gang")
-        js.evaluateScript("document.adoptedStyleSheets = []; later.forEach((f) => f())")
-        T.equal(js.evaluateScript("document.adoptedStyleSheets.length").toInt32(), 1, "igen, hvis siden har skiftet arkene ud")
     }
 }

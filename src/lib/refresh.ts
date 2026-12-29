@@ -40,9 +40,9 @@ const FIRST_BATCH = 8;
 export async function runRefresh(): Promise<RefreshResult> {
   const t0 = Date.now();
   const apiKey = process.env.TWELVEDATA_API_KEY;
-  if (!apiKey) return { ok: false, error: "TWELVEDATA_API_KEY mangler" };
+  if (!apiKey) return { ok: false, error: "TWELVEDATA_API_KEY is missing" };
   const lock = await acquireRefreshLock();
-  if (!lock) return { ok: true, skipped: "kører allerede" };
+  if (!lock) return { ok: true, skipped: "already running" };
 
   let credits: number | null = null;
   try {

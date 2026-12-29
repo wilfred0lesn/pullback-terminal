@@ -9,7 +9,7 @@ struct AppAlert: Identifiable, Hashable, Sendable {
 }
 
 enum AlertRules {
-    /// Nye signaler, positioner der skal lukkes, og MT5 der ikke kan handle.
+    /// Nye signaler, positioner der skal lukkes eller mangler et stop, og MT5 der ikke kan handle.
     /// `old` = nil betyder "intet at sammenligne med" (fx når appen lige er startet): så kommer alt aktuelt med.
     /// Send altid resultatet gennem AlertLog, ellers gentages beskeder. AppModel.onAlerts gør det selv.
     /// `newMt5` = nil betyder ukendt eller ikke ejer, og så gættes der ikke. MT5 har ét id pr. problem pr. dag,
@@ -30,11 +30,14 @@ enum AlertRules {
         var out: [AppAlert] = []
         for a in accounts {
             let pre = accounts.count > 1 ? "\(a.name): " : ""
-            for p in a.positions.value ?? [] where p.status != "hold" {
+            for p in a.positions.value ?? [] where p.bare {
+                out.append(AppAlert(id: "bare-\(a.id)-\(p.tradeId)", title: "\(pre)No stop on \(p.sym)", body: "The trade of \(Fmt.lots(p.lots)) lots has no stop. Set one in MT5 now. It can lose more than planned."))
+            }
+            for p in a.positions.value ?? [] where p.step != "hold" {
                 // Samme skel som på nettet: "stop" skal tjekkes, "exit" og "flat" skal lukkes. `why` er serverens tekst, oversat.
-                let stop = p.status == "stop"
+                let stop = p.step == "stop"
                 guard stop || p.status == "exit" || p.status == "flat" else { continue }
-                let what = "\(p.side > 0 ? "Buy" : "Sell") position, \(Fmt.lots(p.lots)) lots. \(ServerText.english(p.why))".trimmingCharacters(in: .whitespaces)
+                let what = "\(p.side > 0 ? "Buy" : "Sell") position, \(Fmt.lots(p.lots)) lots. \(p.reason)".trimmingCharacters(in: .whitespaces)
                 out.append(AppAlert(id: "\(stop ? "stop" : "exit")-\(a.id)-\(p.tradeId)", title: "\(pre)\(stop ? "Check stop on" : "Close") \(p.sym)", body: what))
             }
         }

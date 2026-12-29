@@ -1,32 +1,42 @@
-// Formatering. Punktum som decimaltegn, så kurser matcher MT5 tegn for tegn.
+// Formatering på engelsk: punktum som decimaltegn, komma mellem tusinder, rigtigt minus og intet mellemrum før procent (docs/design.md).
+// Tekst til andre programmer (ordren til MT5, CSV) bruger ikke disse funktioner: den har almindelig bindestreg som minus.
 
 export const isNum = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
 
+/** Et tal med faste decimaler. Fortegnet vælges efter afrunding, så nul aldrig får minus. */
+export function dk(x: number, d = 0): string {
+  const [int, dec] = Math.abs(x).toFixed(d).split(".");
+  const zero = !/[1-9]/.test(int + (dec ?? ""));
+  return `${x < 0 && !zero ? "−" : ""}${int.replace(/\B(?=(\d{3})+$)/g, ",")}${dec ? `.${dec}` : ""}`;
+}
+/** Med fortegn, også plus */
+const plus = (x: number, d: number) => {
+  const s = dk(x, d);
+  return s.startsWith("−") ? s : `+${s}`;
+};
+
+/** En kurs. Intet tegn mellem tusinder, så cifrene er de samme som i MT5: 1547.25 */
 export function px(x: number | null | undefined, digits: number): string {
-  return isNum(x) ? x.toFixed(digits) : "–";
+  return isNum(x) ? x.toFixed(digits).replace("-", "−") : "–";
 }
 
 export function usd(x: number | null | undefined, d = 2): string {
-  if (!isNum(x)) return "–";
-  const s = Math.abs(x).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
-  return `${x < 0 ? "-" : ""}$${s}`;
+  return isNum(x) ? dk(x, d).replace(/^(−?)/, "$1$$") : "–";
 }
 
 export function signedUsd(x: number | null | undefined, d = 2): string {
-  if (!isNum(x)) return "–";
-  const s = Math.abs(x).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
-  return `${x < 0 ? "-" : "+"}$${s}`;
+  return isNum(x) ? plus(x, d).replace(/^([+−])/, "$1$$") : "–";
 }
 
 export function rMult(x: number | null | undefined, d = 2): string {
-  return isNum(x) ? `${x >= 0 ? "+" : ""}${x.toFixed(d)}R` : "–";
+  return isNum(x) ? `${plus(x, d)} R` : "–";
 }
 
 export function signed(x: number | null | undefined, d = 2): string {
-  return isNum(x) ? `${x >= 0 ? "+" : ""}${x.toFixed(d)}` : "–";
+  return isNum(x) ? plus(x, d) : "–";
 }
 
-/** En simuleret chance i hele procent. Et endeligt antal stier kan ikke vise en sikker ting, så 99,6 bliver ikke til 100. */
+/** En simuleret chance i hele procent. Et endeligt antal stier kan ikke vise en sikker ting, så 99.6 bliver ikke til 100. */
 export function chance(p: number): string {
   if (p > 0 && p < 0.005) return "<1%";
   if (p < 1 && p >= 0.995) return ">99%";
@@ -34,26 +44,26 @@ export function chance(p: number): string {
 }
 
 export function pct(x: number | null | undefined, d = 0): string {
-  return isNum(x) ? `${x.toFixed(d)}%` : "–";
+  return isNum(x) ? `${dk(x, d)}%` : "–";
 }
 
 /** Kort tal med kun de nødvendige decimaler (højst 2): 2 → "2", 1.5 → "1.5", 2.25 → "2.25". */
 export function short(x: number | null | undefined): string {
-  return isNum(x) ? String(Number(x.toFixed(2))) : "–";
+  return isNum(x) ? dk(x, 2).replace(/\.?0+$/, "") || "0" : "–";
 }
 
 export function num(x: number | null | undefined, d = 2): string {
-  return isNum(x) ? x.toFixed(d) : "–";
+  return isNum(x) ? dk(x, d) : "–";
 }
 
 export function lots(x: number | null | undefined): string {
-  return isNum(x) ? x.toFixed(2) : "–";
+  return isNum(x) ? dk(x, 2) : "–";
 }
 
-const WD = ["søn", "man", "tir", "ons", "tor", "fre", "lør"];
-const MON = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
+const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** "2026-11-13" → "fre 13 nov" */
+/** "2026-11-13" → "Fri 13 Nov" */
 export function day(d: string | null | undefined, withWeekday = true): string {
   if (!d) return "–";
   const [y, m, dd] = d.split("-").map(Number);
@@ -85,18 +95,11 @@ export function clock(ms: number, tz: string, seconds = true): string {
   return f.format(new Date(ms));
 }
 
-const stampFmt = new Intl.DateTimeFormat("en-GB", {
-  timeZone: "Europe/Copenhagen",
-  hourCycle: "h23",
-  day: "2-digit",
-  month: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-});
-/** Dansk tid, fx "13/11 22:14". */
+/** Dansk tid, fx "13 Nov 22:14". */
 export function stamp(ms: number | null | undefined): string {
   if (!isNum(ms)) return "–";
-  return stampFmt.format(new Date(ms)).replace(",", "");
+  const d = new Date(ms).toLocaleDateString("sv-SE", { timeZone: "Europe/Copenhagen" });
+  return `${day(d, false)} ${clock(ms, "Europe/Copenhagen", false)}`;
 }
 
 /** Nedtælling "03:12:44" eller "2d 03:12". */
@@ -115,7 +118,7 @@ export function ago(ms: number, now: number): string {
   const s = Math.max(0, Math.floor((now - ms) / 1000));
   if (s < 90) return `${s}s`;
   if (s < 5400) return `${Math.round(s / 60)}m`;
-  if (s < 172800) return `${Math.round(s / 3600)}t`;
+  if (s < 172800) return `${Math.round(s / 3600)}h`;
   return `${Math.round(s / 86400)}d`;
 }
 
@@ -124,11 +127,11 @@ export function cls(...parts: (string | false | null | undefined)[]): string {
 }
 
 export const tone = (x: number | null | undefined) => (!isNum(x) || x === 0 ? "dim" : x > 0 ? "up" : "dn");
-/** Kursretning (rav op, is ned). P/L og tilstand bruger `tone`. */
+/** Kursretning: op er blæk, ned er grå. Gevinst og tilstand bruger `tone`. */
 export const move = (x: number | null | undefined) => (!isNum(x) || x === 0 ? "dim" : x > 0 ? "mv-up" : "mv-dn");
 
 /** 10000 → "10k", 12500 → "12.5k" */
 export function sizeLabel(n: number): string {
   if (!isNum(n) || n <= 0) return "–";
-  return n >= 1000 ? `${Number((n / 1000).toFixed(1))}k` : String(Math.round(n));
+  return n >= 1000 ? `${short(n / 1000)}k` : String(Math.round(n));
 }

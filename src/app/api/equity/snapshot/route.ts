@@ -14,7 +14,7 @@ export async function GET() {
     const snapshot = hasDb() ? await eqMemo.get("eqsnap", TTL.snapshot, getEqSnapshot) : localEqSnapshot();
     return NextResponse.json({ ok: true, snapshot } satisfies EqSnapshotResponse, { headers: { "Cache-Control": "no-store" } });
   } catch {
-    return NextResponse.json({ ok: false, snapshot: null, error: "Kunne ikke hente aktiedata" } satisfies EqSnapshotResponse, {
+    return NextResponse.json({ ok: false, snapshot: null, error: "Stock data could not be loaded" } satisfies EqSnapshotResponse, {
       status: 500,
       headers: { "Cache-Control": "no-store" },
     });

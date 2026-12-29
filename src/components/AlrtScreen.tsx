@@ -26,7 +26,7 @@ function keyBytes(base64Url: string): Uint8Array<ArrayBuffer> {
 /** Kort navn på enheden til listen (gemmes kun i terminalens egen database). */
 function deviceLabel(): string {
   const ua = navigator.userAgent;
-  const dev = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : "Enhed";
+  const dev = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : "Device";
   const br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "browser";
   return `${dev} · ${br}`;
 }
@@ -82,7 +82,7 @@ export function AlrtScreen(props: { snap: Snapshot; accounts: Account[]; trades:
       const done = await fn();
       if (done) props.onFlash(done);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Noget gik galt");
+      setErr(e instanceof Error ? e.message : "Something went wrong");
     } finally {
       setBusy(false);
     }
@@ -90,22 +90,22 @@ export function AlrtScreen(props: { snap: Snapshot; accounts: Account[]; trades:
 
   const post = async (url: string, method: string, body: unknown) => {
     const r = (await (await fetch(url, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json()) as { ok: boolean; error?: string };
-    if (!r.ok) throw new Error(r.error ?? "Serveren afviste forespørgslen");
+    if (!r.ok) throw new Error(r.error ?? "The server rejected the request");
   };
 
   const enable = () =>
     act(async () => {
-      if (!status?.publicKey) throw new Error("Notifikationer er ikke sat op på serveren");
+      if (!status?.publicKey) throw new Error("Notifications are not set up on the server");
       const p = await Notification.requestPermission();
       setPerm(p);
-      if (p !== "granted") throw new Error("Browseren har ikke fået lov til at vise notifikationer. Tillad dem for denne side i browserens indstillinger, og prøv igen.");
+      if (p !== "granted") throw new Error("The browser is not allowed to show notifications. Allow them for this site in the browser's settings and try again.");
       const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
       await navigator.serviceWorker.ready;
       const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(status.publicKey) }));
       await post("/api/push", "POST", { subscription: sub.toJSON(), quiet, label: deviceLabel() });
       setEndpoint(sub.endpoint);
       await load();
-      return "Notifikationer slået til på denne enhed";
+      return "Notifications turned on for this device";
     });
 
   const disable = (ep: string, own: boolean) =>
@@ -117,13 +117,13 @@ export function AlrtScreen(props: { snap: Snapshot; accounts: Account[]; trades:
       }
       await post("/api/push", "DELETE", { endpoint: ep });
       await load();
-      return own ? "Notifikationer slået fra på denne enhed" : "Enheden er fjernet";
+      return own ? "Notifications turned off for this device" : "The device is removed";
     });
 
   const test = () =>
     act(async () => {
       await post("/api/push/test", "POST", { endpoint });
-      return "Prøvebesked sendt — den bør dukke op om få sekunder";
+      return "Test message sent. It should appear in a few seconds";
     });
 
   const setMode = (q: boolean) => {
@@ -132,60 +132,59 @@ export function AlrtScreen(props: { snap: Snapshot; accounts: Account[]; trades:
     void act(async () => {
       const reg = await navigator.serviceWorker.getRegistration("/");
       const sub = await reg?.pushManager.getSubscription();
-      if (!sub) throw new Error("Abonnementet findes ikke længere — slå notifikationer til igen");
+      if (!sub) throw new Error("The subscription no longer exists. Turn notifications on again");
       await post("/api/push", "POST", { subscription: sub.toJSON(), quiet: q, label: deviceLabel() });
       await load();
-      return q ? "Du får kun besked, når der er noget at gøre" : "Du får besked efter hver daglig close";
+      return q ? "You only get a message when there is something to do" : "You get a message after every daily close";
     });
   };
 
   const others = (status?.subs ?? []).filter((s) => s.endpoint !== endpoint);
   const on = endpoint !== null;
   return (
-    <Modal title="ALRT · NOTIFIKATIONER" wide onClose={props.onClose}>
+    <Modal title="ALRT · notifications" wide onClose={props.onClose}>
       <div className="alrt">
         <div className="rows">
-          <span className="k">Denne enhed</span>
-          <span className={cls("v b", on ? "up" : "dim")}>{status === null ? "…" : on ? "SLÅET TIL" : "SLÅET FRA"}</span>
-          <span className="k">Hvornår</span>
-          <span className="v">efter daglig close, ca. 23:10 dansk tid (man–fre)</span>
+          <span className="k">This device</span>
+          <span className={cls("v b", on ? "up" : "dim")}>{status === null ? "…" : on ? "On" : "Off"}</span>
+          <span className="k">When</span>
+          <span className="v">after the daily close, about 23:10 Copenhagen time (Mon–Fri)</span>
         </div>
 
         <div className="sub-h" style={{ marginTop: 10 }}>
-          SÅDAN SER BESKEDEN UD LIGE NU
+          What the message looks like right now
         </div>
-        <div className={cls("alrt-preview", preview.actionable && "act")}>
+        <div className={cls("scr-msg", preview.actionable && "is-act")}>
           <b>{preview.title}</b>
           <span>{preview.body}</span>
         </div>
 
         {!props.live || (status && !status.configured) ? (
-          <div className="note warn">Notifikationer er ikke sat op på denne server (lokal tilstand eller manglende nøgler).</div>
+          <div className="note warn">Notifications are not set up on this server (local mode or missing keys).</div>
         ) : !ok ? (
           <div className="note warn">
             {ios
-              ? "På iPhone og iPad virker notifikationer kun, når terminalen er føjet til hjemmeskærmen: åbn siden i Safari, tryk på Del og vælg Føj til hjemmeskærm. Åbn terminalen derfra, og skriv ALRT igen."
-              : "Denne browser understøtter ikke notifikationer fra websider."}
+              ? "On iPhone and iPad notifications only work when the terminal is added to the Home Screen: open the site in Safari, tap Share and choose Add to Home Screen. Open the terminal from there and type ALRT again."
+              : "This browser does not support notifications from websites."}
           </div>
         ) : (
           <>
             <div className="sub-h" style={{ marginTop: 10 }}>
-              HVILKE DAGE
+              Which days
             </div>
-            <div className="pick" role="group" aria-label="Hvilke dage">
+            <div className="pick" role="group" aria-label="Which days">
               <button type="button" className={cls(!quiet && "on")} disabled={busy} onClick={() => setMode(false)}>
-                HVER DAG
-                <small>også når der intet er at gøre</small>
+                Every day
+                <small>also when there is nothing to do</small>
               </button>
               <button type="button" className={cls(quiet && "on")} disabled={busy} onClick={() => setMode(true)}>
-                KUN HANDLINGER
-                <small>ordre eller exit</small>
+                Actions only
+                <small>order or exit</small>
               </button>
             </div>
             {perm === "denied" && (
               <div className="note warn">
-                Browseren blokerer notifikationer for denne side. Tillad dem i browserens indstillinger for siden (hængelåsen i adresselinjen), og
-                prøv igen.
+                The browser blocks notifications for this site. Allow them in the browser&apos;s settings for the site (the padlock in the address bar) and try again.
               </div>
             )}
             {err && <div className="err">{err}</div>}
@@ -193,33 +192,33 @@ export function AlrtScreen(props: { snap: Snapshot; accounts: Account[]; trades:
               {on ? (
                 <>
                   <button type="button" className="btn pri" disabled={busy} onClick={test}>
-                    SEND PRØVEBESKED
+                    Send a test message
                   </button>
                   <button type="button" className="btn danger" disabled={busy} onClick={() => endpoint && disable(endpoint, true)}>
-                    SLÅ FRA
+                    Turn off
                   </button>
                 </>
               ) : (
                 <button type="button" className="btn pri" disabled={busy || status === null} onClick={enable}>
-                  {busy ? "ARBEJDER…" : "SLÅ NOTIFIKATIONER TIL"}
+                  {busy ? "Working…" : "Turn on notifications"}
                 </button>
               )}
             </div>
-            {ios && <div className="note">På iPhone: føj først terminalen til hjemmeskærmen (Del → Føj til hjemmeskærm), og åbn den derfra.</div>}
+            {ios && <div className="note">On iPhone: first add the terminal to the Home Screen (Share → Add to Home Screen), and open it from there.</div>}
           </>
         )}
 
         {others.length > 0 && (
           <>
             <div className="sub-h" style={{ marginTop: 12 }}>
-              ANDRE ENHEDER MED NOTIFIKATIONER
+              Other devices with notifications
             </div>
             {others.map((s) => (
               <div key={s.endpoint} className="alrt-dev">
-                <span className="white">{s.label ?? "Enhed"}</span>
-                <span className="dim">{s.quiet ? "kun handlinger" : "hver dag"}</span>
+                <span className="white">{s.label ?? "Device"}</span>
+                <span className="dim">{s.quiet ? "actions only" : "every day"}</span>
                 <button type="button" className="btn sm danger" disabled={busy} onClick={() => disable(s.endpoint, false)}>
-                  FJERN
+                  Remove
                 </button>
               </div>
             ))}
@@ -227,8 +226,7 @@ export function AlrtScreen(props: { snap: Snapshot; accounts: Account[]; trades:
         )}
 
         <div className="note">
-          Beskeden sendes, første gang kurserne for en ny dag er endelige. Den krypteres til din browser, så tjenesten der leverer den (Google,
-          Apple eller Mozilla) kan ikke læse indholdet. Intet sendes, før du selv slår det til her.
+          The message is sent the first time the prices for a new day are final. It is encrypted to your browser, so the service that delivers it (Google, Apple or Mozilla) cannot read it. Nothing is sent until you turn it on here yourself.
         </div>
       </div>
     </Modal>

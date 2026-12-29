@@ -118,30 +118,18 @@ export function project(x: number, y: number, z: number, c: Cam, w: number, h: n
 
 // ── Farver ─────────────────────────────────────────────────────────────────
 type RGB = [number, number, number];
-const RED: RGB = [255, 73, 99];
-const AMBER: RGB = [255, 159, 28];
-const GREEN: RGB = [34, 214, 127];
-
 const mix = (a: RGB, b: RGB, t: number): RGB => [0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * t)) as RGB;
 
-/** Divergerende skala: -1 rød → 0 rav → +1 grøn (terminalens egne farver). */
-export function divergingRgb(t: number): RGB {
-  const u = clamp(Number.isFinite(t) ? t : 0, -1, 1);
-  return u < 0 ? mix(AMBER, RED, -u) : mix(AMBER, GREEN, u);
-}
-
-// v2 (monokrom terminal): rød/grøn kun som fortegn med neutral grå midte; "mono" er en ren gråskala til
-// størrelser uden fortegn (fx år til afgørelse). divergingRgb ovenfor er bevaret uændret.
-const V2_RED: RGB = [229, 96, 79];
-const V2_MID: RGB = [82, 88, 98];
-const V2_GREEN: RGB = [169, 196, 108];
-const V2_LO: RGB = [40, 44, 51];
-const V2_HI: RGB = [232, 234, 237];
+// Gråskala: minus er mørkt, nul er mellemgråt, plus er lyst; "mono" er en ren gråskala til
+// størrelser uden fortegn (fx år til afgørelse).
+const DARK: RGB = [82, 82, 82];
+const MID: RGB = [140, 140, 140];
+const LIGHT: RGB = [244, 244, 244];
 export type SurfaceRamp = "sign" | "mono";
 export function surfaceRgb(t: number, ramp: SurfaceRamp = "sign"): RGB {
   const u = clamp(Number.isFinite(t) ? t : 0, -1, 1);
-  if (ramp === "mono") return mix(V2_LO, V2_HI, (u + 1) / 2);
-  return u < 0 ? mix(V2_MID, V2_RED, -u) : mix(V2_MID, V2_GREEN, u);
+  if (ramp === "mono") return mix(DARK, LIGHT, (u + 1) / 2);
+  return u < 0 ? mix(MID, DARK, -u) : mix(MID, LIGHT, u);
 }
 
 export const rgb = (c: RGB, a = 1) => (a >= 1 ? `rgb(${c[0]},${c[1]},${c[2]})` : `rgba(${c[0]},${c[1]},${c[2]},${a})`);
@@ -162,7 +150,7 @@ export interface Grid {
 }
 
 export type Item =
-  | { kind: "quad"; pts: P2[]; depth: number; fill: string; stroke: string }
+  | { kind: "quad"; pts: P2[]; depth: number; fill: string; stroke: string; /** Kolonnen på fladen. Planet har ingen. */ i?: number }
   | { kind: "line"; pts: P2[]; depth: number; color: string; width: number }
   | { kind: "point"; p: P2; depth: number; color: string; label?: string };
 
@@ -236,6 +224,7 @@ export function buildItems(g: Grid, c: Cam, w: number, h: number, o: BuildOpts):
         kind: "quad",
         pts,
         depth: (pts[0].depth + pts[1].depth + pts[2].depth + pts[3].depth) / 4,
+        i,
         fill: rgb(col),
         stroke: o.gridLines === false ? rgb(col) : "rgba(0,0,0,0.35)",
       });
@@ -254,8 +243,8 @@ export function buildItems(g: Grid, c: Cam, w: number, h: number, o: BuildOpts):
           kind: "quad",
           pts,
           depth: (pts[0].depth + pts[1].depth + pts[2].depth + pts[3].depth) / 4 - 1e-4,
-          fill: "rgba(180,186,195,0.10)",
-          stroke: "rgba(180,186,195,0.18)",
+          fill: "rgba(200,200,200,0.10)",
+          stroke: "rgba(200,200,200,0.18)",
         });
       }
   }

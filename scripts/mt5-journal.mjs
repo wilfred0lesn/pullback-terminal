@@ -46,7 +46,9 @@ export function parseExport(text, login) {
   if (!e || e.v !== 1 || e.login !== login || !fin(e.at) || !fin(e.balance) || !Array.isArray(e.positions) || !Array.isArray(e.closed)) return null;
   const base = (p) => p && Number.isSafeInteger(p.id) && p.id > 0 && typeof p.symbol === "string" && (p.side === 1 || p.side === -1) && fin(p.lots) && p.lots > 0 && fin(p.entry) && p.entry > 0 && fin(p.openedAt);
   const done = (p) => base(p) && fin(p.exit) && p.exit > 0 && fin(p.closedAt) && fin(p.pnlUsd);
-  return { at: e.at, balance: e.balance, positions: e.positions.filter(base), closed: e.closed.filter(done) };
+  // Kurs og gevinst findes først fra version 1.10 af servicen
+  const live = (Array.isArray(e.live) ? e.live : []).filter((p) => p && Number.isSafeInteger(p.id) && fin(p.px) && p.px > 0 && fin(p.pnlUsd));
+  return { at: e.at, balance: e.balance, positions: e.positions.filter(base), closed: e.closed.filter(done), live };
 }
 
 /**
@@ -80,6 +82,22 @@ export function parseLogOpens(terminalLog, eaLog, day, login) {
     ask = null;
   }
   return out;
+}
+
+/** MT5's egen kurs og gevinst pr. journalrække: { at: ms, rows: [{ id, px, pnl }] }. null = intet at sende */
+export function liveQuotes(exp, known, login) {
+  if (!exp?.live.length) return null;
+  return { at: exp.at * 1000, rows: exp.live.map((p) => ({ id: known[p.id] ?? tradeId(login, p.id), px: p.px, pnl: r2(p.pnlUsd) })) };
+}
+
+/** Læser servicens fil og de kendte rækker og giver liveQuotes. Fejler aldrig: uden tal bruger siden sin egen kurs. */
+export function readLive({ mt5, env, stateFile }) {
+  const login = Number(env.MT5_LOGIN);
+  if (!login) return null;
+  return attempt(() => {
+    const known = existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, "utf8")).known : {};
+    return liveQuotes(parseExport(readFileSync(join(mt5, "MQL5/Files/FTMO-QS-journal.json"), "latin1"), login), known, login);
+  }, null);
 }
 
 /** Har brugeren selv registreret handlen i appen? Så bruges den række i stedet for en ny. */

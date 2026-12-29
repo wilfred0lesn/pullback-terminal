@@ -7,7 +7,7 @@ import { cleanUsername, findLogin } from "@/lib/users";
 
 export async function POST(req: NextRequest) {
   if (!authConfigured()) {
-    return NextResponse.json({ ok: false, error: "Adgangskode er ikke konfigureret" }, { status: 503 });
+    return NextResponse.json({ ok: false, error: "No password is configured on the server" }, { status: 503 });
   }
   const ip = clientIp(req.headers);
   let passcode = "";
@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
     if (typeof body.passcode === "string") passcode = body.passcode.slice(0, 200);
     username = cleanUsername(body.username).slice(0, 40);
   } catch {
-    return NextResponse.json({ ok: false, error: "Ugyldig forespørgsel" }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Invalid request" }, { status: 400 });
   }
 
   // Med brugernavn: en inviteret bruger. Uden: ejeren med terminalens adgangskode.
@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
     await loginFailed(target);
     // Fast forsinkelse gør gætteri langsomt
     await new Promise((r) => setTimeout(r, 700));
-    return NextResponse.json({ ok: false, error: username ? "Forkert brugernavn eller adgangskode" : "Forkert adgangskode" }, { status: 401 });
+    return NextResponse.json({ ok: false, error: username ? "Wrong username or password" : "Wrong password" }, { status: 401 });
   }
   await loginSucceeded(gate.ids);
   const res = NextResponse.json({ ok: true });

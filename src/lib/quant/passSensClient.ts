@@ -16,7 +16,7 @@ export function runPassSensitivity(req: PassSensRequest, onEvent: (e: PassSensEv
         if (ev.data.kind === "error" || (ev.data.kind === "stage" && ev.data.final)) w.terminate();
       };
       w.onerror = (ev) => {
-        if (!stopped) onEvent({ kind: "error", message: ev.message || "worker-fejl" });
+        if (!stopped) onEvent({ kind: "error", message: ev.message || "worker error" });
         w.terminate();
       };
       w.postMessage(req);

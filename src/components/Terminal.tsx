@@ -15,27 +15,28 @@ import {
 } from "@/app/actions";
 import { COST_PIPS, LIVE_SYMBOLS, REALISM, SYMBOL_MAP, TV_REFERENCE, type AccountSettings } from "@/lib/config";
 import { derive, livePx, mcPool, ticketText, type AccountView, type OpenPosition, type Ticket } from "@/lib/derive";
-import { chance, ago, clock, cls, countdown, day, isNum, lots, px, signed, signedUsd, stamp, move, tone, usd } from "@/lib/format";
-import { FUNCTIONS, parseCommand } from "@/lib/functions";
+import { cls, clock, countdown, day, isNum, lots, px, signedUsd, sizeLabel, stamp, usd } from "@/lib/format";
+import { FUNCTIONS, parseCommand, fnGroup } from "@/lib/functions";
 import { journalNews, journalStamp } from "@/lib/journalStamp";
 import { quotesFromSnapshot, QUOTES_KEY } from "@/lib/lotcalc";
-import { defaultLayout, parseLayout, setTile, type Layout, type Tile } from "@/lib/launchpad";
+import { parseLayout, type Layout } from "@/lib/launchpad";
 import type { TerminalData } from "@/lib/load";
 import { simulateChallenge } from "@/lib/quant/montecarlo";
 import type { Snapshot } from "@/lib/snapshot";
+import { headline } from "@/lib/headline";
+import { mt5Problem, QUOTE_FRESH_MS, withLive, type Mt5Watch } from "@/lib/mt5watch";
+import { pairByNo, pairNo, sheetByName, sheetSuggest } from "@/lib/sheets";
 import type { Account, TradeRow } from "@/lib/store";
 import { execWindow, sessionClock } from "@/lib/time";
+import { scaleOf, tradeCase as caseOf } from "@/lib/tradeCase";
+import { dialogOpen } from "@/lib/dialog";
 import { useStored } from "@/lib/useStored";
 import { accountCols } from "@/lib/compare";
-import { linkable, parseView, VIEW_COOKIE, viewOf, VIEWS, type View } from "@/lib/views";
-import { AccountSwitcher } from "./AccountSwitcher";
-import { InviteModal, ProfileModal, UserChip, type MeInfo } from "./profile";
+import { HI_COOKIE, HI_SECONDS, linkable, parseView, VIEW_COOKIE, viewOf, VIEWS, type View } from "@/lib/views";
+import { InviteModal, ProfileModal, type MeInfo } from "./profile";
 import { AlrtScreen } from "./AlrtScreen";
-import { CommandLine } from "./CommandLine";
 import { LotCalculator } from "./calc/LotCalculator";
-import { Launchpad, LaunchBar } from "./Launchpad";
-import { NextAction } from "./NextAction";
-import { CommandPalette, type PaletteItem } from "./CommandPalette";
+import type { PaletteItem } from "./CommandPalette";
 import type { DashboardResponse, DashboardV1 } from "./dashboardContract";
 import { mockDashboard, type MockVariant } from "./dashboardMock";
 import {
@@ -67,18 +68,18 @@ import {
   type ExitItem,
   type TicketGroup,
 } from "./panels";
-import { NewsPanel, TvPanel } from "./news";
 import { FwdScreen, PassScreen, VolScreen } from "./quantScreens";
-import { Mt5Live } from "./labui/Mt5Live";
-import { AccountCards, AccountTable } from "./overview/Accounts";
-import { CompareLinks } from "./overview/CompareLinks";
-import { Num } from "./overview/Num";
-import { PairCompare } from "./overview/Pairs";
-import { Still } from "./overview/Still";
-import { ScreenTabs } from "./stocks/ScreenTabs";
+import { forget } from "./sheet/memory";
+import { Sheet, type AccountRow, type BlockInfo, type Msg } from "./sheet";
+import { Facts, OwnScreen, SCREENS, type Boxes, type Term } from "./views";
+import { DeskContext, type Desk } from "./terminal/desk";
+import { brokenOn, steps, waitsFor } from "./terminal/model";
+import { codeText } from "./storedText";
+import { parseMoney } from "./calc/parse";
+import type { Plan } from "./terminal/plan";
+import { Welcome, type Check } from "./Welcome";
 import { useTabVisible } from "./useTabVisible";
-import { useTypeToCommand } from "./useTypeToCommand";
-import { BtstScreen, CorrScreen, EcoPanel, EcoScreen, FunctionsPanel, FxcPanel, FxcScreen, HpScreen, PortScreen, RankPanel } from "./screens";
+import { BtstScreen, CorrScreen, EcoPanel, EcoScreen, FunctionsPanel, FxcScreen, HpScreen, PortScreen, RankPanel } from "./screens";
 
 type ModalState =
   | { kind: "trade"; ticket: Ticket | null; accountId: string }
@@ -103,27 +104,29 @@ type ModalState =
   | { kind: "invite" }
   | null;
 
-const SECTIONS: [string, string, string][] = [
-  ["1", "ORDRER", "sec-orders"],
-  ["2", "CHART", "sec-chart"],
-  ["3", "RISIKO", "sec-risk"],
-  ["4", "SCAN", "sec-scan"],
-  ["5", "MONTE CARLO", "sec-mc"],
-  ["6", "BACKTEST", "sec-bt"],
-  ["7", "JOURNAL", "sec-jrnl"],
-  ["8", "MARKED", "sec-mkt"],
-  ["9", "NYHEDER", "sec-news"],
+/** Panelerne ved navn: [ord i kommandolinjen, id] */
+const SECTIONS: [string, string][] = [
+  ["Orders", "sec-orders"],
+  ["Chart", "sec-chart"],
+  ["Risk", "sec-risk"],
+  ["Scan", "sec-scan"],
+  ["Monte Carlo", "sec-mc"],
+  ["Backtest", "sec-bt"],
+  ["Journal", "sec-jrnl"],
+  ["Calendar", "sec-mkt"],
+  ["News", "sec-news"],
 ];
+// De gamle danske ord kan stadig skrives, men vises aldrig
+const ALIAS: Record<string, string> = { MC: "sec-mc", BT: "sec-bt", JRNL: "sec-jrnl", ORDRER: "sec-orders", RISIKO: "sec-risk", KALENDER: "sec-mkt", NYHEDER: "sec-news" };
+const sectionOf = (head: string) => ALIAS[head] ?? (head.length > 1 ? SECTIONS.find(([name]) => name.toUpperCase().startsWith(head))?.[1] : undefined);
 
 const STALE_MS = 20 * 60 * 1000;
-/** Taster der allerede er genveje i FX-terminalen (sektioner, skift par, hjælp, fokus) — alt andet går til kommandolinjen */
-const FX_RESERVED = (k: string) => /^[1-9[\]?/]$/.test(k);
-
 export default function Terminal({
   initial,
   initialAccountId,
   initialWs = 0,
   initialView = "overblik",
+  welcome = false,
   me: meInitial,
   mock = null,
 }: {
@@ -135,6 +138,8 @@ export default function Terminal({
   initialAccountId: string;
   /** Launchpad-skærmbillede fra adressen (?ws=1…4), 0 = standardvisningen */
   initialWs?: number;
+  /** Vis velkomstskærmen (første besøg i tre timer, eller et tryk på mærket) */
+  welcome?: boolean;
   /** Sidst valgte visning (cookie) eller ?v=… */
   initialView?: View;
 }) {
@@ -144,24 +149,31 @@ export default function Terminal({
   const [balances, setBalances] = useState(initial.balances);
   const [activeId, setActiveId] = useState(initialAccountId);
   const [me, setMe] = useState<MeInfo>(meInitial);
+  // Tegningen begynder ved dagens første trin: en handel, der skal lukkes, så et signal, så det par, der er nærmest
   const [sel, setSel] = useState<string>(() => {
-    const act = initial.snapshot.syms.find((s) => s.sig !== 0 || s.pos !== 0);
-    return (act ?? initial.snapshot.syms[0])?.sym ?? "EURUSD";
+    const { snapshot: s, accounts: all, trades: tr } = initial;
+    const first = all.map((a) => derive(s, a.settings, tr.filter((t) => t.account_id === a.id)));
+    const exit = first.flatMap((d) => d.exits)[0]?.t.symbol;
+    const todo = first.flatMap((d) => d.tickets).find((t) => !t.taken)?.s.sym;
+    const held = first.flatMap((d) => d.open)[0]?.t.symbol;
+    return exit ?? todo ?? held ?? first[0]?.watch[0]?.s.sym ?? s.syms[0]?.sym ?? "EURUSD";
   });
+  /** Handlen, der er valgt i listen. Et andet par vælger den fra. */
+  const [tradeId, setTradeId] = useState<string | null>(null);
   // Starter på snapshot-tiden, så server og klient renderer ens; tikker derefter hvert sekund
   const [now, setNow] = useState(initial.snapshot.asof);
   const [modal, setModal] = useState<ModalState>(null);
-  const [palette, setPalette] = useState(false);
+  const [hi, setHi] = useState(welcome);
+  const [landed, setLanded] = useState(false);
+  const drawn = useRef<{ sym: string; plan: Plan } | null>(null);
+  const [mt5Asked, setMt5Asked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [formErr, setFormErr] = useState<string | null>(null);
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useState<Msg | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [sysErr, setSysErr] = useState<string | null>(initial.system.last_error);
   const [mcYears, setMcYears] = useState(2);
   const [mcEdge, setMcEdge] = useState<"own" | "tv">("own");
-  const cmdRef = useRef<HTMLInputElement>(null);
-  // Skriv hvor som helst på siden → kommandolinjen får fokus og forslag
-  useTypeToCommand(cmdRef, FX_RESERVED);
   // ── Launchpad: eget skærmbillede pr. vindue, gemt i browseren ─────────────
   const [ws, setWsState] = useState(initialWs);
   const [editing, setEditing] = useState(false);
@@ -179,7 +191,7 @@ export default function Terminal({
   }, []);
   // Vinduets titel viser skærmbilledet, så flere vinduer kan kendes fra hinanden (også når adressen åbnes direkte)
   useEffect(() => {
-    document.title = ws > 0 ? `FTMO-QS · Skærm ${ws}` : "FTMO-QS Terminal";
+    document.title = ws > 0 ? `Pullback Terminal · Screen ${ws}` : "Pullback Terminal";
   }, [ws]);
   // ── Visninger ────────────────────────────────────────────────────────────
   const [screen, setScreen] = useState<View>(initialView);
@@ -199,7 +211,7 @@ export default function Terminal({
   }, []);
   const popout = useCallback(() => {
     const w = window.open(`/?ws=${ws}`, `qs-ws-${ws}`, "popup=yes,width=1500,height=950");
-    if (!w) setMsg("Browseren blokerede det nye vindue. Tillad pop op-vinduer for siden, og prøv igen.");
+    if (!w) setMsg({ text: "The browser blocked the new window. Allow pop-ups for this site and try again.", warn: true });
   }, [ws]);
   const live = initial.mode === "live";
   const router = useRouter();
@@ -214,15 +226,61 @@ export default function Terminal({
     };
   }, []);
 
-  const flash = useCallback((text: string) => {
-    setMsg(text);
-    window.setTimeout(() => setMsg((m) => (m === text ? null : m)), 6000);
+  // Velkomstskærmen kommer igen efter tre timer væk. Tiden regnes fra, man sidst forlod siden.
+  useEffect(() => {
+    if (hi) return;
+    const seen = () => {
+      try {
+        document.cookie = `${HI_COOKIE}=1; path=/; max-age=${HI_SECONDS}; samesite=lax`;
+      } catch {
+        // cookies er låst: velkomsten vises næste gang
+      }
+    };
+    seen();
+    document.addEventListener("visibilitychange", seen);
+    const id = setInterval(seen, 600_000);
+    return () => {
+      document.removeEventListener("visibilitychange", seen);
+      clearInterval(id);
+    };
+  }, [hi]);
+  const closeHi = useCallback((onto: boolean) => {
+    setHi(false);
+    setLanded(onto);
+    if (onto) window.setTimeout(() => setLanded(false), 400);
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("velkommen")) return;
+    url.searchParams.delete("velkommen");
+    window.history.replaceState(null, "", url);
+  }, []);
+  // MT5-vagten svarer inden for få sekunder. Derefter er tavshed et svar.
+  useEffect(() => {
+    const id = setTimeout(() => setMt5Asked(true), 5000);
+    return () => clearTimeout(id);
+  }, []);
+
+  /** Beskeden står i kommandolinjen. `warn`: noget gik galt. */
+  const flash = useCallback((text: string, warn = false) => {
+    setMsg({ text, warn });
+    window.setTimeout(() => setMsg((m) => (m?.text === text ? null : m)), 6000);
   }, []);
 
   // ── Konti ────────────────────────────────────────────────────────────────
+  // MT5's egen kurs og gevinst på åbne handler, når vagten har meldt friske tal
+  const [watch, setWatch] = useState<Mt5Watch | null>(null);
+  // Beholder den gamle melding, når kursen er den samme, så derive() og simuleringen ikke regnes om uden grund
+  // Den seneste melding om selve programmet. Den er ny, også når kursen er den samme.
+  const [beat, setBeat] = useState<Mt5Watch | null>(null);
+  const onWatch = useCallback((w: Mt5Watch | null) => {
+    setWatch((old) => (old && old.quotes?.at === w?.quotes?.at ? old : w));
+    setBeat(w);
+  }, []);
+  const quotesAt = watch?.quotes?.at ?? 0;
+  const freshQuotes = Math.abs(now - quotesAt) <= QUOTE_FRESH_MS;
+  const marked = useMemo(() => (freshQuotes ? withLive(trades, watch, quotesAt) : trades), [trades, watch, quotesAt, freshQuotes]);
   const views = useMemo<AccountView[]>(
-    () => accounts.map((a) => ({ a, d: derive(snap, a.settings, trades.filter((t) => t.account_id === a.id)) })),
-    [snap, accounts, trades],
+    () => accounts.map((a) => ({ a, d: derive(snap, a.settings, marked.filter((t) => t.account_id === a.id)) })),
+    [snap, accounts, marked],
   );
   const view = views.find((v) => v.a.id === activeId) ?? views[0];
   const active = view.a;
@@ -240,7 +298,7 @@ export default function Terminal({
     }
   }, []);
 
-  const nameOf = useCallback((id: string) => accounts.find((a) => a.id === id)?.name ?? "kontoen", [accounts]);
+  const nameOf = useCallback((id: string) => accounts.find((a) => a.id === id)?.name ?? "the account", [accounts]);
 
   // Samme signal på tværs af konti: én gruppe pr. par med lots for hver konto
   const groups = useMemo<TicketGroup[]>(
@@ -308,7 +366,7 @@ export default function Terminal({
   const apply = useCallback(
     (r: ActionState): boolean => {
       if (!r.ok) {
-        setFormErr(r.error ?? "Fejl");
+        setFormErr(r.error ?? "Error");
         return false;
       }
       if (r.accounts) {
@@ -372,7 +430,7 @@ export default function Terminal({
         const r = (await (await fetch("/api/snapshot", { cache: "no-store" })).json()) as { ok: boolean; snapshot: Snapshot | null };
         if (r.ok && r.snapshot) {
           setSnap(r.snapshot);
-          if (!synced) flash("Nye kurser indlæst");
+          if (!synced) flash("New prices loaded");
         }
       }
     } catch {
@@ -383,7 +441,7 @@ export default function Terminal({
   const requestRefresh = useCallback(
     async (manual: boolean) => {
       if (!live) {
-        if (manual) flash("Lokal tilstand: ingen live-opdatering");
+        if (manual) flash("Local mode: no live refresh");
         return;
       }
       try {
@@ -395,12 +453,12 @@ export default function Terminal({
         };
         if (r.started) {
           setRefreshing(true);
-          if (manual) flash("Henter kurser… tager ca. 1 minut");
+          if (manual) flash("Loading prices. It takes about a minute");
         } else if (manual) {
-          flash(r.reason ?? r.error ?? "Kunne ikke starte opdatering");
+          flash(r.reason ?? r.error ?? "Could not start the refresh", !!r.error || !r.reason);
         }
       } catch {
-        if (manual) flash("Ingen forbindelse");
+        if (manual) flash("No connection", true);
       }
     },
     [live, flash],
@@ -485,7 +543,7 @@ export default function Terminal({
           flash(done);
         }
       } catch {
-        setFormErr("Ingen forbindelse til serveren");
+        setFormErr("No connection to the server");
       } finally {
         mut.current.active--;
         mut.current.seq++;
@@ -496,13 +554,13 @@ export default function Terminal({
   );
 
   const submitOpen = (f: OpenForm) =>
-    run(() => openTradeAction(f), multi ? `${f.symbol} registreret på ${nameOf(f.accountId)}` : `${f.symbol} registreret`);
-  const submitClose = (p: OpenPosition, f: CloseForm) => run(() => closeTradeAction({ id: p.t.id, ...f }), `${p.t.symbol} lukket`);
+    run(() => openTradeAction(f), multi ? `${f.symbol} registered on ${nameOf(f.accountId)}` : `${f.symbol} registered`);
+  const submitClose = (p: OpenPosition, f: CloseForm) => run(() => closeTradeAction({ id: p.t.id, ...f }), `${p.t.symbol} closed`);
   const submitSettings = (patch: Partial<AccountSettings>, name: string) =>
-    run(() => updateAccountAction(active.id, patch, { name, reason: "manuel" }), "Konto opdateret");
-  const submitNewAccount = (inp: NewAccountInput) => run(() => createAccountAction(inp), `Konto ${inp.name} oprettet`);
-  const archiveActive = () => run(() => archiveAccountAction(active.id), `${active.name} arkiveret`);
-  const removeTrade = (t: TradeRow) => run(() => deleteTradeAction(t.id), "Handel slettet");
+    run(() => updateAccountAction(active.id, patch, { name, reason: "manuel" }), "Account updated");
+  const submitNewAccount = (inp: NewAccountInput) => run(() => createAccountAction(inp), `Account ${inp.name} created`);
+  const archiveActive = () => run(() => archiveAccountAction(active.id), `${active.name} archived`);
+  const removeTrade = (t: TradeRow) => run(() => deleteTradeAction(t.id), "Trade deleted");
 
   const openModal = (m: ModalState) => {
     setFormErr(null);
@@ -538,7 +596,6 @@ export default function Terminal({
     (v: View) => {
       if (ws > 0) setWs(0);
       setView(v);
-      window.scrollTo({ top: 0 });
     },
     [ws, setWs, setView],
   );
@@ -555,46 +612,42 @@ export default function Terminal({
   const copyTicket = async (t: Ticket) => {
     try {
       await navigator.clipboard.writeText(ticketText(t));
-      flash("Ordre kopieret til udklipsholder");
+      flash("Order copied to the clipboard");
     } catch {
-      flash("Kunne ikke kopiere");
+      flash("Could not copy", true);
     }
   };
 
-  const logout = async () => {
-    await fetch("/api/logout", { method: "POST" }).catch(() => {});
-    router.replace("/login");
-  };
-
   // ── Kommandolinje ────────────────────────────────────────────────────────
-  /** Er teksten selv en kommando (funktion, par eller sektion)? Ellers vælger Enter det øverste forslag. */
+  const accountByName = (raw: string) => accounts.find((a) => a.name.toLowerCase() === raw.trim().toLowerCase());
+  /** Er teksten selv en kommando? Ellers vælger Enter det øverste forslag. */
   const cmdAccepts = (raw: string) => {
     const c = parseCommand(
       raw,
       snap.syms.map((s) => s.sym),
     );
-    if (c.fn || c.sym) return true;
-    const head = c.text.split(/\s+/)[0];
-    return ["MC", "BT", "JRNL", "RISK"].includes(head) || SECTIONS.some(([n, name]) => head === n || name.startsWith(head));
+    return !!(c.fn || c.sym || pairByNo(raw) || accountByName(raw) || sheetByName(raw) || sectionOf(c.text.split(/\s+/)[0]));
   };
   const runCmd = (raw: string) => {
     const go = VIEWS.find(([id]) => raw === `vis:${id}`);
     if (go) return showView(go[0]);
+    // Panelernes navne er også koder for noget andet (Backtest, Calendar), så paletten bruger id'et
+    const hop = SECTIONS.find(([, id]) => raw === `hop:${id}`);
+    if (hop) return goto(hop[1]);
+    const byNo = pairByNo(raw);
+    if (byNo && symList.includes(byNo)) return select(byNo, true);
+    const acct = accountByName(raw);
+    if (acct) {
+      switchAccount(acct.id);
+      return flash(`${acct.name} is chosen`);
+    }
     const c = parseCommand(
       raw,
       snap.syms.map((s) => s.sym),
     );
     if (!c.text) return;
     const head = c.text.split(/\s+/)[0];
-    const sec = SECTIONS.find(
-      ([n, name]) =>
-        head === n ||
-        name.startsWith(head) ||
-        (head === "MC" && name.startsWith("MONTE")) ||
-        (head === "BT" && name === "BACKTEST") ||
-        (head === "JRNL" && name === "JOURNAL") ||
-        (head === "RISK" && name === "RISIKO"),
-    );
+    const sec = sectionOf(head);
     if (c.fn) {
       // Par + funktion (EURUSD HP): parret bliver det valgte
       if (c.sym) setSel(c.sym);
@@ -673,8 +726,9 @@ export default function Terminal({
         case "PINE":
           return openModal({ kind: "pine", at: new Date().toISOString() });
         case "BAL": {
-          const v = Number((c.args[0] ?? "").replace(",", "."));
-          if (v > 0) void run(() => updateAccountAction(active.id, { balance: v }, { reason: "kommandolinje" }), `Balance på ${active.name} sat til ${usd(v)}`);
+          // Kun ét beløb, der kan læses med sikkerhed. "9,150" er ni tusind, og alt andet end et rent tal åbner dialogen.
+          const v = c.args.length === 1 ? parseMoney(c.args[0]) : NaN;
+          if (v > 0) void run(() => updateAccountAction(active.id, { balance: v }, { reason: "kommandolinje" }), `Balance on ${active.name} set to ${usd(v)}`);
           else openModal({ kind: "settings", balanceOnly: true });
           return;
         }
@@ -687,71 +741,118 @@ export default function Terminal({
         case "HELP":
           return openModal({ kind: "help" });
         case "LOGUD":
-          return void logout();
+          return void fetch("/api/logout", { method: "POST" })
+            .catch(() => {})
+            .then(() => {
+              forget();
+              router.replace("/login");
+            });
       }
     } else if (c.sym) {
       const s = snap.syms.find((x) => x.sym === c.sym);
       select(c.sym, true);
       if (s) flash(`${s.sym} · ${px(livePx(s), s.digits)}`);
     } else if (sec) {
-      goto(sec[2]);
+      goto(sec);
+    } else if (sheetByName(raw)) {
+      openHref(sheetByName(raw) as string);
     } else {
-      flash(`Ukendt kommando: ${c.text}. Skriv HJÆLP for alle funktioner.`);
+      flash(`Unknown command: ${c.text}. Type HELP for all functions.`, true);
     }
   };
 
-  // En funktion fra adressen åbnes én gang. Kun visninger kan åbnes sådan, aldrig noget, der ændrer en konto.
+  /** Åbner en af Terminals egne adresser på stedet. false = ikke vores. */
+  const openLocal = (href: string): boolean => {
+    const url = new URL(href, window.location.origin);
+    if (url.pathname !== "/") return false;
+    const q = url.searchParams;
+    const v = q.get("v");
+    const n = Number(q.get("ws"));
+    const par = q.get("par");
+    const fn = q.get("fn");
+    if (v) showView(parseView(v));
+    if (n >= 1 && n <= 4) setWs(n);
+    if (par && symList.includes(par)) {
+      if (fn) setSel(par);
+      else select(par, true);
+    }
+    // Kun visninger kan åbnes fra en adresse, aldrig noget, der ændrer en konto
+    const f = fn ? parseCommand(fn.slice(0, 12), []).fn : null;
+    if (f && linkable(f.code)) runCmd(f.code);
+    if (q.has("profil")) openModal({ kind: me.profile ? "profile" : "invite" });
+    if (q.has("velkommen")) setHi(true);
+    return true;
+  };
+  const openHref = (href: string) => {
+    if (!openLocal(href)) router.push(href);
+  };
   // Next gemmer siden, når man går til en anden, så adressen læses hver gang og ikke kun ved start.
   const params = useSearchParams();
-  const linkView = params.get("v");
-  const linkFn = params.get("fn");
+  const link = ["v", "ws", "par", "fn", "profil"].filter((k) => params.has(k)).map((k) => `${k}=${encodeURIComponent(params.get(k) ?? "")}`).join("&");
   const openLink = useEffectEvent(() => {
-    if (linkView) showView(parseView(linkView));
-    if (!linkFn) return;
+    openLocal(`/?${link}`);
+    // Det, der kun skal ske én gang, fjernes fra adressen
     const url = new URL(window.location.href);
-    url.searchParams.delete("fn");
-    window.history.replaceState(null, "", url);
-    const f = parseCommand(linkFn.slice(0, 12), []).fn;
-    if (f && linkable(f.code)) runCmd(f.code);
+    for (const k of ["fn", "par", "profil"]) url.searchParams.delete(k);
+    if (url.href !== window.location.href) window.history.replaceState(null, "", url);
   });
   useEffect(() => {
-    if (!linkView && !linkFn) return;
+    if (!link) return;
     const id = window.setTimeout(openLink, 0);
     return () => window.clearTimeout(id);
-  }, [linkView, linkFn]);
+  }, [link]);
 
+  const kind = ws > 0 ? "lang" : SCREENS[screen].kind;
   useEffect(() => {
+    // Fanen er skjult af Next, når man er på en anden side
     const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      const typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
-      // Ctrl+K / ⌘K: hurtig-paletten (også mens man skriver i kommandolinjen)
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k" && !modal) {
-        e.preventDefault();
-        setPalette((v) => !v);
-        return;
-      }
-      if (typing || e.metaKey || e.ctrlKey || e.altKey || modal || palette) return;
-      if (e.key === "/") {
-        e.preventDefault();
-        cmdRef.current?.focus();
-      } else if (e.key === "[" || e.key === "]") {
-        const i = snap.syms.findIndex((s) => s.sym === sel);
-        const n = snap.syms.length;
-        if (n) setSel(snap.syms[(i + (e.key === "]" ? 1 : n - 1)) % n].sym);
-      } else if (e.key === "?") {
-        setModal({ kind: "help" });
-      } else {
-        const sec = SECTIONS.find(([k]) => k === e.key);
-        if (sec) goto(sec[2]);
-      }
+      const el = e.target as HTMLElement | null;
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || !document.getElementById("terminal")?.checkVisibility() || dialogOpen()) return;
+      if (el?.closest?.("input, textarea, select")) return;
+      // [ og ] skifter par alle steder. Pilene gør det kun på et tegneblad, og kun når intet andet har fokus.
+      const free = kind === "tegning" && !el?.closest?.("button, a, [tabindex='0'], [role]");
+      const step = e.key === "]" || (free && e.key === "ArrowDown") ? 1 : e.key === "[" || (free && e.key === "ArrowUp") ? -1 : 0;
+      if (!step) return;
+      e.preventDefault();
+      const i = snap.syms.findIndex((s) => s.sym === sel);
+      const n = snap.syms.length;
+      if (n) setSel(snap.syms[(i + step + n) % n].sym);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [modal, palette, snap.syms, sel, goto]);
+  }, [snap.syms, sel, kind]);
 
+  // ── Dagens tilstand ──────────────────────────────────────────────────────
+  const sc = sessionClock(now);
+  const pending = groups.filter((g) => g.rows.some((r) => !r.t.taken));
+  const hot = d.watch.filter((w) => w.hot);
+  const missing = sc.lastClosed !== snap.lastClosed || snap.stale.length > 0;
+  const age = now - snap.asof;
+  const b = d.budget;
+  // Serverfelter til overblikket (dashboard-kontrakten fra /api/dashboard). Intet svar endnu: null → "afventer data". Testdata kun med ?mock=1.
+  const minute = Math.floor(now / 60000);
+  const dash = useMemo(
+    () => (mock ? mockDashboard(mock, accounts.map((a) => ({ id: a.id, name: a.name, phase: a.settings.phase, accType: a.settings.accType })), minute * 60000) : apiDash),
+    [mock, accounts, minute, apiDash],
+  );
+  const sess = dash?.session.state === "ok" ? dash.session.data : null;
+  // Horisont i handler: kun serverens tal for den aktive konto (pass.horizonTrades fra /api/dashboard). Intet tal → ingen horisont vist.
+  const dashAcct = dash?.accounts.state === "ok" ? (dash.accounts.data.find((x) => x.id === active.id) ?? null) : null;
+  const horizonTrades = dashAcct && dashAcct.pass.state === "ok" ? dashAcct.pass.data.horizonTrades : null;
+  // Serverens session (når den findes) driver rollover-advarslen og "LUK FØR CLOSE?"-kortet; ellers den eksisterende tidsregel
+  const win = sess
+    ? {
+        rollover: sess.phase === "rollover",
+        preClose: sess.phase === "pre_close",
+        closeDk: (sess.activeRollover ?? sess.rolloverWindow).start.dkClock,
+        reopenDk: (sess.activeRollover ?? sess.rolloverWindow).end.dkClock,
+      }
+    : execWindow(now);
+  const cols = useMemo(() => accountCols(views, dash, minute * 60000), [views, dash, minute]);
+  const hotPairs = useMemo(() => [...new Set([...views.flatMap((v) => v.d.open.map((p) => p.t.symbol)), ...d.tickets.map((t) => t.s.sym)])], [views, d]);
   // ── Bokse (samme bokse i standardvisningen og i Launchpad) ──────────────
   const digitsOf = (sym: string) => snap.syms.find((s) => s.sym === sym)?.digits ?? 5;
-  const W = {
+  const W: Boxes = {
     orders: () => (
       <ActionsPanel
         snap={snap}
@@ -759,6 +860,7 @@ export default function Terminal({
         activeId={active.id}
         multi={multi}
         d={d}
+        limits={{ dash, cols }}
         groups={groups}
         exits={exits}
         soonExits={soonExits}
@@ -819,380 +921,188 @@ export default function Terminal({
     eco: () => <EcoPanel snap={snap} now={now} mine={mine} onOpen={() => openModal({ kind: "eco" })} />,
     rank: () => <RankPanel snap={snap} onOpen={() => openModal({ kind: "fxc", tab: "rank" })} />,
     fn: () => <FunctionsPanel onRun={runCmd} />,
-  };
-
-  /** Ét felt i Launchpad. Et chart-felt husker sit eget par; andre bokse følger terminalens valgte par. */
-  const renderTile = (tile: Tile, i: number) => {
-    switch (tile.w) {
-      case "chart":
-        return W.chart(tile.sym && symList.includes(tile.sym) ? tile.sym : sel, (s) => setLayout(setTile(layout, i, { sym: s })), null);
-      case "scan":
-        return W.scan((s) => select(s));
-      case "corr":
-        return W.corr((s) => select(s));
-      case "news":
-        return <NewsPanel mine={mine} />;
-      case "tv":
-        return <TvPanel storeKey={`qs_tv_${ws}_${i}`} />;
-      case "fxc":
-        return <FxcPanel snap={snap} onSelect={(s) => select(s)} onOpen={() => openModal({ kind: "fxc", tab: "matrix" })} />;
-      default:
-        return W[tile.w]();
-    }
+    data: () => <DataPanel snap={snap} live={live} refreshing={refreshing} sysErr={sysErr} onRefresh={() => requestRefresh(true)} />,
   };
 
   // ── Banner ───────────────────────────────────────────────────────────────
-  const sc = sessionClock(now);
-  const pending = groups.filter((g) => g.rows.some((r) => !r.t.taken));
-  const hot = d.watch.filter((w) => w.hot);
-  const missing = sc.lastClosed !== snap.lastClosed || snap.stale.length > 0;
   let bannerKind: "act" | "warn" | "idle" = "idle";
-  let bannerTag = "AFVENT";
-  let bannerText = `Ingen handlinger. Næste daglige close om ${countdown(sc.nextCloseMs - now)} (${clock(sc.nextCloseMs, "Europe/Copenhagen", false)} dansk tid).`;
+  let bannerTag = "Wait";
+  let bannerMore = 0;
+  let bannerText = `Nothing to do. Next daily close in ${countdown(sc.nextCloseMs - now)} (${clock(sc.nextCloseMs, "Europe/Copenhagen", false)} Copenhagen time).`;
   if (exits.length || pending.length) {
     bannerKind = "act";
-    bannerTag = "HANDLING";
-    bannerText = [
-      ...exits.map(({ a, p }) => `✕ LUK ${p.t.side > 0 ? "LONG" : "SHORT"} ${p.t.symbol}${multi ? ` (${a.name})` : ""}`),
-      ...pending.map((g) => {
-        const head = `${g.t.side > 0 ? "▲ KØB" : "▼ SÆLG"} ${g.sym} · stop ${px(g.t.stop, g.t.s.digits)}`;
-        const per = g.rows
-          .filter((r) => !r.t.taken)
-          .map((r) => `${multi ? `${r.a.name} ` : ""}${r.t.sizing.ok ? `${lots(r.t.sizing.lots)} lot` : "for lille"}`)
-          .join(" / ");
-        return `${head} · ${per}`;
-      }),
-    ].join("   ·   ");
+    bannerTag = "Action";
+    // Den første i ord, resten som et antal: linjen må ikke brydes. Alle står på Overview. Ordene er dem fra trinene.
+    const all = steps({ exits, pending, soon: [] }).map((x) => {
+      if (!x.group) return `${x.title}${multi ? `, on ${x.exits.length > 1 ? `${x.exits.length} accounts` : x.exits[0].a.name}` : ""}`;
+      const { t } = x.group;
+      const open = x.group.rows.filter((r) => !r.t.taken);
+      const waits = (r: (typeof open)[number]) => waitsFor(r, { dash, cols });
+      const per = open.map((r) => `${multi ? `${r.a.name} ` : ""}${waits(r) ?? `${lots(r.t.sizing.lots)} lots`}`);
+      const ready = open.filter((r) => !waits(r)).length;
+      return `${x.title}, stop ${px(t.stop, t.s.digits)}, ${per.length > 2 ? `on ${ready < per.length ? `${ready} of ` : ""}${per.length} accounts` : per.join(" and ")}`;
+    });
+    bannerText = all[0];
+    bannerMore = all.length - 1;
   } else if (missing) {
     bannerKind = "warn";
-    bannerTag = "DATA";
+    bannerTag = "Data";
     bannerText = refreshing
-      ? `Henter close for ${day(sc.lastClosed)}…`
-      : `Viser close ${day(snap.lastClosed)}. Close for ${day(sc.lastClosed)} er endnu ikke indlæst${snap.stale.length ? ` (${snap.stale.join(", ")})` : ""}.`;
+      ? `Loading the close for ${day(sc.lastClosed)}…`
+      : `Showing the close from ${day(snap.lastClosed)}. The close for ${day(sc.lastClosed)} is not loaded yet${snap.stale.length ? ` (${snap.stale.join(", ")})` : ""}.`;
   } else if (hot.length) {
     bannerKind = "warn";
-    bannerTag = "PÅ VEJ";
-    bannerText = `${hot.map((w) => `${w.side > 0 ? "▲" : "▼"} ${w.s.sym}`).join(" · ")} giver signal, hvis dagen lukker på nuværende kurs. Close om ${countdown(sc.nextCloseMs - now)}.`;
+    bannerTag = "Coming up";
+    bannerText = `${hot.map((w) => `${w.s.sym} (${w.side > 0 ? "buy" : "sell"})`).join(", ")} ${hot.length > 1 ? "give a signal" : "gives a signal"} if the day closes at the current price. Close in ${countdown(sc.nextCloseMs - now)}.`;
   }
 
-  const age = now - snap.asof;
-  const b = d.budget;
-  // Serverfelter til overblikket (dashboard-kontrakten fra /api/dashboard). Intet svar endnu: null → "afventer data". Testdata kun med ?mock=1.
-  const minute = Math.floor(now / 60000);
-  const dash = useMemo(
-    () => (mock ? mockDashboard(mock, accounts.map((a) => ({ id: a.id, name: a.name, phase: a.settings.phase, accType: a.settings.accType })), minute * 60000) : apiDash),
-    [mock, accounts, minute, apiDash],
-  );
-  const sess = dash?.session.state === "ok" ? dash.session.data : null;
-  // Horisont i handler: kun serverens tal for den aktive konto (pass.horizonTrades fra /api/dashboard). Intet tal → ingen horisont vist.
-  const dashAcct = dash?.accounts.state === "ok" ? (dash.accounts.data.find((x) => x.id === active.id) ?? null) : null;
-  const horizonTrades = dashAcct && dashAcct.pass.state === "ok" ? dashAcct.pass.data.horizonTrades : null;
-  // Serverens session (når den findes) driver rollover-advarslen og "LUK FØR CLOSE?"-kortet; ellers den eksisterende tidsregel
-  const win = sess
-    ? {
-        rollover: sess.phase === "rollover",
-        preClose: sess.phase === "pre_close",
-        closeDk: (sess.activeRollover ?? sess.rolloverWindow).start.dkClock,
-        reopenDk: (sess.activeRollover ?? sess.rolloverWindow).end.dkClock,
-      }
-    : execWindow(now);
-  const cols = useMemo(() => accountCols(views, dash, minute * 60000), [views, dash, minute]);
-  const hotPairs = useMemo(() => [...new Set([...views.flatMap((v) => v.d.open.map((p) => p.t.symbol)), ...d.tickets.map((t) => t.s.sym)])], [views, d]);
   const paletteItems: PaletteItem[] = [
-    ...VIEWS.map(([id, name, desc]) => ({ run: `vis:${id}`, code: name, name: desc, group: "VISNING" })),
-    ...SECTIONS.map(([k, name]) => ({ run: name, code: k, name, desc: "Hop til panelet", group: "PANEL" })),
-    ...FUNCTIONS.map((f) => ({ run: f.code, code: f.code, name: f.name, desc: f.desc, group: f.group })),
-    ...snap.syms.map((x) => ({ run: x.sym, code: x.sym, name: `Vis ${x.sym} i chartet`, group: "PAR" })),
+    ...VIEWS.map(([id, name, desc]) => ({ run: `vis:${id}`, code: name, name: desc, group: "Terminal" })),
+    ...SECTIONS.map(([name, id]) => ({ run: `hop:${id}`, code: name, name: "Jump to the panel", group: "Panel" })),
+    ...FUNCTIONS.map((f) => ({ run: f.code, code: codeText(f.code), name: f.name, desc: f.desc, group: fnGroup(f.group) })),
+    ...snap.syms.map((x) => ({ run: x.sym, code: x.sym, name: `Show ${x.sym}`, desc: `Pair ${pairNo(x.sym)}`, group: "Pair" })),
   ];
-  // Serverens chance, når den er der. Backtestens tal er langt højere og må ikke stå uden sit navn.
-  const pass = dashAcct?.pass.state === "ok" ? dashAcct.pass.data : null;
   // Alt, panelerne i Still bruger. Uret er med som hele minutter (kalenderen tæller ned).
-  const still = [screen, snap, accounts, trades, balances, active.id, sel, mc, mcYears, mcEdge, horizonTrades, cols, live, refreshing, sysErr, me, ws, minute];
+  const still = [screen, snap, accounts, marked, balances, active.id, sel, mc, mcYears, mcEdge, horizonTrades, cols, live, refreshing, sysErr, me, ws, minute];
   const closeView = modal?.kind === "close" ? (views.find((v) => v.a.id === modal.accountId) ?? view) : null;
 
+  const head = headline({ exits, pending, soon: win.preClose ? soonExits : [], hot, missing, refreshing, closeDk: win.closeDk });
+  const mt5Bad = mt5Problem(beat, now);
+  const openCount = views.reduce((n, v) => n + v.d.slotsUsed, 0);
+  const limits = views.map((v) => brokenOn({ dash, cols }, v.a.id));
+  const over = limits.filter(Boolean).length;
+  const checks: Check[] = [
+    { name: "Prices", text: missing ? "Today's close is missing" : sysErr ? "The latest refresh failed" : `${snap.syms.length} pairs, close ${day(snap.lastClosed, false)}`, state: sysErr || missing ? "warn" : "ok" },
+    {
+      name: views.length === 1 ? "Account" : "Accounts",
+      text: `${views.length > 1 ? `${views.length} accounts, ` : ""}${over ? `${views.length === 1 ? "a loss limit is broken" : over === 1 ? "one has broken a loss limit" : `${over} have broken a loss limit`}` : dash?.accounts.state === "ok" ? (views.length > 1 ? "all within the limits" : "within the limits") : `${openCount} ${openCount === 1 ? "open trade" : "open trades"}, limits are loading`}`,
+      state: over ? "bad" : dash?.accounts.state === "ok" ? "ok" : "busy",
+    },
+    !beat && !mt5Asked ? { name: "MT5", text: "Asking MT5", state: "busy" } : mt5Bad ? { name: "MT5", text: mt5Bad.short, state: "warn" } : beat?.algo == null || beat.ea == null ? { name: "MT5", text: "Running, Algo Trading not known", state: "warn" } : { name: "MT5", text: "Ready to trade", state: "ok" },
+    { name: "Market", text: !sc.open ? "Closed for the weekend" : win.rollover ? `The day is changing, wait until ${win.reopenDk}` : `Open, closes at ${win.closeDk}`, state: !sc.open || win.rollover ? "warn" : "ok" },
+  ];
+
+  const selected = snap.syms.find((x) => x.sym === sel) ?? null;
+  // Den valgte handel først, så den, der skal lukkes, så den valgte kontos egen, så en anden kontos
+  const inPair = [...views].sort((x, y) => Number(y.a.id === active.id) - Number(x.a.id === active.id)).flatMap((v) => v.d.open.filter((p) => p.t.symbol === sel));
+  const mineOpen = inPair.find((p) => p.t.id === tradeId) ?? inPair.find((p) => p.status !== "hold") ?? inPair[0] ?? null;
+  const theCase = selected ? caseOf(selected, snap.lastClosed, snap.params.regimeThr, mineOpen) : null;
+  const pips = selected && theCase ? scaleOf(selected, theCase) : null;
+
+  const rows = useMemo<AccountRow[]>(
+    () =>
+      views.map(({ a, d: x }) => ({
+        id: a.id,
+        name: a.name,
+        kind: [sizeLabel(a.settings.acctSize), a.settings.phase, a.settings.accType].filter(Boolean).join(" · "),
+        balance: a.settings.balance,
+        pnl: a.settings.balance - a.settings.acctSize,
+        buffer: x.budget.cushion,
+        open: `${x.slotsUsed}/${a.settings.maxOpen} open${x.slotsUsed ? `, ${signedUsd(x.floating, 0)}` : ""}`,
+        alerts: x.exits.length,
+      })),
+    [views],
+  );
+  const old = Math.floor(age / 3600000) >= 6;
+  const act = useRef({ switchAccount, requestRefresh, openModal });
+  useEffect(() => {
+    act.current = { switchAccount, requestRefresh, openModal };
+  });
+  // Kun nyt, når et tal er nyt: tegningshovedet må ikke tegnes om hvert sekund
+  const block = useMemo<BlockInfo>(
+    () => ({
+      scale: pips ? { sym: sel, pips } : null,
+      prices: {
+        asof: snap.asof,
+        close: snap.lastClosed,
+        source: snap.source,
+        refreshing,
+        local: !live,
+        state: sysErr ? "bad" : missing || old ? "warn" : "ok",
+        text: sysErr ? `The latest refresh failed: ${sysErr}` : missing ? `the close from ${day(sc.lastClosed, false)} is missing` : old ? "over 6 hours old" : null,
+      },
+      accounts: rows,
+      activeId: active.id,
+      onAccount: (id) => act.current.switchAccount(id),
+      onNewAccount: () => act.current.openModal({ kind: "newAccount" }),
+      onRefresh: () => void act.current.requestRefresh(true),
+      user: { name: me.profile?.name ?? "Owner", role: me.role, avatar: me.profile?.avatar ?? null },
+      onProfile: me.profile ? () => act.current.openModal({ kind: "profile" }) : undefined,
+      onInvite: () => act.current.openModal({ kind: "invite" }),
+    }),
+    [pips, sel, snap, refreshing, live, sysErr, missing, old, sc.lastClosed, rows, active.id, me],
+  );
+
+  const t: Term = {
+    snap, views, active, account, d, multi, funded, trades: marked,
+    sel, tradeCase: theCase, select,
+    now, minute, sc, win,
+    groups, pending, exits, soonExits, hot, missing, refreshing,
+    banner: { kind: bannerKind, tag: bannerTag, text: bannerText, more: bannerMore },
+    dash, mock: !!mock, cols, hotPairs, mine, mc,
+    box: W, run: runCmd, showView, goto, switchAccount,
+    takeTrade: (ticket, accountId) => openModal({ kind: "trade", ticket, accountId }),
+    closeTrade: (p, accountId) => openModal({ kind: "close", p, accountId }),
+    copyTicket: (x) => void copyTicket(x),
+    openSettings: (balanceOnly) => openModal({ kind: "settings", balanceOnly }),
+    still,
+  };
+  // Uden en eneste melding ved vi ikke, om der er en Mac. Så står det kun i tegningshovedet.
+  const desk: Desk = {
+    tradeId,
+    pick: (p) => {
+      setSel(p.t.symbol);
+      setTradeId(p.t.id);
+    },
+    mt5: beat && mt5Bad ? { ...mt5Bad, off: beat.running && beat.algo === false && !/^(The )?Mac/.test(mt5Bad.short) } : null,
+    sysErr,
+    openPhase: () => openModal({ kind: "phase" }),
+    landed,
+    planRef: drawn,
+  };
+  const S = SCREENS[screen];
+  const suggestAll = (raw: string) => {
+    const q = raw.trim().toLowerCase();
+    const mineAcc = q ? accounts.filter((a) => a.name.toLowerCase().startsWith(q)).map((a) => ({ run: a.name, code: a.name, name: "Choose the account", kind: "fn" as const })) : [];
+    return [...mineAcc, ...sheetSuggest(raw).map((s) => ({ ...s, code: codeText(s.code) }))].slice(0, 8);
+  };
+
   return (
-    <div className={cls("term", "fx2", ws > 0 && "padmode", ws > 0 && layout.compact && "compact")}>
-      <header className="topbar">
-        <div className="brand">
-          <div className="brand-badge">QS</div>
-          <div>
-            <div className="brand-name">FTMO-QS TERMINAL</div>
-            <div className="brand-sub">TREND-PULLBACK · CPPI</div>
-          </div>
-        </div>
-        <ScreenTabs active="fx" onSearch={() => setPalette(true)} />
-        <span className="topbar-sp" />
-        <AccountSwitcher views={views} activeId={active.id} onSwitch={switchAccount} onNew={() => openModal({ kind: "newAccount" })} />
-        <UserChip me={me} onClick={() => openModal({ kind: me.profile ? "profile" : "invite" })} />
-      </header>
-
-      <div className="statbar">
-        <div className="kpis">
-          <div className="kpi">
-            <span className="kpi-l">BALANCE</span>
-            <Num className="kpi-v" v={account.balance} f={usd} />
-          </div>
-          <div className="kpi">
-            <span className="kpi-l">BUFFER</span>
-            <Num className={cls("kpi-v", b.cushion <= 0 && "dn")} v={b.cushion} f={usd} />
-          </div>
-          <div className="kpi">
-            <span className="kpi-l">RISIKO / HANDEL</span>
-            <Num className="kpi-v" v={b.riskUsd} f={usd} />
-          </div>
-          <div className="kpi">
-            <span className="kpi-l">{funded ? "PROFIT" : "TIL MÅL"}</span>
-            {funded ? (
-              <Num className={cls("kpi-v", tone(account.balance - account.acctSize))} v={account.balance - account.acctSize} f={(x) => signedUsd(x, 0)} />
-            ) : (
-              <Num className="kpi-v" v={b.need} f={(x) => (x > 0 ? usd(x, 0) : "nået")} />
-            )}
-          </div>
-          <div className="kpi">
-            <span className="kpi-l">ÅBNE</span>
-            <span className="kpi-v">
-              {d.slotsUsed}/{account.maxOpen}
-              {d.slotsUsed > 0 && <Num className={cls("kpi-x", tone(d.floating))} v={d.floating} f={(x) => signedUsd(x, 0)} />}
-            </span>
-          </div>
-          <div className="kpi" title={pass ? "Beregnet på serveren ud fra den usikre kant" : "Serverens tal er ikke hentet endnu"}>
-            <span className="kpi-l">{(pass ? pass.metric === "survive" : funded) ? "CHANCE FOR AT OVERLEVE" : "CHANCE FOR AT BESTÅ"}</span>
-            <span className="kpi-v">
-              {pass ? chance(pass.p) : "–"}
-              {pass && (
-                <span className="kpi-x dim">
-                  {chance(pass.lo)}–{chance(pass.hi)}
-                </span>
-              )}
-            </span>
-          </div>
-        </div>
-        <div className="clocks">
-          <div className="clock">
-            <span className="kpi-l">{sc.open ? "CLOSE OM" : "MARKED LUKKET · CLOSE OM"}</span>
-            <span className="kpi-v">{countdown(sc.nextCloseMs - now)}</span>
-          </div>
-          <div className="clock clock-main" title={`New York ${clock(now, "America/New_York", false)} · London ${clock(now, "Europe/London", false)} · Tokyo ${clock(now, "Asia/Tokyo", false)}`}>
-            <span className="kpi-l">KBH</span>
-            <span className="kpi-v">{clock(now, "Europe/Copenhagen")}</span>
-          </div>
-        </div>
-      </div>
-
-      <Mt5Live />
-
-      <nav className="viewbar" aria-label="Visninger">
-        <div className="views">
-          {VIEWS.map(([id, name, desc]) => (
-            <button key={id} type="button" className={cls("view-tab", ws === 0 && screen === id && "on")} aria-current={ws === 0 && screen === id ? "true" : undefined} title={desc} onClick={() => showView(id)}>
-              {name}
-              {id === "overblik" && exits.length + pending.length > 0 && <i className="view-dot" aria-label="Noget venter på dig" />}
-            </button>
-          ))}
-        </div>
-        <span className="view-pads" role="group" aria-label="Egne skærme">
-          <span className="kpi-l">EGNE SKÆRME</span>
-          {[1, 2, 3, 4].map((n) => (
-            <button key={n} type="button" className={cls("view-tab", ws === n && "on")} aria-pressed={ws === n} title={`Skærm ${n}: vælg selv charts, nyheder og TV`} onClick={() => setWs(ws === n ? 0 : n)}>
-              {n}
-            </button>
-          ))}
-        </span>
-        <CommandLine syms={symList} onRun={runCmd} inputRef={cmdRef} accepts={cmdAccepts} />
-        <button type="button" className="view-tab" onClick={() => openModal({ kind: "pine", at: new Date().toISOString() })} title="Kopiér de seneste TradingView-scripts">
-          Pine
-        </button>
-        <button type="button" className="view-tab" onClick={() => openModal({ kind: "help" })} title="Hjælp (?)">
-          Hjælp
-        </button>
-      </nav>
-
-      {ws > 0 && (
-        <LaunchBar
-          ws={ws}
-          onWs={setWs}
-          layout={layout}
-          onChange={setLayout}
-          editing={editing}
-          onEditing={setEditing}
-          onReset={() => setLayout(defaultLayout(ws))}
-          onPopout={popout}
-        />
-      )}
-
-      {ws > 0 ? (
-        <div className={cls("banner", bannerKind)} role="status">
-          <span className="tag">{bannerTag}</span>
-          <span className="grow">{msg ?? bannerText}</span>
-          <span className="dim">close {day(snap.lastClosed)}</span>
-        </div>
-      ) : screen !== "overblik" && screen !== "alt" ? (
-        // De andre visninger viser kun beskeden, når der er noget at gøre eller sige
-        (msg || bannerKind === "act") && (
-          <button type="button" className={cls("banner", "slim", bannerKind)} onClick={() => showView("overblik")}>
-            <span className="tag">{bannerTag}</span>
-            <span className="grow">{msg ?? bannerText}</span>
-            <span aria-hidden>→</span>
-          </button>
-        )
-      ) : (
-        <NextAction
-          snap={snap}
-          account={account}
-          d={d}
-          multi={multi}
-          now={now}
-          sc={sc}
-          win={win}
-          pending={pending}
-          exits={exits}
-          soonExits={soonExits}
-          hot={hot}
-          missing={missing}
-          refreshing={refreshing}
-          kind={bannerKind}
-          tag={bannerTag}
-          detail={msg ?? bannerText}
-          onGoto={goto}
-          onClose={(p, accountId) => openModal({ kind: "close", p, accountId })}
-          dash={dash}
-          activeId={active.id}
-          mock={!!mock}
-        />
-      )}
-
-      {(ws > 0 || screen === "marked" || screen === "alt") && <div className="tape" aria-hidden>
-        <div className="tape-track">
-          {[0, 1].map((k) =>
-            snap.syms.map((s) => (
-              <span key={`${k}-${s.sym}`} className="tape-item">
-                <span className="white b">{s.sym}</span>
-                <span>{px(livePx(s), s.digits)}</span>
-                <span className={move(s.chgPct)}>{signed(s.chgPct, 2)}%</span>
-                <span className="dim">z {signed(s.z, 2)}</span>
-                {s.pos !== 0 && <span className={s.pos > 0 ? "mv-up" : "mv-dn"}>{s.pos > 0 ? "▲ LONG" : "▼ SHORT"}</span>}
-              </span>
-            )),
-          )}
-        </div>
-      </div>}
-
-      {ws > 0 ? (
-        <Launchpad layout={layout} onChange={setLayout} editing={editing} syms={symList} render={renderTile} />
-      ) : (
-        <main className={cls("grid", "view-in")} data-view={screen} key={screen}>
-          {screen === "overblik" && multi && <AccountCards cols={cols} activeId={active.id} onSwitch={switchAccount} />}
-          {(screen === "overblik" || screen === "alt") && (
-            <>
-              <div className="stack col-3 row-a">
-                {W.orders()}
-                {W.pos("sec-pos")}
-              </div>
-              <Still
-                on={still}
-                render={() => (
-                  <>
-                    <div className="stack col-6 row-a chart-col">{W.chart(sel, (s) => select(s), "sec-chart")}</div>
-                    <div className="stack col-3 row-a order-risk">
-                      {W.risk()}
-                      {screen === "alt" && W.strength()}
-                    </div>
-                  </>
-                )}
-              />
-            </>
-          )}
-          <Still
-            on={still}
-            render={() => (
-              <>
-                {screen === "sammenlign" && (
-                  <>
-                    <AccountTable cols={cols} activeId={active.id} onSwitch={switchAccount} />
-                    <PairCompare snap={snap} start={hotPairs} onSelect={(s) => select(s, true)} />
-                    <CompareLinks onRun={runCmd} />
-                  </>
-                )}
-                {screen === "marked" && (
-                  <>
-                    <div className="stack col-3">
-                      {W.strength()}
-                      {W.rank()}
-                    </div>
-                    <div className="col-9 wide-panel">{W.scan((s) => select(s, true))}</div>
-                    {W.eco()}
-                    {W.corr((s) => select(s, true))}
-                    <NewsPanel id="sec-news" fk="9" mine={mine} />
-                    <TvPanel id="sec-tv" />
-                  </>
-                )}
-                {screen === "analyse" && (
-                  <>
-                    {W.mc()}
-                    {W.bt()}
-                    {W.dist()}
-                    {W.log()}
-                    {W.fn()}
-                  </>
-                )}
-                {screen === "handler" && (
-                  <>
-                    <div className="stack col-9">{W.journal()}</div>
-                    <div className="stack col-3">
-                      {W.pos("sec-pos")}
-                      <DataPanel snap={snap} live={live} refreshing={refreshing} sysErr={sysErr} onRefresh={() => requestRefresh(true)} />
-                    </div>
-                  </>
-                )}
-                {screen === "alt" && (
-                  <>
-                    {W.scan((s) => select(s, true))}
-                    {W.mc()}
-                    {W.bt()}
-                    {W.dist()}
-                    {W.journal()}
-                    {W.log()}
-                    {W.corr((s) => select(s, true))}
-                    <div className="col-2 stack">
-                      <DataPanel snap={snap} live={live} refreshing={refreshing} sysErr={sysErr} onRefresh={() => requestRefresh(true)} />
-                    </div>
-                    {W.eco()}
-                    {W.rank()}
-                    {W.fn()}
-                    <NewsPanel id="sec-news" fk="9" mine={mine} />
-                    <TvPanel id="sec-tv" />
-                  </>
-                )}
-              </>
-            )}
-          />
-        </main>
-      )}
-
-      <footer className="status">
-        <span>
-          <span className={cls("dot", sysErr ? "bad" : missing || age > 6 * 3600000 ? "warn" : undefined)} />
-          {refreshing ? "HENTER KURSER…" : `DATA ${stamp(snap.asof)} (${ago(snap.asof, now)} siden)`}
-        </span>
-        <span className="opt">KONTO {active.name.toUpperCase()}</span>
-        <span className="opt">{snap.source}</span>
-        <span className="opt">SENESTE CLOSE {day(snap.lastClosed).toUpperCase()}</span>
-        {!live && <span className="amber">LOKAL TILSTAND</span>}
-        <span className="sp" />
-        <span className="opt">/ KOMMANDO · [ ] SKIFT PAR · 1–9 PANELER</span>
-        <button onClick={() => requestRefresh(true)}>OPDATER</button>
-        {me.role === "owner" && <button onClick={() => openModal({ kind: "invite" })}>INVITÉR</button>}
-        {me.profile && <button onClick={() => openModal({ kind: "profile" })}>PROFIL</button>}
-        <button onClick={logout}>LOG UD</button>
-      </footer>
+    <div id="terminal" className="term">
+      <DeskContext value={desk}>
+      <Sheet
+        page="fx"
+        view={screen}
+        ws={ws}
+        kind={kind}
+        title={ws > 0 ? `Screen ${ws}` : S.title}
+        sub={ws > 0 ? "Your own screen" : S.sub}
+        facts={ws > 0 && layout.compact ? undefined : <Facts t={t} />}
+        right={ws === 0 && S.Right ? <S.Right t={t} /> : undefined}
+        commands={{ run: runCmd, accepts: cmdAccepts, suggest: suggestAll }}
+        msg={msg}
+        hints={
+          <span>
+            <kbd>[</kbd> <kbd>]</kbd> pair
+          </span>
+        }
+        block={block}
+        waiting={exits.length + pending.length > 0}
+        onWatch={onWatch}
+        onHelp={() => openModal({ kind: "help" })}
+        onGo={openLocal}
+        palette={{ items: paletteItems, run: runCmd }}
+      >
+        {ws > 0 ? <OwnScreen t={t} ws={ws} setWs={setWs} layout={layout} setLayout={setLayout} editing={editing} setEditing={setEditing} popout={popout} /> : <S.Body key={screen} t={t} />}
+      </Sheet>
+      {hi && <Welcome t={t} name={me.profile?.name.split(" ")[0] ?? null} title={head.title} checks={checks} onOpen={closeHi} />}
+      </DeskContext>
 
       {modal?.kind === "lot" && (
-        <Modal title="LOT · RISIKO OG LOTS" size="wide" onClose={() => setModal(null)}>
+        <Modal title="Lot Calculator" size="wide" onClose={() => setModal(null)}>
           <LotCalculator quotes={calcQuotes} account={account} riskUsd={b.riskUsd} sym={modal.sym} />
         </Modal>
       )}
-
-      {palette && <CommandPalette items={paletteItems} onRun={runCmd} onClose={() => setPalette(false)} />}
 
       {modal?.kind === "profile" && me.profile && (
         <ProfileModal me={me} onSaved={(u) => setMe((m) => ({ ...m, profile: u }))} onFlash={flash} onClose={() => setModal(null)} />
@@ -1299,7 +1209,7 @@ export default function Terminal({
           bufferUsd={d.budget.cushion}
           accountUsd={account.balance}
           accountName={active.name}
-          edgeLabel={mcEdge === "tv" ? "TradingView-referencen" : "terminalens backtest inkl. in-sample-handler"}
+          edgeLabel={mcEdge === "tv" ? "the TradingView reference" : "the terminal's backtest incl. in-sample trades"}
           onClose={() => setModal(null)}
         />
       )}
@@ -1312,7 +1222,7 @@ export default function Terminal({
           account={account}
           busy={busy}
           error={formErr}
-          onSubmit={(patch, label) => run(() => updateAccountAction(active.id, patch, { reason: `fase: ${label}` }), `${active.name} er nu i ${label}`)}
+          onSubmit={(patch, label) => run(() => updateAccountAction(active.id, patch, { reason: `fase: ${label}` }), `${active.name} is now in ${label}`)}
           onClose={() => setModal(null)}
         />
       )}
@@ -1327,34 +1237,33 @@ function DataPanel(props: { snap: Snapshot; live: boolean; refreshing: boolean; 
   return (
     <section className="panel">
       <header className="panel-h">
-        <span className="t">SYSTEM</span>
+        <span className="t">System</span>
         <span className="sp" />
         <button className="btn sm" onClick={props.onRefresh} disabled={props.refreshing}>
-          {props.refreshing ? "HENTER…" : "OPDATER"}
+          {props.refreshing ? "Loading…" : "Refresh"}
         </button>
       </header>
       <div className="panel-b">
         <div className="rows">
           <span className="k">Snapshot</span>
           <span className="v">{stamp(snap.asof)}</span>
-          <span className="k">Seneste close</span>
+          <span className="k">Latest close</span>
           <span className="v">{day(snap.lastClosed)}</span>
-          <span className="k">Dannende bar</span>
+          <span className="k">Bar being formed</span>
           <span className="v">{snap.forming ? day(snap.forming) : "weekend"}</span>
-          <span className="k">Historik fra</span>
+          <span className="k">History from</span>
           <span className="v">{first.slice(0, 7)}</span>
-          <span className="k">API-credits tilbage</span>
+          <span className="k">API credits left</span>
           <span className="v">{snap.credits ?? "–"}</span>
-          <span className="k">Tilstand</span>
-          <span className={cls("v", props.live ? "up" : "amber")}>{props.live ? "LIVE" : "LOKAL"}</span>
+          <span className="k">Mode</span>
+          <span className={cls("v", props.live ? "up" : "amber")}>{props.live ? "Live" : "Local"}</span>
         </div>
-        {props.sysErr && <div className="err">Seneste opdatering fejlede: {props.sysErr}</div>}
+        {props.sysErr && <div className="err">The latest refresh failed: {props.sysErr}</div>}
         <div className="note">
-          Kurser hentes automatisk efter daglig close og når du åbner siden. Signaler bygger kun på lukkede dagsbars og ændrer sig ikke
-          bagefter.
+          Prices are loaded automatically after the daily close and when you open the site. Signals use only closed daily bars and do not change afterwards.
         </div>
         <div className="note">
-          Stopniveauer ved signal: {snap.params.stopAtr} × ATR{snap.params.atrLen}.
+          Stop levels at a signal: {snap.params.stopAtr} × ATR{snap.params.atrLen}.
         </div>
       </div>
     </section>

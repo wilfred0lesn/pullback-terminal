@@ -13,6 +13,7 @@ enum ChartSubject: Identifiable, Sendable {
         case .pair(let s): "pair-\(s)"
         }
     }
+    var bare: Bool { if case .position(let p, _) = self { p.bare } else { false } }
     var sym: String {
         switch self {
         case .position(let p, _): p.sym
@@ -21,14 +22,15 @@ enum ChartSubject: Identifiable, Sendable {
         }
     }
 
-    /// Den valgte kontos handler, så de signaler, den kan tage, så de andre kontis handler
+    /// En handel uden stop på en hvilken som helst konto, så den valgte kontos handler, så de signaler, den kan tage, så de andre kontis handler
     static func all(_ d: Dashboard, account: DashboardAccount?) -> [ChartSubject] {
         let mine = (account?.positions.value ?? []).map { ChartSubject.position($0, account: nil) }
         let signals = (d.signals.value ?? []).ranked(for: account).filter { account?.canTake($0) == true }.map { s in
             ChartSubject.signal(s, lots: account?.signals.value?.first { $0.sym == s.sym && $0.side == s.side }?.lots)
         }
         let rest = (d.accounts.value ?? []).filter { $0.id != account?.id }.flatMap { a in (a.positions.value ?? []).map { ChartSubject.position($0, account: a.name) } }
-        return mine + signals + rest
+        let out = mine + signals + rest
+        return out.filter(\.bare) + out.filter { !$0.bare }
     }
 }
 
@@ -70,7 +72,7 @@ struct TradeChart: Sendable, Equatable {
             side = t.side
             isSignal = false
             start = index(Self.tradingDay(t.openedAt))
-            levels = [Level(kind: .entry, price: t.entryPx), Level(kind: .stop, price: t.stopPx)] + (p.exitTrig.map { [Level(kind: .exit, price: $0)] } ?? []) + [Level(kind: .now, price: t.nowPx ?? bars[bars.count - 1].c)]
+            levels = [Level(kind: .entry, price: t.entryPx)] + (t.bare ? [] : [Level(kind: .stop, price: t.stopPx)]) + (p.exitTrig.map { [Level(kind: .exit, price: $0)] } ?? []) + [Level(kind: .now, price: t.nowPx ?? bars[bars.count - 1].c)]
         case .signal(let s, _):
             side = s.side
             isSignal = true

@@ -51,7 +51,7 @@ export async function sendPush(subs: PushSub[], msg: AlertMessage): Promise<Send
           out.removed++;
         } else {
           out.failed++;
-          out.errors.push(`${code ?? "netværk"}: ${(e instanceof Error ? e.message : String(e)).slice(0, 120)}`);
+          out.errors.push(`${code ?? "network"}: ${(e instanceof Error ? e.message : String(e)).slice(0, 120)}`);
         }
       }
     }),

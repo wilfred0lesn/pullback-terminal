@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { PageFrame } from "@/components/PageFrame";
+import { Boot } from "@/components/sheet/Boot";
 import type { StockView } from "@/components/stocks/commands";
 import StocksTerminal from "@/components/stocks/StocksTerminal";
 import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth";
 import { getUser } from "@/lib/users";
 
-export const metadata: Metadata = { title: "FTMO-QS · Aktier" };
+export const metadata: Metadata = { title: "Pullback Terminal · Stocks" };
 
 const VIEWS: StockView[] = ["map", "screen", "sectors", "movers"];
 
@@ -22,27 +23,9 @@ async function Loader({ searchParams }: { searchParams: PageProps<"/aktier">["se
   return <StocksTerminal initialSym={initialSym} initialView={initialView} />;
 }
 
-function Boot() {
-  return (
-    <div className="boot">
-      <div className="boot-box">
-        <div className="panel-h">
-          <span className="t">FTMO-QS · AKTIER</span>
-        </div>
-        <div className="boot-b">
-          <div className="dim">Indlæser overvågningsliste og analyser…</div>
-          <div>
-            <span className="amber">&gt;</span> <span className="boot-cursor" />
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export default function Page({ searchParams }: PageProps<"/aktier">) {
   return (
-    <PageFrame fallback={<Boot />}>
+    <PageFrame fallback={<Boot title="Stocks" lines={["Loading favourites and analyses…"]} />}>
       <Loader searchParams={searchParams} />
     </PageFrame>
   );

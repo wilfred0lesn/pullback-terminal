@@ -2,7 +2,7 @@
 
 // Ctrl+K / ⌘K: hurtig-palet til at hoppe mellem paneler, åbne funktioner og skifte par. Ingen afhængigheder.
 // Paletten kører kun det, kommandolinjen allerede kan (samme runCmd) — den er bare en hurtigere vej dertil.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { cls } from "@/lib/format";
 
 export interface PaletteItem {
@@ -44,8 +44,26 @@ export function CommandPalette({ items, onRun, onClose }: { items: PaletteItem[]
   );
   const cur = Math.min(active, Math.max(0, list.length - 1));
 
+  // Feltet er det eneste, der kan have fokus: Tab bliver der, og Escape lukker, hvor end fokus er endt
+  const keep = useEffectEvent((e: KeyboardEvent) => {
+    if (e.key === "Tab") {
+      e.preventDefault();
+      input.current?.focus();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      onClose();
+    }
+  });
   useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    const onKey = (e: KeyboardEvent) => keep(e);
     input.current?.focus();
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      if (before?.isConnected) before.focus({ preventScroll: true });
+    };
   }, []);
   useEffect(() => {
     listRef.current?.querySelector(".on")?.scrollIntoView({ block: "nearest" });
@@ -59,16 +77,16 @@ export function CommandPalette({ items, onRun, onClose }: { items: PaletteItem[]
 
   return (
     <div className="pal-bg" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="pal" role="dialog" aria-modal="true" aria-label="Hurtig-palet">
+      <div className="pal" role="dialog" aria-modal="true" aria-label="Search">
         <div className="pal-in">
-          <span className="pal-k" aria-hidden>
-            ⌘K
-          </span>
           <input
             ref={input}
             value={q}
-            placeholder="Søg efter side, panel, funktion eller par…"
-            aria-label="Søg"
+            placeholder="Sheet, panel, function or pair"
+            aria-label="Search"
+            role="combobox"
+            aria-expanded={list.length > 0}
+            aria-autocomplete="list"
             aria-controls="pal-list"
             aria-activedescendant={list[cur] ? `pal-${cur}` : undefined}
             onChange={(e) => {
@@ -76,10 +94,7 @@ export function CommandPalette({ items, onRun, onClose }: { items: PaletteItem[]
               setActive(0);
             }}
             onKeyDown={(e) => {
-              if (e.key === "Escape") {
-                e.preventDefault();
-                onClose();
-              } else if (e.key === "ArrowDown") {
+              if (e.key === "ArrowDown") {
                 e.preventDefault();
                 setActive((a) => Math.min(list.length - 1, a + 1));
               } else if (e.key === "ArrowUp") {
@@ -91,10 +106,10 @@ export function CommandPalette({ items, onRun, onClose }: { items: PaletteItem[]
               }
             }}
           />
-          <kbd>ESC</kbd>
+          <kbd>Esc</kbd>
         </div>
         {list.length === 0 ? (
-          <div className="pal-empty">Intet matcher «{q}». Prøv fx ORDRER, ECO eller EURUSD.</div>
+          <div className="pal-empty">Nothing matches &quot;{q}&quot;. Try orders, ECO or EURUSD.</div>
         ) : (
           <ul id="pal-list" className="pal-list" role="listbox" ref={listRef}>
             {list.map((it, i) => (
@@ -118,12 +133,6 @@ export function CommandPalette({ items, onRun, onClose }: { items: PaletteItem[]
             ))}
           </ul>
         )}
-        <div className="pal-f">
-          <span>↑↓ vælg</span>
-          <span>↵ kør</span>
-          <span>/ kommandolinje</span>
-          <span>? hjælp</span>
-        </div>
       </div>
     </div>
   );

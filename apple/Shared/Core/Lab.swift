@@ -62,10 +62,10 @@ struct LabCandidate: Decodable, Sendable, Identifiable {
     /// Hvad én observation hedder
     func word(_ n: Double) -> String { (unit == .month ? "month" : metric == .paired ? "pair" : "trade") + (n.rounded() == 1 ? "" : "s") }
     var perYear: Double? { progress.perYear.flatMap { $0 > 0 ? $0 : nil } ?? (unit == .month ? 12 : nil) }
-    /// "+0.021R", "+0.55% a month"
+    /// "+0.021 R", "+0.55% a month"
     func value(_ x: Double) -> String {
         let s = Fmt.number(x, digits: unit == .r ? 3 : 2)
-        return (x > 0 && !s.allSatisfy { "0.".contains($0) } ? "+" : "") + s + (unit == .r ? "R" : "% a month")
+        return (x > 0 && !s.allSatisfy { "0.".contains($0) } ? "+" : "") + s + (unit == .r ? " R" : "% a month")
     }
     /// Log-LR nu: serverens præcise tal, ellers regnet af n og gennemsnittet
     var llr: (value: Double, exact: Bool)? {

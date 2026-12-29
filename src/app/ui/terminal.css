@@ -1,0 +1,1706 @@
+/* Bladet Terminal: dagens trin, tegningen, plads til tabsgrænserne og styklisten. Målene står i docs/design.md. */
+
+/* ── Bladets rækker ────────────────────────────────────────────────────── */
+.tg {
+  --baand: 202px;
+  --act: 46px;
+  --b: 252px;
+  display: grid;
+  grid-template-rows: var(--gang) minmax(var(--act), auto) minmax(0, 1fr) var(--baand);
+  height: 100%;
+}
+.tg > * {
+  min-width: 0;
+  min-height: 0;
+}
+
+/* ── Dagens trin ───────────────────────────────────────────────────────── */
+.tg-today {
+  position: relative;
+  display: flex;
+  height: var(--gang);
+  border-bottom: 1px solid var(--line-2);
+}
+.tg-steps {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: auto hidden;
+  list-style: none;
+  scrollbar-width: none;
+}
+/* Er der trangt, brydes den lille tekst i to linjer, før rækken må rulle */
+.tg-steps > li {
+  flex: 1 1 auto;
+  border-left: 1px solid var(--line);
+}
+.tg-steps > li:first-child {
+  border-left: 0;
+}
+.tg-steps > .is-first,
+.tg-steps > .tg-idle {
+  flex: 0 1 auto;
+}
+.tg-steps > .is-first > button {
+  min-width: 228px;
+}
+/* Så bredt, at to linjer lille tekst er nok */
+.tg-steps > li:not(.is-first) > button {
+  min-width: 236px;
+}
+.tg-steps :is(button, .tg-idle > div) {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+  padding: 0 16px;
+  text-align: left;
+}
+.tg-steps button:focus-visible {
+  outline-offset: -4px;
+}
+.tg-steps .step-n {
+  flex: none;
+}
+.tg-steps b {
+  display: block;
+  color: var(--txt);
+  font-size: var(--t-key);
+  font-weight: 400;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.tg-steps small {
+  display: flex;
+  flex-wrap: wrap;
+  /* Hver del har sin streg til venstre. Den første på hver linje klippes væk. */
+  margin-left: -9px;
+  clip-path: inset(0 0 0 1px);
+  color: var(--dim);
+  font-size: var(--t-data);
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.tg-steps small > span {
+  margin-right: 8px;
+  padding-left: 8px;
+  border-left: 1px solid var(--line-2);
+}
+.tg-idle small {
+  margin-left: 0;
+  clip-path: none;
+}
+/* Der er flere trin uden for kanten */
+.tg-more {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  border-left: 1px solid var(--line-2);
+}
+.tg-more:hover {
+  background: var(--head);
+}
+.tg-steps em {
+  color: var(--white);
+  font-style: normal;
+}
+.tg-steps .is-first b,
+.tg-idle b {
+  color: var(--white);
+  font-size: var(--t-big);
+  line-height: 1.05;
+}
+.tg-idle > div {
+  flex-direction: column;
+  align-items: flex-start !important;
+  justify-content: center;
+  gap: 3px !important;
+}
+.tg-steps button:hover b {
+  color: var(--white);
+}
+.tg-steps button::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--white);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--slide) var(--out);
+}
+.tg-steps button[aria-pressed="true"]::after {
+  transform: none;
+}
+.tg-steps button[aria-pressed="true"] b {
+  color: var(--white);
+}
+/* Mange trin: resten fylder mindre, og rækken kan rulles */
+.tg-steps.is-many > li:not(.is-first) small span:not(:first-child) {
+  display: none;
+}
+/* En advarsel har første plads og ruller ikke med trinene */
+.tg-note {
+  display: flex;
+  flex: 0 0 280px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 0 14px;
+  border-right: 1px solid var(--line-2);
+  text-align: left;
+}
+.tg-note:hover {
+  background: var(--head);
+}
+.tg-note:focus-visible {
+  outline-offset: -4px;
+}
+.tg-note b {
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0 6px;
+  text-overflow: ellipsis;
+  background: var(--white);
+  color: var(--bg);
+  font-size: var(--t-key);
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.tg-note small {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--txt);
+  font-size: 12px;
+  line-height: 1.3;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.tg-note u {
+  margin-right: 8px;
+  color: var(--white);
+  text-underline-offset: 3px;
+}
+.tg-note.is-alarm b {
+  padding-left: 9px;
+  border-left: 3px solid var(--alarm);
+  background: none;
+  color: var(--alarm);
+}
+
+/* ── Handlingen ved det valgte trin ────────────────────────────────────── */
+.tg-act {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 14px 4px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.tg-act > .act {
+  flex: none;
+}
+.tg-act p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  line-height: 1.32;
+}
+.tg-act p > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tg-act b {
+  color: var(--white);
+  font-weight: 400;
+}
+.tg-act p > small {
+  display: -webkit-box;
+  color: var(--txt);
+  font-size: 12px;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.tg-act small.is-alarm {
+  color: var(--alarm);
+}
+.tg-act .is-ink {
+  color: var(--white);
+}
+.tg-act > div {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+.tg-act .btn,
+.tg-act .btn.pri {
+  min-height: 28px;
+}
+
+/* ── Kurstegningen ─────────────────────────────────────────────────────── */
+.tg-c {
+  position: relative;
+}
+.tg-draw {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  cursor: crosshair;
+  touch-action: pan-y;
+  user-select: none;
+}
+.tg-draw:focus-visible {
+  outline-offset: -3px;
+}
+.tg-draw > svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.tg-dot {
+  stroke: var(--dim);
+  stroke-dasharray: 2 3;
+}
+.dw-l.tg-help {
+  stroke: #4a4a4a;
+}
+.dw-l.tg-axis {
+  stroke: var(--line);
+}
+.dw-l.tg-ring {
+  stroke: var(--line-2);
+  stroke-width: 1.5;
+}
+.tg-t {
+  position: absolute;
+  top: 9px;
+  left: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  max-width: calc(100% - 210px);
+  color: var(--txt);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.tg-t h2 {
+  margin-right: 14px;
+  color: var(--white);
+  font-size: var(--t-big);
+  font-weight: 400;
+  line-height: 1.15;
+}
+.tg-t > b {
+  margin-right: 10px;
+  color: var(--white);
+  font-size: var(--t-price);
+  font-weight: 400;
+}
+.tg-t > span {
+  margin-right: 26px;
+  font-size: var(--t-price);
+}
+.tg-t .is-dn,
+.tg-t i {
+  color: var(--dim);
+  font-style: normal;
+}
+.tg-t p {
+  margin: 0 18px 0 0;
+}
+.tg-t p b {
+  color: var(--white);
+  font-weight: 400;
+}
+.tg-t .tg-ohlc {
+  flex: 0 0 100%;
+  margin: 0;
+  color: var(--dim);
+  font-size: 12px;
+  word-spacing: 2px;
+}
+.tg-t .tg-ohlc :is(b, i) {
+  color: inherit;
+}
+.tg-t .tg-ohlc.on {
+  color: var(--white);
+}
+.tg-zoom {
+  position: absolute;
+  top: 39px;
+  display: flex;
+  width: max-content;
+  color: var(--dim);
+  font-size: 12px;
+}
+.is-plain .tg-zoom {
+  top: 2px;
+}
+/* På egne skærme kan pladsen være smal: så står knapperne over skalaen, fri af dagens kurser */
+.tg-draw.is-plain {
+  container-type: inline-size;
+}
+@container (min-width: 520px) and (max-width: 680px) {
+  .is-plain > .tg-zoom {
+    right: 4px !important;
+  }
+}
+.tg-zoom button {
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 5px;
+  line-height: 1;
+}
+.tg-zoom button:hover:not(:disabled) {
+  color: var(--white);
+  background: var(--head);
+}
+.tg-zoom button:disabled {
+  cursor: default;
+}
+.tg-zoom button:is(:first-child, :nth-child(3)):disabled {
+  color: var(--line-2);
+}
+.tg-zoom .tg-key {
+  margin-left: 6px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.tg-cut {
+  position: absolute;
+  top: 14px;
+  right: 0;
+  cursor: default;
+  pointer-events: none;
+}
+.tg-cut h3 {
+  color: var(--white);
+  font-size: var(--t-data);
+  font-weight: 400;
+}
+.tg-cut p {
+  margin: 0;
+  color: var(--dim);
+  font-size: 12px;
+}
+.tg-facts {
+  display: grid;
+  grid-template-columns: 1fr;
+  margin: 8px 12px 0 0;
+  border-top: 1px solid var(--line-2);
+}
+.tg-facts dt {
+  padding-top: 4px;
+  color: var(--dim);
+  font-size: 12px;
+  line-height: 1.3;
+}
+.tg-facts dd {
+  margin: 0;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+  color: var(--white);
+  line-height: 1.3;
+}
+.tg-cut .tg-news {
+  margin: 7px 12px 0 0;
+  color: var(--txt);
+  line-height: 1.35;
+}
+.tg-foot {
+  position: absolute;
+  right: 12px;
+  bottom: 5px;
+  left: 14px;
+  display: flex;
+  gap: 24px;
+  margin: 0;
+  overflow: hidden;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.tg-foot span {
+  flex: none;
+}
+.tg-foot span:last-child {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tg-foot .is-ink {
+  color: var(--white);
+}
+.tg-foot .is-dim {
+  color: var(--dim);
+}
+.tg-band > rect {
+  fill: rgb(255 255 255 / 0.04);
+}
+/* Et mål, man selv trækker, følger musen med det samme */
+.tg-band * {
+  animation: none !important;
+}
+.tg-band text {
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 7px;
+}
+/* Kurser på egne skærme */
+.dw-l.tg-exit {
+  stroke: var(--line-2);
+}
+.tg-z-up {
+  fill: var(--white);
+}
+.tg-z-dn {
+  fill: var(--dim);
+}
+.tg-z-no {
+  fill: none;
+  stroke: var(--line-2);
+}
+.tg-read {
+  position: absolute;
+  top: 4px;
+  left: 10px;
+  margin: 0;
+  color: var(--dim);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.tg-read.on {
+  color: var(--white);
+}
+/* Pladen er landet: aksen, skalaen og målene kommer til sidst */
+.tg-draw.is-landed > :is(header, .tg-zoom, .tg-foot, .tg-cut),
+.is-landed :is(.dw-scale, .dw-tag, .tg-trade) {
+  animation: frem 200ms linear backwards;
+}
+
+/* ── Nederste bånd ─────────────────────────────────────────────────────── */
+.tg-low {
+  display: grid;
+  grid-template-columns: var(--b) minmax(0, 1fr);
+}
+.tg-b {
+  height: 100%;
+}
+.tg-lim {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0 14px 0 4px;
+}
+.tg-lim header,
+.tg-lim li > button {
+  display: grid;
+  grid-template-columns: 158px 58px 88px minmax(0, 1fr) 116px;
+  gap: 0 8px;
+  align-items: center;
+  width: 100%;
+  text-align: right;
+}
+.tg-lim header {
+  flex: none;
+  height: 26px;
+  border-bottom: 1px solid var(--line);
+  color: var(--dim);
+  font-size: 12px;
+}
+.tg-lim h3 {
+  color: var(--white);
+  font-size: var(--t-data);
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+}
+.tg-lim ul {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.tg-lim li {
+  flex: 1 0 40px;
+  max-height: 64px;
+  border-bottom: 1px solid var(--line);
+}
+.tg-lim li:last-child {
+  border-bottom: 0;
+}
+.tg-lim li > button {
+  height: 100%;
+}
+.tg-lim li > button:hover {
+  background: var(--head);
+}
+.tg-lim li > button:focus-visible {
+  outline-offset: -3px;
+}
+.tg-lim-n {
+  text-align: left;
+}
+.tg-lim-n b,
+.tg-lim-n small,
+.tg-lim-c span,
+.tg-lim-c small {
+  display: block;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.tg-lim-n b {
+  color: var(--white);
+  font-weight: 400;
+}
+.tg-lim li.on .tg-lim-n b {
+  font-weight: 500;
+}
+.tg-lim-n small,
+.tg-lim-c small {
+  color: var(--txt);
+  font-size: 12px;
+}
+.tg-lim-v {
+  color: var(--white);
+  font-size: var(--t-key);
+  white-space: nowrap;
+}
+.tg-lim-v.is-wait {
+  color: var(--dim);
+  font-size: var(--t-data);
+}
+.tg-lim-v i {
+  display: none;
+}
+.tg-lim-c small.is-why {
+  white-space: normal;
+}
+.tg-lim-c b {
+  color: var(--white);
+  font-size: var(--t-price);
+  font-weight: 400;
+}
+.tg-lim-d {
+  margin-left: 14px;
+}
+.tg-lim-v.is-alarm {
+  color: var(--alarm);
+}
+
+/* ── Styklisten ────────────────────────────────────────────────────────── */
+.tg-r {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.tg-list {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  max-height: calc(20 * var(--rk) + 25px);
+}
+.tg-lh,
+.tg-list li > button {
+  display: grid;
+  grid-template-columns: 18px 48px minmax(54px, 1fr) 42px 40px 76px 66px;
+  gap: 0 6px;
+  align-items: center;
+  width: 100%;
+  padding: 0 12px;
+  text-align: right;
+  white-space: nowrap;
+}
+.tg-lh {
+  flex: none;
+  height: 25px;
+  border-bottom: 1px solid var(--line-2);
+  color: var(--dim);
+  font-size: 12px;
+}
+.tg-lh :is(:nth-child(1), :nth-child(2)) {
+  text-align: left;
+}
+.tg-lh :nth-child(6) {
+  text-align: center;
+}
+.tg-list ol {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tg-list li {
+  flex: 1 0 19px;
+  border-bottom: 1px solid #191919;
+}
+.tg-list li > button {
+  height: 100%;
+}
+.tg-list li > button:hover {
+  background: var(--head);
+}
+.tg-list li > button:focus-visible {
+  outline-offset: -2px;
+}
+.tg-list li span:is(:nth-child(1), :nth-child(2)) {
+  text-align: left;
+}
+.tg-list li span:is(:first-child, :last-child) {
+  color: var(--dim);
+  font-size: 12px;
+}
+.tg-list li span:nth-child(3),
+.tg-list .is-ink {
+  color: var(--white);
+}
+.tg-list .is-dn {
+  color: var(--dim);
+}
+.tg-list li > button.on {
+  background: var(--panel-2);
+  box-shadow: inset 3px 0 var(--white);
+  color: var(--white);
+}
+.tg-list li > button.on span:is(:first-child, :last-child) {
+  color: var(--txt);
+}
+.tg-list .act {
+  line-height: 16px;
+}
+.tg-g {
+  display: block;
+}
+.tg-g-z {
+  fill: var(--dim);
+}
+.tg-tables {
+  margin-top: auto;
+}
+.tg-tables table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.tg-tables :is(th, td) {
+  height: calc(var(--rk) - 2px);
+  padding: 0 0 0 6px;
+  font-size: 12px;
+  text-align: right;
+  white-space: nowrap;
+}
+.tg-tables th {
+  border-block: 1px solid var(--line-2);
+  color: var(--dim);
+  font-weight: 400;
+}
+.tg-tables :is(th, td):first-child {
+  padding-left: 12px;
+  color: var(--txt);
+  text-align: left;
+}
+.tg-tables :is(th, td):last-child {
+  padding-right: 12px;
+}
+.tg-tables th button {
+  margin-left: 10px;
+  color: var(--dim);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.tg-tables th button:hover {
+  color: var(--white);
+}
+.tg-tables td {
+  color: var(--white);
+}
+.tg-tables .side {
+  margin-right: 5px;
+}
+.tg-tables .is-off td {
+  color: var(--dim);
+  cursor: default;
+}
+.tg-tables tbody tr:not(:has([colspan])) {
+  cursor: pointer;
+}
+.tg-tables tbody tr:not(:has([colspan])):hover td {
+  background: var(--head);
+}
+.tg-tables tr.on td {
+  background: var(--panel-2);
+}
+.tg-tables tr.on td:first-child {
+  box-shadow: inset 3px 0 var(--white);
+}
+.is-alarm > b,
+.tbl td.is-alarm,
+.tg-tables td.is-alarm {
+  color: var(--alarm);
+}
+
+/* ── Alle tal ──────────────────────────────────────────────────────────── */
+.kv.tg-kv {
+  grid-template-columns: 150px minmax(0, 1fr);
+  margin-bottom: 14px;
+}
+.kv.tg-kv dd {
+  text-align: left;
+}
+.modal .sub-h {
+  font-size: var(--t-data);
+  font-weight: 400;
+}
+.modal .sub-h:first-child {
+  margin-top: 0;
+}
+.tg-wrap {
+  min-width: 180px;
+  padding-block: 4px !important;
+  white-space: normal !important;
+}
+.tbl td > .btn + .btn {
+  margin-left: 6px;
+}
+/* På telefonen er hver konto sin egen blok, så knappen altid står under sit navn */
+@media (max-width: 899px) {
+  .tg-ord thead {
+    display: none;
+  }
+  .tg-ord,
+  .tg-ord tbody {
+    display: block;
+  }
+  .tg-ord tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 4px 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .tg-ord td {
+    height: auto;
+    padding: 0 !important;
+    border: 0 !important;
+    text-align: left !important;
+    white-space: normal;
+  }
+  .tg-ord td:is(:first-child, :last-child, .tg-wrap) {
+    grid-column: 1 / -1;
+  }
+  .tg-ord td:first-child {
+    color: var(--white);
+  }
+  .tg-ord td:last-child {
+    display: flex;
+    flex-wrap: wrap;
+    margin-top: 4px;
+  }
+  .tg-ord td[data-k]::before {
+    content: attr(data-k);
+    display: block;
+    color: var(--dim);
+    font-size: 12px;
+  }
+}
+.tg-newsl,
+.tg-notes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tg-newsl li {
+  display: grid;
+  grid-template-columns: 150px 34px minmax(0, 1fr);
+  gap: 8px;
+  padding: 3px 0;
+}
+.tg-newsl span {
+  color: var(--dim);
+}
+.tg-newsl b {
+  color: var(--white);
+}
+.tg-notes li {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.tg-notes li:first-child {
+  border-top: 0;
+}
+.tg-notes b {
+  color: var(--white);
+  font-size: var(--t-key);
+  font-weight: 400;
+}
+.tg-notes .is-alarm b {
+  color: var(--alarm);
+}
+.tg-notes p {
+  margin: 2px 0 8px;
+}
+.tg-acct {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 20px;
+}
+.tg-acct > div {
+  border-left: 1px solid var(--line);
+}
+/* Øverst på Alt: det samme uden tegningen */
+.tg-top {
+  --act: 46px;
+}
+.tg-top .tg-act {
+  min-height: var(--act);
+}
+.tg-top .tg-lim {
+  padding-left: 16px;
+  border-bottom: 1px solid var(--line-2);
+}
+.tg-top .tg-lim li {
+  flex: none;
+  height: 52px;
+}
+
+/* ── Størrelser ────────────────────────────────────────────────────────── */
+@media (max-width: 1340px), (max-height: 800px) {
+  .tg {
+    --baand: 164px;
+    --act: 42px;
+    --b: 224px;
+  }
+  .tg-steps :is(button, .tg-idle > div) {
+    gap: 9px;
+    padding: 0 11px;
+  }
+  .tg-steps b {
+    font-size: 14px;
+  }
+  .tg-steps small {
+    font-size: 12px;
+  }
+  .tg-steps .is-first b,
+  .tg-idle b,
+  .tg-t h2 {
+    font-size: 24px;
+  }
+  .tg-steps > .is-first > button {
+    min-width: 186px;
+  }
+  .tg-steps > li:not(.is-first) > button {
+    min-width: 212px;
+  }
+  .tg-steps small {
+    margin-left: -7px;
+  }
+  .tg-steps small > span {
+    margin-right: 6px;
+    padding-left: 6px;
+  }
+  .tg-idle small {
+    margin-left: 0;
+  }
+  .tg-note {
+    flex-basis: 250px;
+    padding: 0 11px;
+  }
+  .tg-note b {
+    font-size: 14px;
+  }
+  .tg-note small {
+    line-height: 1.2;
+  }
+  .step-n.is-full {
+    width: 30px;
+    height: 30px;
+  }
+  .tg-t > :is(b, span) {
+    font-size: var(--t-key);
+  }
+  .tg-t > span {
+    margin-right: 18px;
+  }
+  .tg-t p {
+    margin-right: 12px;
+    font-size: 12px;
+  }
+  .tg-list li {
+    flex-basis: 17px;
+  }
+  .tg-tables :is(th, td) {
+    height: 17.5px;
+  }
+  .tg-list .act {
+    line-height: 15px;
+  }
+  .tg-facts dt {
+    padding-top: 2px;
+  }
+  .tg-facts dd {
+    padding-bottom: 2px;
+    font-size: 12px;
+  }
+  .tg-lim header,
+  .tg-lim li > button {
+    grid-template-columns: 146px 50px 78px minmax(0, 1fr) 104px;
+  }
+  .tg-lh,
+  .tg-list li > button {
+    grid-template-columns: 20px 40px minmax(48px, 1fr) 36px 36px 76px 66px;
+    gap: 0 5px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+}
+@media (min-width: 1700px) and (min-height: 950px) {
+  .tg {
+    --baand: 240px;
+    --act: 52px;
+    --b: 292px;
+  }
+  .tg-lh,
+  .tg-list li > button {
+    grid-template-columns: 24px 54px minmax(62px, 1fr) 50px 48px 76px 70px;
+    gap: 0 9px;
+  }
+  .tg-tables :is(th, td) {
+    font-size: 13px;
+  }
+  .tg-lim header,
+  .tg-lim li > button {
+    grid-template-columns: 210px 76px 96px minmax(0, 1fr) 136px;
+  }
+}
+/* Smallere vindue end tegnebordet: færre tal i overskriften */
+@media (min-width: 900px) and (max-width: 1180px) {
+  .tg-t p:not(.tg-ohlc) {
+    display: none;
+  }
+}
+/* Så smalt er der ikke plads til detalje B, og knapperne flytter ned i tegningen */
+@media (min-width: 900px) and (max-width: 1060px) {
+  .tg-low {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tg-b {
+    display: none;
+  }
+  .tg-lim {
+    padding-left: 14px;
+  }
+}
+/* En smal tegning: handlen i ord og knapperne står under kurserne, ikke oven i dem */
+.tg-draw.is-small:not(.is-plain) > .tg-zoom {
+  top: auto;
+  bottom: 2px;
+  left: 8px;
+}
+.tg-draw.is-small > .tg-foot {
+  bottom: 38px;
+  left: 10px;
+  flex-direction: column;
+  gap: 0;
+  line-height: 1.35;
+}
+.tg-draw.is-small > .tg-foot span:not(.is-ink) {
+  display: none;
+}
+@media (max-width: 899px) {
+  .tg {
+    display: block;
+  }
+  .tg-today {
+    display: block;
+    height: auto;
+  }
+  .tg-steps {
+    height: auto;
+    scroll-snap-type: x proximity;
+  }
+  .tg-more {
+    display: none;
+  }
+  .tg-steps > li {
+    flex: 0 0 auto;
+    height: 64px;
+    scroll-snap-align: start;
+  }
+  .tg-steps small {
+    font-size: 12px;
+  }
+  .tg-note {
+    width: 100%;
+    min-height: 60px;
+    padding: 8px 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line-2);
+  }
+  .tg-note small {
+    -webkit-line-clamp: 3;
+  }
+  .tg-act {
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    padding: 10px 12px;
+  }
+  .tg-act p {
+    flex: 1 1 200px;
+  }
+  .tg-act p > * {
+    overflow: visible;
+    white-space: normal;
+  }
+  .tg-act > div {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+  }
+  .tg-act .btn,
+  .tg-act .btn.pri {
+    flex: 1 1 auto;
+    min-height: 44px;
+    font-size: var(--t-data);
+  }
+  .tg-c {
+    height: 510px;
+    border-bottom: 1px solid var(--line-2);
+  }
+  .tg-t {
+    left: 10px;
+    max-width: calc(100% - 20px);
+  }
+  .tg-t > span {
+    margin-right: 40px;
+  }
+  .tg-t p {
+    margin-right: 14px;
+    font-size: 12px;
+  }
+  .tg-t .tg-ohlc {
+    order: 9;
+    word-spacing: 0;
+  }
+  .is-plain .tg-zoom button {
+    min-width: 32px;
+    height: 24px;
+  }
+  .is-plain .tg-zoom {
+    top: 0;
+    bottom: auto;
+    left: auto;
+  }
+  .tg-zoom button {
+    min-width: 40px;
+    height: 32px;
+  }
+  .tg-low {
+    display: block;
+  }
+  .tg-b {
+    height: 180px;
+    border-bottom: 1px solid var(--line);
+  }
+  .tg-lim,
+  .tg-top .tg-lim {
+    padding: 0 12px;
+  }
+  .tg-lim header {
+    grid-template-columns: 1fr;
+    height: 40px;
+  }
+  .tg-lim header {
+    grid-template-columns: auto auto;
+  }
+  .tg-lim header span:not(.tg-lim-t) {
+    display: none;
+  }
+  .tg-lim li,
+  .tg-top .tg-lim li {
+    height: auto;
+    max-height: none;
+  }
+  .tg-lim li > button {
+    grid-template: auto 44px auto / auto 1fr auto;
+    gap: 2px 14px;
+    padding: 10px 0;
+  }
+  .tg-lim-n {
+    grid-area: 1 / 1 / 2 / 3;
+  }
+  .tg-lim-c {
+    grid-area: 1 / 3 / 2 / 4;
+  }
+  .tg-lim-d {
+    grid-area: 2 / 1 / 3 / 4;
+    margin: 0;
+  }
+  .tg-lim-v {
+    grid-row: 3;
+    justify-self: start;
+  }
+  .tg-lim-v i {
+    display: inline;
+    margin-right: 7px;
+    color: var(--dim);
+    font-size: 12px;
+    font-style: normal;
+  }
+  .tg-list {
+    max-height: none;
+    border-top: 1px solid var(--line-2);
+  }
+  .tg-lh,
+  .tg-list li > button {
+    grid-template-columns: 22px 54px minmax(56px, 1fr) 46px 42px 66px;
+  }
+  .tg-lh :nth-child(6),
+  .tg-g {
+    display: none;
+  }
+  .tg-list li {
+    flex: none;
+    height: var(--rk);
+  }
+  .tg-tables {
+    margin-top: 20px;
+  }
+  .tg-acct {
+    grid-template-columns: 1fr;
+  }
+  .tg-acct > div {
+    border-left: 0;
+  }
+  .tg-tables :is(th, td) {
+    height: 34px;
+  }
+  .kv.tg-kv {
+    grid-template-columns: 110px minmax(0, 1fr);
+  }
+  .tg-newsl li {
+    grid-template-columns: 116px 30px minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tg-draw *,
+  .tg-steps button::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ── Velkomsten ───────────────────────────────────────────────────────── */
+.hi {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  overflow: hidden;
+  cursor: pointer;
+}
+.hi > canvas,
+.hi-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.hi-bg {
+  background: var(--bg);
+}
+/* Tegningshovedet under bladet er allerede det rigtige og kan ses gennem hullet */
+.has-tb > .hi-bg {
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--tb-h)), calc(100% - var(--tb-w)) calc(100% - var(--tb-h)), calc(100% - var(--tb-w)) 100%, 0 100%);
+}
+.hi-bg::after {
+  content: "";
+  position: absolute;
+  inset: var(--rand);
+  border: 1.5px solid var(--line-2);
+}
+.hi-mask {
+  display: none;
+  position: absolute;
+  background: var(--bg);
+}
+.hi-say {
+  position: absolute;
+  bottom: 32px;
+  left: 54px;
+  max-width: 560px;
+}
+.hi-say p {
+  margin: 0;
+  color: var(--txt);
+}
+.hi-say > p:first-child {
+  color: var(--txt);
+  font-size: var(--t-price);
+}
+.hi-say h1 {
+  margin: 6px 0 10px;
+  color: var(--white);
+  font-size: var(--t-hello);
+  font-weight: 400;
+  line-height: 1.08;
+}
+.hi-say h1.is-alarm {
+  color: var(--alarm);
+  font-size: 40px;
+}
+.hi-say .hi-warn {
+  margin-bottom: 4px;
+  color: var(--white);
+}
+.hi-say .btn.pri {
+  min-height: 38px;
+  margin-top: 16px;
+  padding: 0 16px;
+}
+.hi-say kbd {
+  margin-left: 12px;
+  padding: 1px 5px;
+  border: 1px solid #8a8a8a;
+  color: #333;
+  font-size: 12px;
+}
+.hi-checks {
+  position: absolute;
+  right: calc(var(--tb-w, 0px) - 1.5px);
+  bottom: var(--rand);
+  display: grid;
+  width: 352px;
+  height: max(calc(var(--tb-h, 0px) - var(--rand)), 148px);
+  margin: 0;
+  padding: 0;
+  border: 1.5px solid var(--line-2);
+  background: var(--bg);
+  list-style: none;
+}
+.hi:not(.has-tb) > .hi-checks {
+  right: var(--rand);
+}
+.hi-checks li {
+  display: grid;
+  grid-template-columns: 14px 52px minmax(0, 1fr);
+  gap: 9px;
+  align-items: center;
+  padding: 0 12px;
+  border-top: 1px solid var(--line);
+  color: var(--dim);
+  font-size: 12px;
+}
+.hi-checks li:first-child {
+  border-top: 0;
+}
+.hi-checks path {
+  fill: none;
+  stroke: var(--white);
+  stroke-width: 1.5;
+}
+.hi-checks b {
+  color: var(--white);
+  font-weight: 400;
+}
+.hi-checks .is-busy b {
+  color: var(--txt);
+}
+.hi-checks .is-warn b {
+  width: fit-content;
+  padding: 0 5px;
+  background: var(--white);
+  color: var(--bg);
+}
+.hi-checks .is-bad b {
+  color: var(--alarm);
+}
+.hi-checks .is-bad path {
+  stroke: var(--alarm);
+}
+.hi :is(.hi-say, .hi-checks) {
+  animation: frem 300ms linear backwards;
+}
+.hi-checks li > * {
+  animation: frem 200ms linear backwards;
+  animation-delay: calc(500ms + var(--i, 0) * 100ms);
+}
+.hi-checks li:nth-child(2) {
+  --i: 1;
+}
+.hi-checks li:nth-child(3) {
+  --i: 2;
+}
+.hi-checks li:nth-child(4) {
+  --i: 3;
+}
+/* På vej ud kan listen og kontiene allerede læses og klikkes */
+.hi.bye {
+  cursor: default;
+  pointer-events: none;
+}
+.hi.bye > :is(.hi-bg, .hi-say, .hi-checks) {
+  opacity: 0;
+  transition: opacity 170ms linear;
+}
+.hi.is-fade > canvas {
+  opacity: 0;
+  transition: opacity 170ms linear;
+}
+.hi.is-land > .hi-mask {
+  display: block;
+}
+@media (max-width: 1340px), (max-height: 800px) {
+  .hi-say {
+    bottom: 32px;
+    left: 40px;
+    max-width: 440px;
+  }
+  .hi-say h1 {
+    font-size: 36px;
+  }
+  .hi-checks {
+    width: 316px;
+  }
+}
+/* En advarsel er én linje mere. På et lavt vindue rykkes teksten sammen, så den ikke når op i pladerne. */
+@media (min-width: 900px) and (max-width: 1340px), (min-width: 900px) and (max-height: 800px) {
+  .hi-say.has-warn {
+    bottom: 22px;
+  }
+  .hi-say.has-warn h1 {
+    margin: 2px 0 6px;
+    font-size: 32px;
+  }
+}
+@media (min-width: 900px) and (max-width: 1180px) {
+  .hi-checks {
+    display: none;
+  }
+}
+@media (max-width: 899px) {
+  .hi-bg::after {
+    display: none;
+  }
+  .hi:not(.has-tb) > .hi-checks {
+    inset: calc(14px + env(safe-area-inset-top)) 14px auto;
+    width: auto;
+    height: 112px;
+    border: 0;
+    background: none;
+  }
+  .hi-say {
+    right: 20px;
+    bottom: calc(28px + env(safe-area-inset-bottom));
+    left: 20px;
+  }
+  .hi-say h1,
+  .hi-say h1.is-alarm {
+    font-size: 34px;
+  }
+  .hi-say .btn.pri {
+    min-height: 44px;
+  }
+}
+/* Uden et tastatur er der ingen tast at vise */
+@media (hover: none), (max-width: 899px) {
+  .hi-say kbd {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hi * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ── Log ind: det samme ark, før der er noget på det ───────────────────── */
+.lg {
+  position: relative;
+  min-height: 100dvh;
+  overflow: hidden;
+}
+.lg::after {
+  content: "";
+  position: absolute;
+  inset: var(--rand);
+  border: 1.5px solid var(--line-2);
+  pointer-events: none;
+}
+.lg > canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.lg-f {
+  position: absolute;
+  z-index: 1;
+  bottom: 40px;
+  left: 54px;
+  width: 560px;
+}
+.lg-f p {
+  margin: 0;
+}
+.lg-f > p:first-child {
+  font-size: var(--t-price);
+}
+.lg-f h1 {
+  margin: 4px 0 16px;
+  color: var(--white);
+  font-size: var(--t-hello);
+  font-weight: 400;
+  line-height: 1.08;
+}
+.lg-f form {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+.lg-f label {
+  flex: 1;
+  color: var(--txt);
+  font-size: 12px;
+}
+.lg-f .inp {
+  display: block;
+  width: 100%;
+  height: 38px;
+  margin-top: 4px;
+  background: var(--bg);
+  font-size: var(--t-key);
+}
+.lg-f .btn {
+  height: 38px;
+}
+.lg-f .btn:disabled {
+  opacity: 1;
+  border-color: var(--line-2);
+  background: var(--bg);
+  color: var(--dim);
+}
+.lg-f .li-btn {
+  width: fit-content;
+  margin-top: 0;
+}
+.lg-f .lg-err {
+  min-height: 20px;
+  margin: 8px 0;
+  color: var(--white);
+}
+.lg-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 24px;
+  margin-top: 12px !important;
+  color: var(--txt);
+}
+.lg-links :is(a, button) {
+  color: var(--white);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 1340px), (max-height: 800px) {
+  .lg-f {
+    bottom: 32px;
+    left: 40px;
+    width: 500px;
+  }
+  .lg-f h1 {
+    font-size: 36px;
+  }
+}
+@media (max-width: 899px) {
+  .lg::after {
+    display: none;
+  }
+  .lg-f {
+    right: 20px;
+    bottom: calc(24px + env(safe-area-inset-bottom));
+    left: 20px;
+    width: auto;
+  }
+  .lg-f form {
+    display: grid;
+  }
+  .lg-f :is(.inp, .btn) {
+    width: 100%;
+    height: 44px;
+  }
+  .lg-f .inp {
+    /* Under 16 px zoomer iPhone ind på feltet */
+    font-size: 16px;
+  }
+  .lg-links :is(a, button) {
+    padding: 10px 0;
+  }
+}
+
+/* Kun Terminals overblik, dialogerne, profil og velkomst.
+   Fælles dele står i sheet.css. Reglerne står i docs/design.md. Filen læses efter sheet.css. */
+.row-a {
+  min-height: 560px;
+}
+.preview {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-2);
+}
+.pine-block {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-2);
+}
+.pine-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.pine-code {
+  margin: 8px 0 0;
+  max-height: 200px;
+  overflow: auto;
+  padding: 0 12px;
+  border-left: 1px solid var(--line-2);
+  color: var(--dim);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre;
+}
+.pine-code:focus {
+  outline: 1px solid var(--white);
+}
+.fnhelp {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 18px;
+  margin: 6px 0 4px;
+}
+.fnhelp .row {
+  display: grid;
+  grid-template-columns: 62px 1fr;
+  gap: 8px;
+  padding: 2px 0;
+  font-size: 12px;
+  color: var(--txt);
+}
+.fnhelp code {
+  justify-self: start;
+}
+.alrt-dev {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 10px;
+  align-items: center;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+.avatar-pick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.avatar-btns {
+  display: flex;
+  gap: 6px;
+}
+.li-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+}
+.reg .avatar-pick {
+  margin-top: 12px;
+}
+.copy-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.copy-row .inp {
+  flex: 1;
+  min-width: 0;
+}
+.invite-code {
+  flex: 1;
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--white);
+}
+.cmp-note {
+  padding: 0 16px 12px;
+}
+@media (max-width: 1280px) {
+  .row-a.col-3 {
+    grid-column: span 4;
+  }
+  .row-a.chart-col {
+    grid-column: span 8;
+  }
+  .row-a.order-risk {
+    grid-column: 1 / -1;
+    min-height: 0;
+  }
+}
+
+@media (max-width: 860px) {
+  .row-a.col-3,
+  .row-a.chart-col {
+    grid-column: 1 / -1;
+  }
+  .row-a {
+    min-height: 0;
+  }
+  .fnhelp {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Risiko og valutastyrke får en hel række og står side om side */
+@media (max-width: 1280px) and (min-width: 900px) {
+  .stack.order-risk {
+    flex-direction: row;
+  }
+  .stack.order-risk > * {
+    flex: 1 1 0;
+  }
+  .stack.order-risk > * + * {
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+}
+
+@media (min-width: 861px) {
+  .chart-col {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    /* Hele billedet med signaturen kan være mellem hovedet og kommandolinjen */
+    height: min(720px, calc(100vh - 150px));
+    min-height: 480px;
+  }
+}

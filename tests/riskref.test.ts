@@ -31,7 +31,7 @@ test("Kelly: binær p=0.6, 1:1 giver f* = 0.2; negativ edge giver 0", () => {
   assert.ok(k.ci && k.ci[0] < 0.2 && k.ci[1] > 0.2);
   const p = kellyPanel(k);
   assert.equal(p.status, "ok");
-  assert.match(p.note!, /LANGSIGTET VÆKST/);
+  assert.match(p.note!, /long-term growth.*does not maximise the chance to pass/);
   assert.equal(kellyPanel(kellyRef(r.slice(0, 10), 1, 1, 1)).status, "insufficient");
 });
 

@@ -1,4 +1,5 @@
-// Samler alle danske tekster, som appens API-kald kan få fra serveren, så testen kan kræve en engelsk udgave af hver.
+// Samler alle tekster, som appens API-kald kan få fra serveren, så testen kan kræve, at hver er på engelsk eller kan oversættes.
+// De gamle danske tekster ligger fast i fixtures/server-texts-da.json: en ældre server kan stadig sende dem.
 // Teksterne læses direkte i kildekoden (en ny tekst kommer altså med) og fra de rigtige funktioner. Kør fra repoets rod:
 //   npx tsx apple/Tests/gen-server-texts.ts          (--check: fejl, hvis serverens tekster er ændret siden sidst)
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -55,7 +56,7 @@ take("src/lib/tooMany.ts", String.raw`error: LIT`, 1);
 take("src/proxy.ts", String.raw`error: LIT`, 1);
 take("src/app/api/login/route.ts", String.raw`error: (?:username \? )?LIT(?: : LIT)?`, 3);
 take("src/lib/refresh.ts", String.raw`error: LIT`, 1);
-take("src/lib/store.ts", String.raw`new Error\((".*mangler")\)`, 1);
+take("src/lib/store.ts", String.raw`new Error\((".*is missing")\)`, 1);
 take("src/lib/data/twelvedata.ts", String.raw`\?\? ("[^"]*")`, 2); // "HTTP 500" o.l. er allerede ens på engelsk
 
 // Positioner: status-teksterne, og tilføjelsen der hænges bag på "hold"
@@ -64,7 +65,7 @@ take(DERIVE, String.raw`why: LIT`, 1);
 const suffix = scan(DERIVE, String.raw`why \+= LIT`, 1);
 const plain = [...scan(DERIVE, String.raw`\bwhy = (?:[^;"` + "`" + String.raw`]*"time" \? )?LIT(?: : LIT)?;`, 5)].filter((t) => t !== "");
 for (const t of plain) add(t, DERIVE);
-for (const t of plain.filter((x) => x.startsWith("Exit når"))) for (const s of suffix) add(t + s, DERIVE);
+for (const t of plain.filter((x) => x.startsWith("Exit when"))) for (const s of suffix) add(t + s, DERIVE);
 
 // Rigtige funktioner: råd omkring rollover hele året (også ugerne hvor USA og EU skifter tid forskudt)
 for (let t = Date.UTC(2026, 0, 1); t < Date.UTC(2027, 0, 1); t += 30 * 60_000) {

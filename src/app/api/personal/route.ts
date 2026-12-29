@@ -19,7 +19,7 @@ const fail = (error: string, status: number) => NextResponse.json({ ok: false, e
 /** Fælles for alle metoder: session + loft pr. bruger. Data hentes altid for sessionens egen bruger. */
 async function gate(): Promise<{ me: Me } | { res: NextResponse }> {
   const me = await getSession();
-  if (!me) return { res: fail("Ikke logget ind", 401) };
+  if (!me) return { res: fail("Not signed in", 401) };
   const lim = limits.personal.take(limitKey(me.uid));
   if (!lim.ok) return { res: tooMany(lim.retryAfter) };
   return { me };
@@ -50,7 +50,7 @@ export async function GET(req: NextRequest) {
   try {
     return await respond(g.me.uid, await getPersonal(g.me.uid), req.nextUrl.searchParams.get("summary") === "1");
   } catch {
-    return fail("Kunne ikke hente dine handler", 500);
+    return fail("Your trades could not be loaded", 500);
   }
 }
 
@@ -61,9 +61,9 @@ export async function PUT(req: NextRequest) {
   let body: { account?: unknown };
   try {
     body = await readJsonCapped<{ account?: unknown }>(req, JSON_MAX_BYTES);
-    if (!body || typeof body !== "object") return fail("Ugyldig forespørgsel", 400);
+    if (!body || typeof body !== "object") return fail("Invalid request", 400);
   } catch {
-    return fail("Ugyldig forespørgsel", 400);
+    return fail("Invalid request", 400);
   }
   const a = sanitizeAccount(body.account === undefined ? undefined : body.account);
   if (!a.ok) return fail(a.error, 400);
@@ -72,7 +72,7 @@ export async function PUT(req: NextRequest) {
     const saved = await savePersonal(g.me.uid, { trades: cur.trades, account: a.account, importedAt: cur.importedAt });
     return await respond(g.me.uid, saved, req.nextUrl.searchParams.get("summary") === "1");
   } catch {
-    return fail("Kunne ikke gemme kontoen", 500);
+    return fail("The account could not be saved", 500);
   }
 }
 
@@ -86,10 +86,10 @@ export async function DELETE(req: NextRequest) {
   } catch {
     confirm = null;
   }
-  if (confirm !== "SLET") return fail('Bekræft med {"confirm": "SLET"}', 400);
+  if (confirm !== "SLET") return fail('Confirm with {"confirm": "SLET"}', 400);
   try {
     return NextResponse.json({ ok: true, deleted: await deletePersonal(g.me.uid) }, { headers: NO_STORE });
   } catch {
-    return fail("Kunne ikke slette", 500);
+    return fail("Could not delete", 500);
   }
 }

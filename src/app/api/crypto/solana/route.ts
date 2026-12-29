@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
   const before = q.get("before");
   const until = q.get("until");
   if (!isSolAddress(address) || (before && !SIG.test(before)) || (until && !SIG.test(until))) {
-    return NextResponse.json({ ok: false, error: "Ugyldig adresse" }, { status: 400, headers: NO_STORE });
+    return NextResponse.json({ ok: false, error: "Invalid address" }, { status: 400, headers: NO_STORE });
   }
   try {
     const sigs = await solRpc<Sig[]>("getSignaturesForAddress", [address, { limit: PAGE, commitment: "finalized", ...(before ? { before } : {}), ...(until ? { until } : {}) }]);
@@ -46,6 +46,6 @@ export async function GET(req: NextRequest) {
     );
   } catch (e) {
     const busy = e instanceof Upstream && e.status === 429;
-    return NextResponse.json({ ok: false, error: busy ? "Solana-netværket beder os vente. Prøv igen om et minut." : "Solana svarer ikke lige nu" }, { status: busy ? 429 : 502, headers: { ...NO_STORE, ...(busy ? { "Retry-After": "30" } : {}) } });
+    return NextResponse.json({ ok: false, error: busy ? "The Solana network asks us to wait. Try again in a minute." : "Solana is not answering right now" }, { status: busy ? 429 : 502, headers: { ...NO_STORE, ...(busy ? { "Retry-After": "30" } : {}) } });
   }
 }

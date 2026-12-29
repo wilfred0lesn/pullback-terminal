@@ -156,9 +156,9 @@ export const DEFAULT_ACCOUNT: AccountSettings = {
 export type Phase = "Challenge" | "Verification" | "Funded";
 
 export const PHASES: { id: Phase; label: string; short: string; targetPct: number }[] = [
-  { id: "Challenge", label: "Challenge · fase 1 (+10 %)", short: "Fase 1 · +10 %", targetPct: 10 },
-  { id: "Verification", label: "Verification · fase 2 (+5 %)", short: "Fase 2 · +5 %", targetPct: 5 },
-  { id: "Funded", label: "Funded · ingen target", short: "Funded", targetPct: 0 },
+  { id: "Challenge", label: "Challenge · phase 1 (+10%)", short: "Phase 1 · +10%", targetPct: 10 },
+  { id: "Verification", label: "Verification · phase 2 (+5%)", short: "Phase 2 · +5%", targetPct: 5 },
+  { id: "Funded", label: "Funded · no target", short: "Funded", targetPct: 0 },
 ];
 
 export const ACCOUNT_SIZES = [10000, 25000, 50000, 100000, 200000];
@@ -234,11 +234,11 @@ export interface PhaseRules {
  *   ellers er risikoen pr. handel for lille til, at kontoen kan nå target.
  */
 export function recommendedRules(a: Pick<AccountSettings, "balance" | "acctSize" | "maxLossPct" | "safetyUsd">, phase: string): PhaseRules {
-  if (phase === "Funded") return { capPct: 0.022, kCush: 0.25, stressCap: true, maxOpen: 1, label: "sikker" };
+  if (phase === "Funded") return { capPct: 0.022, kCush: 0.25, stressCap: true, maxOpen: 1, label: "safe" };
   const full = (a.acctSize * a.maxLossPct) / 100 - a.safetyUsd;
   const left = a.balance - (a.acctSize - (a.acctSize * a.maxLossPct) / 100) - a.safetyUsd;
   const low = full > 0 && left / full < 1 / 3;
-  return { capPct: 0.03, kCush: low ? 0.67 : 1 / 3, stressCap: false, maxOpen: 1, label: low ? "genopretning" : "hurtig" };
+  return { capPct: 0.03, kCush: low ? 0.67 : 1 / 3, stressCap: false, maxOpen: 1, label: low ? "recovery" : "fast" };
 }
 
 /** Ændringer i kontoen ved faseskift. `fresh` = FTMO har givet en ny konto, så balancen starter forfra. */

@@ -1,6 +1,7 @@
 // F1 forward-monitor: virker C1 stadig? Parametrene er forseglet i research/forward-monitor.json
 // (sha256 697a8eda…) FØR forward-data blev set — ændr dem ikke her uden en ny forseglet version.
 // Kun information: monitoren ændrer aldrig signal, parametre, sizing eller univers.
+import { dayYear, signed } from "../../format";
 import type { AnalysisPanel, StatRow } from "../equity/types";
 import { OOS_BENCHMARK } from "./oosBenchmark";
 
@@ -196,19 +197,19 @@ export function runMonitor(modelAll: FwdModelTrade[], journal: FwdJournalTrade[]
 }
 
 const STATUS_TXT: Record<SprtStatus, string> = {
-  "for-tidligt": "For tidligt at sige",
-  forenelig: "Forenelig med backtest",
-  "tabt-edge": "Evidens for tabt edge",
+  "for-tidligt": "Too early to say",
+  forenelig: "Consistent with the backtest",
+  "tabt-edge": "Evidence of a lost edge",
 };
 
 const ciRow = (label: string, e: MeanEst, hint?: string): StatRow => ({
   label,
   value: e.mean,
-  unit: "",
+  unit: "R",
   digits: 3,
   ...(e.lo !== null && e.hi !== null ? { ci: [e.lo, e.hi] as [number, number] } : {}),
   ...(e.se !== null ? { se: e.se } : {}),
-  hint: hint ?? `R pr. handel · n ${e.n}`,
+  hint: hint ?? `R per trade · n ${e.n}`,
 });
 
 export function monitorPanels(m: MonitorResult): AnalysisPanel[] {
@@ -216,50 +217,50 @@ export function monitorPanels(m: MonitorResult): AnalysisPanel[] {
   const yrs = s.expectedYears.h0;
   const main: AnalysisPanel = {
     id: "fwd",
-    title: `Forward-monitor · C1 siden ${m.start}`,
+    title: `Forward monitor · C1 since ${dayYear(m.start)}`,
     status: "ok",
     note:
-      `Alle modelhandler på de 20 live-par med signal fra ${m.start}. Sammenlignes med backtestens out-of-sample (${m.benchmark.n} handler, ${m.benchmark.mean >= 0 ? "+" : ""}${m.benchmark.mean.toFixed(3)}R). ` +
-      `Med et edge så lille som her skal der typisk ca. ${Math.round(s.expectedN.h0)} handler til en afgørelse${yrs ? ` (≈ ${yrs.toFixed(0)} år)` : ""}, så "for tidligt" er det normale svar i lang tid og ikke en fejl. ` +
-      `Parametrene er forseglet før start (research/forward-monitor.json). Kun information: ændrer intet ved signal eller sizing.`,
+      `All model trades on the 20 live pairs with a signal from ${dayYear(m.start)}. Compared with the backtest out of sample (${m.benchmark.n} trades, ${signed(m.benchmark.mean, 3)} R). ` +
+      `With an edge as small as this, a decision typically takes about ${Math.round(s.expectedN.h0)} trades${yrs ? ` (≈ ${yrs.toFixed(0)} years)` : ""}, so "too early" is the normal answer for a long time and not an error. ` +
+      `The parameters were sealed before the start (research/forward-monitor.json). Information only: changes nothing about signals or sizing.`,
     views: [
       {
         kind: "stats",
         rows: [
-          { label: "Status (SPRT)", value: STATUS_TXT[s.status], unit: "", tone: s.status === "tabt-edge" ? "amber" : null, hint: `log-LR ${s.llr.toFixed(2)} · grænser ${s.lower.toFixed(2)} / +${s.upper.toFixed(2)}` },
-          { label: "Forward-handler", value: m.model.n, unit: "", digits: 0 },
-          { label: "Handler til forventet afgørelse", value: s.remainingH0, unit: "", digits: 0, hint: s.tradesPerYear ? `≈ ${(s.remainingH0 / s.tradesPerYear).toFixed(1)} år ved ${s.tradesPerYear.toFixed(0)} handler/år` : undefined },
+          { label: "Status (SPRT)", value: STATUS_TXT[s.status], unit: "", tone: s.status === "tabt-edge" ? "amber" : null, hint: `log-LR ${signed(s.llr, 2)} · limits ${signed(s.lower, 2)} / ${signed(s.upper, 2)}` },
+          { label: "Forward trades", value: m.model.n, unit: "", digits: 0 },
+          { label: "Trades to the expected decision", value: s.remainingH0, unit: "", digits: 0, hint: s.tradesPerYear ? `≈ ${(s.remainingH0 / s.tradesPerYear).toFixed(1)} years at ${s.tradesPerYear.toFixed(0)} trades a year` : undefined },
           ciRow("E[R] forward", m.model),
-          { label: "E[R] backtest (OOS)", value: m.benchmark.mean, unit: "", digits: 3, hint: `sd ${m.benchmark.sd.toFixed(2)}R` },
+          { label: "E[R] backtest (OOS)", value: m.benchmark.mean, unit: "R", digits: 3, hint: `sd ${m.benchmark.sd.toFixed(2)} R` },
           {
-            label: "Fordelingsdrift (KS)",
-            value: m.ks ? m.ks.p : `kræver ${MONITOR.ksMinN} handler`,
+            label: "Drift in the distribution (KS)",
+            value: m.ks ? m.ks.p : `needs ${MONITOR.ksMinN} trades`,
             unit: "",
             digits: 3,
             tone: m.ks?.flagged ? "amber" : null,
-            hint: m.ks ? `D ${m.ks.d.toFixed(3)} · p < ${MONITOR.ksLevel} = formen afviger` : undefined,
+            hint: m.ks ? `D ${m.ks.d.toFixed(3)} · p < ${MONITOR.ksLevel} = the shape differs` : undefined,
           },
         ],
       },
-      { kind: "line", d: s.path.map((p) => p.d), series: [{ name: "log-LR", v: s.path.map((p) => +p.llr.toFixed(4)), color: "amber" }], refLines: [{ y: s.upper, label: "tabt edge" }, { y: s.lower, label: "forenelig" }, { y: 0, label: "" }] },
+      { kind: "line", d: s.path.map((p) => p.d), series: [{ name: "log-LR", v: s.path.map((p) => +p.llr.toFixed(4)), color: "amber" }], refLines: [{ y: s.upper, label: "lost edge" }, { y: s.lower, label: "consistent" }, { y: 0, label: "" }] },
       ...(m.rolling.length
-        ? [{ kind: "line" as const, d: m.rolling.map((x) => x.d), series: [{ name: `E[R] rullende ${MONITOR.rollingWindow}`, v: m.rolling.map((x) => +x.mean.toFixed(4)), color: "blue" as const }], refLines: [{ y: m.benchmark.mean, label: "backtest" }, { y: 0, label: "0" }] }]
+        ? [{ kind: "line" as const, d: m.rolling.map((x) => x.d), series: [{ name: `E[R] rolling ${MONITOR.rollingWindow}`, v: m.rolling.map((x) => +x.mean.toFixed(4)), color: "blue" as const }], refLines: [{ y: m.benchmark.mean, label: "backtest" }, { y: 0, label: "0" }] }]
         : []),
     ],
   };
   const exec: AnalysisPanel = {
     id: "fwd-exec",
-    title: "Din konto mod modellen",
+    title: "Your account against the model",
     status: m.journal.n ? "ok" : "insufficient",
     ...(m.journal.n ? {} : { reason: "no-data" as const }),
     note: m.journal.n
-      ? "Journalens lukkede handler siden start, plus afvigelse fra modellen på de samme signaler (negativ = du får mindre end modellen: slippage, sen entry, manuel exit). Indgår ikke i SPRT."
-      : "Ingen lukkede journalhandler siden start endnu.",
+      ? "The journal's closed trades since the start, plus the deviation from the model on the same signals (negative = you get less than the model: slippage, late entry, manual exit). Not part of the SPRT."
+      : "No closed journal trades since the start yet.",
     views: m.journal.n
       ? [
           {
             kind: "stats",
-            rows: [ciRow("E[R] dine handler", m.journal), ciRow("Afvigelse fra model", m.execution, `R pr. handel · ${m.execution.matched} matchede signaler`)],
+            rows: [ciRow("E[R] your trades", m.journal), ciRow("Deviation from the model", m.execution, `R per trade · ${m.execution.matched} matched signals`)],
           },
         ]
       : [],

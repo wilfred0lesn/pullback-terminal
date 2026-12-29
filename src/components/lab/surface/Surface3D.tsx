@@ -1,7 +1,7 @@
 "use client";
 
-// LAB · 3D-overflade på et canvas (ingen biblioteker). Rotér (træk), panorér (træk i PANORÉR eller med Shift),
-// zoom (rul, knib eller træk i ZOOM), FLAD (varmekort ovenfra) og KOPIÉR BILLEDE (canvas → PNG).
+// Lab: 3D-overfladen i stregtegning på et canvas (ingen biblioteker). Hver række er en streg på bundfarven, lysere jo højere
+// værdien er. Drej, flyt og zoom med træk, rul eller knib. "Ovenfra" viser den som varmekort.
 // Ingen animation: hvert skift tegnes én gang, så "reduceret bevægelse" er overholdt af sig selv.
 // Tastatur, når overfladen har fokus: piletaster drejer, +/− zoomer, 0 nulstiller, F skifter flad.
 
@@ -29,11 +29,6 @@ import {
   type P2,
 } from "./project";
 
-export interface SurfaceActions {
-  /** Kopiér billedet til udklipsholderen (eller hent det som PNG). Returnerer en kort besked. */
-  copy: () => Promise<string>;
-}
-
 export interface Surface3DProps extends BuildOpts {
   title: string;
   grid: Grid;
@@ -55,22 +50,21 @@ export interface Surface3DProps extends BuildOpts {
   /** Musen over et punkt (null = væk) */
   onHover?: (cell: { i: number; j: number } | null) => void;
   persp?: boolean;
-  /** Får kopi-funktionen (til menuen "Handlinger"), og null når overfladen forsvinder */
-  onActions?: (a: SurfaceActions | null) => void;
+  onPersp?: (on: boolean) => void;
+  /** Slå nulplanet til og fra. Uden den har fladen intet nulplan. */
+  onPlane?: (on: boolean) => void;
   fileName: string;
 }
 
 type Mode = "rotate" | "pan" | "zoom";
 
-const FONT = '10px "IBM Plex Mono", ui-monospace, Menlo, monospace';
-// Obsidian: samme baggrund og grå linjer som resten af terminalen
+// Arkets bund og blæk
 const C = {
-  bg: "#000000",
-  wall: "rgba(138,145,156,0.04)",
-  line: "rgba(138,145,156,0.16)",
-  edge: "rgba(138,145,156,0.40)",
-  text: "#8a919c",
-  white: "#e8eaed",
+  bg: "#060606",
+  line: "rgba(255,255,255,0.10)",
+  edge: "rgba(255,255,255,0.34)",
+  text: "#969696",
+  white: "#f4f4f4",
 };
 
 export function Surface3D(props: Surface3DProps) {
@@ -114,7 +108,7 @@ export function Surface3D(props: Surface3DProps) {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.fillStyle = C.bg;
     g.fillRect(0, 0, w, h);
-    g.font = FONT;
+    g.font = `12px ${getComputedStyle(cv).fontFamily}`;
     const plotW = w - 54; // plads til farveskalaen
     const grid = props.grid;
     const nx = grid.z[0]?.length ?? 0;
@@ -132,21 +126,11 @@ export function Surface3D(props: Surface3DProps) {
       g.lineTo(b.x, b.y);
       g.stroke();
     };
-    const poly = (pts: P2[], fill: string) => {
-      g.fillStyle = fill;
-      g.beginPath();
-      pts.forEach((p, k) => (k ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
-      g.closePath();
-      g.fill();
-    };
     const { xWall, yWall } = backWalls(view);
     const xFront = -xWall;
     const yFront = -yWall;
     // Vægge og gulv med gitter (bagved alt andet)
     if (!flatLike) {
-      poly([P(-0.5, -0.5, zLo), P(0.5, -0.5, zLo), P(0.5, 0.5, zLo), P(-0.5, 0.5, zLo)], C.wall);
-      poly([P(xWall, -0.5, zLo), P(xWall, 0.5, zLo), P(xWall, 0.5, zHi), P(xWall, -0.5, zHi)], C.wall);
-      poly([P(-0.5, yWall, zLo), P(0.5, yWall, zLo), P(0.5, yWall, zHi), P(-0.5, yWall, zHi)], C.wall);
       for (const i of props.xTicks) {
         const x = wx(i, nx);
         line(P(x, -0.5, zLo), P(x, 0.5, zLo));
@@ -168,9 +152,22 @@ export function Surface3D(props: Surface3DProps) {
     }
     // Overflade, plan, linjer og punkter bagfra og frem
     const items = buildItems(grid, view, plotW, h, props);
+    const cross = new Set(props.xTicks);
+    // Punkter tegnes til sidst, så fladen aldrig dækker dem
+    items.sort((a, b) => Number(a.kind === "point" && !!a.label) - Number(b.kind === "point" && !!b.label));
     for (const it of items) {
-      if (it.kind === "quad") {
-        g.fillStyle = it.fill;
+      if (it.kind === "quad" && it.i !== undefined && !flatLike) {
+        // Bunden dækker det, der ligger bagved. Så tegnes rækkens streg, og en tværstreg for hvert mærke på aksen.
+        g.fillStyle = C.bg;
+        g.beginPath();
+        it.pts.forEach((p, k) => (k ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
+        g.closePath();
+        g.fill();
+        line(it.pts[0], it.pts[1], it.fill);
+        line(it.pts[3], it.pts[2], it.fill);
+        if (cross.has(it.i)) line(it.pts[0], it.pts[3], it.fill, 0.5);
+      } else if (it.kind === "quad") {
+        g.fillStyle = it.i === undefined ? "transparent" : it.fill;
         g.strokeStyle = it.stroke;
         g.lineWidth = 0.5;
         g.beginPath();
@@ -179,21 +176,22 @@ export function Surface3D(props: Surface3DProps) {
         g.fill();
         g.stroke();
       } else if (it.kind === "line") {
-        // v2: mørk kant under linjen, så hvide/grå markeringer kan ses på både lyse og mørke dele af fladen
+        // Mørk kant under linjen, så hvide/grå markeringer kan ses på både lyse og mørke dele af fladen
         line(it.pts[0], it.pts[1], C.bg, 4);
         line(it.pts[0], it.pts[1], it.color, 2);
-      }
-      else {
+      } else {
         g.fillStyle = it.color;
-        g.strokeStyle = "#000";
+        g.strokeStyle = C.bg;
         g.lineWidth = 1.5;
         g.beginPath();
         g.arc(it.p.x, it.p.y, 5, 0, Math.PI * 2);
         g.fill();
         g.stroke();
         if (it.label) {
+          g.fillStyle = C.bg;
+          g.fillRect(it.p.x + 7, it.p.y - 24, g.measureText(it.label).width + 8, 17);
           g.fillStyle = C.white;
-          g.fillText(it.label, it.p.x + 8, it.p.y - 6);
+          g.fillText(it.label, it.p.x + 11, it.p.y - 11);
         }
       }
     }
@@ -203,7 +201,7 @@ export function Surface3D(props: Surface3DProps) {
     const label = (text: string, x: number, y: number, align: CanvasTextAlign, gap: number) => {
       const wTxt = g.measureText(text).width;
       const cx = align === "center" ? x : align === "right" ? x - wTxt / 2 : x + wTxt / 2;
-      if (placed.some((q) => Math.abs(q.x - cx) < (wTxt + gap) / 2 + 4 && Math.abs(q.y - y) < 11)) return;
+      if (placed.some((q) => Math.abs(q.x - cx) < (wTxt + gap) / 2 + 4 && Math.abs(q.y - y) < 13)) return;
       placed.push({ x: cx, y });
       g.textAlign = align;
       g.fillText(text, x, y);
@@ -215,7 +213,7 @@ export function Surface3D(props: Surface3DProps) {
       }
       for (const j of props.yTicks) {
         const p = P(-0.5, wx(j, ny), 0);
-        label(props.yLabels[j] ?? "", p.x - 6, p.y + 3, "right", 0);
+        label(props.yLabels[j] ?? "", p.x - 6, p.y + 4, "right", 0);
       }
     } else {
       for (const i of props.xTicks) {
@@ -226,7 +224,6 @@ export function Surface3D(props: Surface3DProps) {
         const p = P(xFront * 1.1, wx(j, ny), zLo);
         label(props.yLabels[j] ?? "", p.x, p.y + 4, p.x < plotW / 2 ? "right" : "left", 0);
       }
-      // Værdierne står på farveskalaen til højre; gitterlinjerne på væggene viser niveauerne
     }
     // Aksenavne og titel
     g.textAlign = "left";
@@ -234,7 +231,7 @@ export function Surface3D(props: Surface3DProps) {
     g.fillText(`${props.xName} →   ${props.yName} ↗   ${props.zName} ↑`, 8, 28);
     g.fillStyle = C.white;
     g.fillText(props.title, 8, 14);
-    // Farveskala
+    // Skalaen: værdien og den tone, stregen har
     const bx = w - 22;
     const top = 30;
     const bot = h - 34;
@@ -251,7 +248,7 @@ export function Surface3D(props: Surface3DProps) {
       const y = top + ((grid.hi - t.v) / (grid.hi - grid.lo || 1)) * (bot - top);
       if (y >= top - 1 && y <= bot + 1) g.fillText(t.label, bx - 3, y + 3);
     }
-    // Gitterpunkter til mus og "Track"
+    // Gitterpunkter til aflæsning med musen
     const vs: { p: P2; i: number; j: number }[] = [];
     for (let j = 0; j < ny; j++)
       for (let i = 0; i < nx; i++) {
@@ -266,16 +263,15 @@ export function Surface3D(props: Surface3DProps) {
     return () => cancelAnimationFrame(id);
   }, [draw]);
 
-  // Kopiér billede (også fra menuen "Handlinger")
   const copy = useCallback(async (): Promise<string> => {
     const cv = canvas.current;
-    if (!cv) return "Overfladen er ikke tegnet endnu.";
+    if (!cv) return "The surface is not drawn yet.";
     const blob = await new Promise<Blob | null>((r) => cv.toBlob(r, "image/png"));
-    if (!blob) return "Billedet kunne ikke laves.";
+    if (!blob) return "The image could not be made.";
     try {
       if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
         await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-        return "Billedet er kopieret.";
+        return "The image is copied.";
       }
     } catch {
       // falder tilbage til download
@@ -288,15 +284,8 @@ export function Surface3D(props: Surface3DProps) {
     a.click();
     a.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 2000);
-    return "Billedet er hentet som PNG.";
+    return "The image is saved as PNG.";
   }, [props.fileName]);
-
-  const onActions = props.onActions;
-  useEffect(() => {
-    if (!onActions) return;
-    onActions({ copy });
-    return () => onActions(null);
-  }, [copy, onActions]);
 
   const flash = (t: string) => {
     setNote(t);
@@ -400,39 +389,52 @@ export function Surface3D(props: Surface3DProps) {
   const hv = hover ? props.grid.z[hover.j]?.[hover.i] : null;
 
   return (
-    <div className="lab-s3">
-      <div className="lab-tool" role="toolbar" aria-label="Visning af overfladen">
-        <span className="lab-tool-l">VISNING</span>
-        {(
-          [
-            ["rotate", "ROTÉR"],
-            ["pan", "PANORÉR"],
-            ["zoom", "ZOOM"],
-          ] as const
-        ).map(([m, t]) => (
-          <button key={m} className={cls("lab-tb", mode === m && !flat && "on")} aria-pressed={mode === m && !flat} onClick={() => (setMode(m), setFlat(false))}>
-            {t}
+    <div className="lb-s3">
+      <div className="scr-bar" role="toolbar" aria-label="View of the surface">
+        <div className="seg" role="group" aria-label="Drag with the mouse">
+          {(
+            [
+              ["rotate", "Rotate"],
+              ["pan", "Move"],
+              ["zoom", "Zoom"],
+            ] as const
+          ).map(([m, t]) => (
+            <button key={m} aria-pressed={mode === m && !flat} onClick={() => (setMode(m), setFlat(false))}>
+              {t}
+            </button>
+          ))}
+          <button aria-pressed={flat} onClick={() => setFlat((f) => !f)} title="Heat map seen straight from above (F)">
+            From above
           </button>
-        ))}
-        <button className={cls("lab-tb", flat && "on")} aria-pressed={flat} onClick={() => setFlat((f) => !f)} title="Varmekort set lige ovenfra (F)">
-          FLAD
-        </button>
-        <button className="lab-tb" onClick={reset} title="Nulstil kamera (0)">
-          NULSTIL
-        </button>
+        </div>
+        {props.onPersp && (
+          <label className="lb-check">
+            <input type="checkbox" checked={!!persp} onChange={(e) => props.onPersp?.(e.target.checked)} />
+            Perspective
+          </label>
+        )}
+        {props.onPlane && (
+          <label className="lb-check">
+            <input type="checkbox" checked={props.plane != null} onChange={(e) => props.onPlane?.(e.target.checked)} />
+            Zero plane
+          </label>
+        )}
         <span className="sp" />
-        <button className="lab-tb" onClick={() => void copy().then(flash)}>
-          KOPIÉR BILLEDE
+        <button className="btn sm" onClick={reset} title="Reset the camera (0)">
+          Reset
+        </button>
+        <button className="btn sm" onClick={() => void copy().then(flash)}>
+          Copy image
         </button>
       </div>
-      <div ref={wrap} className="lab-s3-wrap" style={{ height: size.h || 300 }}>
+      <div ref={wrap} className="lb-s3-w" style={{ height: size.h || 300 }}>
         <canvas
           ref={canvas}
-          className={cls("lab-cv", mode === "pan" || flat ? "pan" : "rot")}
+          className={cls("lb-cv", mode === "pan" || flat ? "pan" : "rot")}
           style={{ width: size.w, height: size.h }}
           tabIndex={0}
           role="img"
-          aria-label={`${props.ariaLabel}. Piletaster drejer, plus og minus zoomer, F skifter til flad visning, 0 nulstiller.`}
+          aria-label={`${props.ariaLabel}. Arrow keys rotate, plus and minus zoom, F switches to the flat view, 0 resets.`}
           onPointerDown={onDown}
           onPointerMove={onMove}
           onPointerUp={onUp}
@@ -446,15 +448,15 @@ export function Surface3D(props: Surface3DProps) {
           onKeyDown={onKey}
         />
         {hover && hv !== null && hv !== undefined && (
-          <div className="lab-tip" style={{ left: Math.min(hover.x + 12, Math.max(0, size.w - 220)), top: Math.max(0, hover.y - 46) }} role="status">
+          <div className="lb-tip" style={{ left: Math.min(hover.x + 12, Math.max(0, size.w - 220)), top: Math.max(0, hover.y - 46) }} role="status">
             <b>{(props.yNames ?? props.yLabels)[hover.j]}</b>
             <span>
-              {props.xLabels[hover.i]} · {props.valueText(hv)}
+              {props.xLabels[hover.i]}: {props.valueText(hv)}
             </span>
           </div>
         )}
         {note && (
-          <div className="lab-s3-note" role="status">
+          <div className="lb-s3-n" role="status">
             {note}
           </div>
         )}

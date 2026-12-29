@@ -7,7 +7,7 @@ import { readJsonCapped } from "@/lib/readJson";
 import { tooMany } from "@/lib/tooMany";
 
 const NO_STORE = { "Cache-Control": "no-store" };
-const unauthorized = () => NextResponse.json({ ok: false, error: "Ikke logget ind" }, { status: 401, headers: NO_STORE });
+const unauthorized = () => NextResponse.json({ ok: false, error: "Not signed in" }, { status: 401, headers: NO_STORE });
 
 /** Brugerens favoritliste (ejer: uid null). Svar: {ok, items: {sym, benchmark?}[], structure?: AnalysisPanel} */
 async function respond(syms: string[]) {
@@ -28,7 +28,7 @@ export async function GET() {
   try {
     return await respond(await getFavorites(m.uid));
   } catch {
-    return NextResponse.json({ ok: false, error: "Kunne ikke hente listen" }, { status: 500, headers: NO_STORE });
+    return NextResponse.json({ ok: false, error: "The list could not be loaded" }, { status: 500, headers: NO_STORE });
   }
 }
 
@@ -41,13 +41,13 @@ export async function POST(req: NextRequest) {
   try {
     sym = (await readJsonCapped<{ sym?: unknown }>(req, 4096))?.sym;
   } catch {
-    return NextResponse.json({ ok: false, error: "Ugyldig forespørgsel" }, { status: 400, headers: NO_STORE });
+    return NextResponse.json({ ok: false, error: "Invalid request" }, { status: 400, headers: NO_STORE });
   }
   try {
     const r = await addFavorite(m.uid, sym);
     return r.ok ? await respond(r.syms) : failed(r);
   } catch {
-    return NextResponse.json({ ok: false, error: "Kunne ikke gemme listen" }, { status: 500, headers: NO_STORE });
+    return NextResponse.json({ ok: false, error: "The list could not be saved" }, { status: 500, headers: NO_STORE });
   }
 }
 
@@ -60,6 +60,6 @@ export async function DELETE(req: NextRequest) {
     const r = await removeFavorite(m.uid, req.nextUrl.searchParams.get("sym"));
     return r.ok ? await respond(r.syms) : failed(r);
   } catch {
-    return NextResponse.json({ ok: false, error: "Kunne ikke gemme listen" }, { status: 500, headers: NO_STORE });
+    return NextResponse.json({ ok: false, error: "The list could not be saved" }, { status: 500, headers: NO_STORE });
   }
 }

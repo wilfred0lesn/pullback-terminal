@@ -58,8 +58,8 @@ function monthEnds(y: number, m: number, n: number): string[] {
   return Array.from({ length: n }, (_, i) => isoDay(Date.UTC(y, m + i, 0)));
 }
 
-const r2 = (x: number) => (x >= 0 ? "+" : "") + x.toFixed(2);
-const r3 = (x: number) => (x >= 0 ? "+" : "") + x.toFixed(3);
+const r2 = (x: number) => (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(2);
+const r3 = (x: number) => (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(3);
 
 // ── X1: exit-SMA9, parret R, i skygge efter første kig ──────────────────────
 function x1(): LabCandidate {
@@ -72,9 +72,9 @@ function x1(): LabCandidate {
   const look = run.hist[59];
   return {
     id: "X1-exit-sma9",
-    change: "exitLen 7 → 9. Alt andet som C1.",
+    change: "exitLen 7 → 9. Everything else as C1.",
     origin:
-      "Runde 3: samme retning i træning, hold-out og friske par (samlet parret t 2.35, n 618), men den forhåndsregistrerede grænse på friske data blev ikke nået (t 0.79 < 1.0). Fundet blandt ca. 60 afprøvede varianter, så den tidligere evidens er selektionsbiased.",
+      "Round 3: same direction in training, hold-out and fresh pairs (pooled paired t 2.35, n 618), but the pre-registered limit on fresh data was not reached (t 0.79 < 1.0). Found among about 60 tried variants, so the earlier evidence has selection bias.",
     sealedUtc: "2026-11-16T23:30:00Z",
     sealHash: "838c52804c87751d2a14a1895e7d932908d33138d62f96de58e83a7f1d27f69d",
     metric: "paired",
@@ -83,7 +83,7 @@ function x1(): LabCandidate {
     progress: { n, nChanged: changed.filter(Boolean).length, looksUsed: 1, nextLookAt: 90, perYear: 27 },
     est: { mean: run.mean, se: run.se, t: run.t, ci: [run.mean - 1.96 * run.se, run.mean + 1.96 * run.se] },
     status: "skygge",
-    reason: `Første kig ved n = 60: gennemsnit ${r3(look.cumMean)}R > 0, men t ${r2(look.t)} < 1.645. Reglen siger: fortsæt indsamlingen uden ændring.`,
+    reason: `First look at n = 60: average ${r3(look.cumMean)} R > 0, but t ${r2(look.t)} < 1.645. The rule says: keep collecting without a change.`,
     history: run.hist,
   };
 }
@@ -101,17 +101,17 @@ function s1(): LabCandidate {
   const llr = n * k * (run.mean - (S1_SPRT.mu0 + S1_SPRT.mu1) / 2);
   return {
     id: "S1-testdata-kontinuerlig",
-    change: "Kontinuerlig strategi (testdata): månedligt afkast skaleret til 10 % årlig vol, uden handler.",
-    origin: "Opdigtet til test af visningen. Den rigtige kandidat kommer fra Quants runde 4.",
+    change: "Continuous strategy (test data): monthly return scaled to 10% yearly volatility, without trades.",
+    origin: "Invented to test the view. The real candidate comes from Quant's round 4.",
     sealedUtc: "2026-11-16T23:30:00Z",
-    sealHash: "testdata-ikke-forseglet",
+    sealHash: "test-data-not-sealed",
     metric: "standalone",
     unit: "pct_month",
     rule: { threshold: 1.645, maxLooks: 1, sprt: S1_SPRT },
     progress: { n, looksUsed: 0, nextLookAt: n + 1, perYear: 12 },
     est: { mean: run.mean, se: run.se, t: run.t },
     status: "skygge",
-    reason: `log-LR ${r2(llr)} ligger mellem grænserne -2.20 og +2.20: for tidligt at sige. Ingen ændring.`,
+    reason: `log-LR ${r2(llr)} is between the limits −2.20 and +2.20: too early to say. No change.`,
     history: run.hist,
   };
 }
@@ -126,17 +126,17 @@ function x2(): LabCandidate {
   const run = running(d, spread(n, "2026-11-17", "2029-02-11"));
   return {
     id: "X2-testdata-stop",
-    change: "stopAtr 2.0 → 1.75 (testdata). Alt andet som C1.",
-    origin: "Opdigtet til test af visningen.",
+    change: "stopAtr 2.0 → 1.75 (test data). Everything else as C1.",
+    origin: "Invented to test the view.",
     sealedUtc: "2026-11-16T23:30:00Z",
-    sealHash: "testdata-ikke-forseglet",
+    sealHash: "test-data-not-sealed",
     metric: "paired",
     unit: "R",
     rule: { minPairs: 60, minChanged: 30, threshold: 1.645, maxLooks: 5 },
     progress: { n, nChanged: changed.filter(Boolean).length, looksUsed: 1, nextLookAt: n, perYear: 27 },
     est: { mean: run.mean, se: run.se, t: run.t, ci: [run.mean - 1.96 * run.se, run.mean + 1.96 * run.se] },
     status: "afvist",
-    reason: `Afvist ved første kig (n = 60): gennemsnitlig forskel ${r3(run.mean)}R ≤ 0. Reglen siger afvis; kandidaten tages ikke i brug.`,
+    reason: `Rejected at the first look (n = 60): average difference ${r3(run.mean)} R ≤ 0. The rule says reject; the candidate is not adopted.`,
     history: run.hist,
   };
 }

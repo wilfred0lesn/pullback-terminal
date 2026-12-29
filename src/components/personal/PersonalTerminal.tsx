@@ -5,28 +5,28 @@
 // Rapporten regnes på serveren (Quants funktioner); siden viser kun resultatet.
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { clock, cls, day } from "@/lib/format";
 import { BUSY_TEXT, BusyError, isAbort, politeFetch } from "@/lib/politeFetch";
-import { CommandLine } from "../CommandLine";
+import { parseMoney, parseNumber } from "../calc/parse";
 import { Modal } from "../modals";
 import { Panel } from "../panels";
-import { Mt5Live } from "../labui/Mt5Live";
-import { ScreenTabs } from "../stocks/ScreenTabs";
-import { useTypeToCommand } from "../useTypeToCommand";
+import { Side } from "../drawing";
+import { HeadRow, Sheet, Tabs, useMemory } from "../sheet";
 import {
   KANT_CMDS,
   parseKantCmd,
   suggestKant,
   type KantCmdId,
 } from "./commands";
-import { Compare } from "./Compare";
-import { ModelPanel } from "./ModelPanel";
-import { f, pct, sgnR, usd } from "./format";
+import { Compare, phase as accPhase } from "./Compare";
+import { EdgeDrawing, EdgeFacts, EdgeMeasures, inOrder, sideWord } from "./EdgeDrawing";
+import { defaultAccount } from "./edgeStats";
+import { JOURNAL, ModelPanel } from "./ModelPanel";
+import { f, glide, money, pct, sgnR, usd } from "./format";
 import {
   isFullReport,
   type AnalyzedTrade,
-  type Est,
   type ImportResp,
   type PassGrid,
   type PersonalAccount,
@@ -48,21 +48,21 @@ async function call<T>(url: string, init?: RequestInit): Promise<T> {
     res = await politeFetch(url, { cache: "no-store", ...init });
   } catch (e) {
     if (isAbort(e)) throw e;
-    throw new Error("Ingen forbindelse til serveren.");
+    throw new Error("No connection to the server.");
   }
   if (res.status === 429) throw new BusyError();
   const body = (await res.json().catch(() => null)) as
     (T & { ok?: boolean; error?: string }) | null;
   if (res.status === 401)
-    throw new Error("Sessionen er udløbet. Log ind igen.");
+    throw new Error("Your session has expired. Sign in again.");
   if (res.status === 413)
-    throw new Error(body?.error ?? "Filen er for stor (højst 1 MB).");
+    throw new Error(body?.error ?? "The file is too large (at most 1 MB).");
   if (res.status === 415)
-    throw new Error(body?.error ?? "Filen skal være en CSV-fil.");
+    throw new Error(body?.error ?? "The file must be a CSV file.");
   if (res.status === 404 && !body)
-    throw new Error("MIN KANT er ikke sat op på serveren endnu.");
+    throw new Error("My Edge is not set up on the server yet.");
   if (!body || body.ok !== true)
-    throw new Error(body?.error || `Serverfejl (${res.status}).`);
+    throw new Error(body?.error || `Server error (${res.status}).`);
   return body;
 }
 
@@ -108,7 +108,7 @@ const devMockApi: Api | null =
       };
 
 // ── Formatering ────────────────────────────────────────────────────────────
-const phaseText = (p: Phase) => (p === "funded" ? "FUNDED" : `FASE ${p}`);
+const phaseText = (p: Phase) => (p === "funded" ? "Funded" : p === 1 ? "Challenge" : "Verification");
 // Tidspunkter kommer som ISO UTC ("…Z"); de vises i dansk tid
 const dkDateFmt = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Europe/Copenhagen",
@@ -116,7 +116,7 @@ const dkDateFmt = new Intl.DateTimeFormat("en-CA", {
   month: "2-digit",
   day: "2-digit",
 });
-/** "2026-11-17T09:12:00Z" → "TIR 17 NOV" (dansk dato) */
+/** "2026-11-17T09:12:00Z" → "Tue 17 Nov" (dansk dato) */
 const dkDay = (iso: string | null | undefined) =>
   iso && Number.isFinite(Date.parse(iso))
     ? day(dkDateFmt.format(Date.parse(iso)))
@@ -141,20 +141,7 @@ export default function PersonalTerminal({ mock }: { mock: boolean }) {
   >({ state: "idle" });
   const [confirmDel, setConfirmDel] = useState(false);
   const [help, setHelp] = useState(false);
-  const [now, setNow] = useState<number | null>(null);
-  const cmdRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  useTypeToCommand(cmdRef, isSlash);
-
-  useEffect(() => {
-    const tick = () => setNow(Date.now());
-    const t0 = window.setTimeout(tick, 0);
-    const t = window.setInterval(tick, 1000);
-    return () => {
-      window.clearTimeout(t0);
-      window.clearInterval(t);
-    };
-  }, []);
 
   const flash = useCallback((text: string, warn = false) => {
     setMsg({ text, warn });
@@ -176,40 +163,33 @@ export default function PersonalTerminal({ mock }: { mock: boolean }) {
   }, [api, tries]);
 
   const data = load.state === "ok" ? load.data : null;
+  const pair = useMemory().pair;
   // Backend sender en midlertidig stub, indtil Quants rapport er koblet på; den vises ikke som rapport
   const report: PersonalReport | null =
     data && isFullReport(data.report) ? data.report : null;
-  const trades = useMemo(
-    () =>
-      [...(report?.trades ?? [])].sort((a, b) =>
-        b.closeTime.localeCompare(a.closeTime),
-      ),
-    [report],
-  );
-
   const goto = (id: string) =>
     window.setTimeout(
       () =>
         document
           .getElementById(id)
-          ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+          ?.scrollIntoView({ behavior: glide(), block: "start" }),
       60,
     );
 
   const doImport = async (file: File) => {
     if (file.size > MAX_BYTES)
       return flash(
-        `${file.name} er ${f(file.size / 1024 / 1024, 1)} MB. Højst 1 MB pr. fil.`,
+        `${file.name} is ${f(file.size / 1024 / 1024, 1)} MB. At most 1 MB per file.`,
         true,
       );
     if (!/\.csv$/i.test(file.name) && file.type !== "text/csv")
-      return flash("Vælg FTMO's trading-journal.csv (en CSV-fil).", true);
+      return flash("Choose FTMO's trading-journal.csv (a CSV file).", true);
     setImp({ state: "busy", name: file.name });
     try {
       const res = await api.import(file);
       setImp({ state: "done", name: file.name, res });
       flash(
-        `${res.added} nye handler indlæst · ${res.duplicates} dubletter · ${res.rejectedCount} afvist.`,
+        `${res.added} new trades imported · ${res.duplicates} duplicates · ${res.rejectedCount} rejected.`,
       );
       setLoad({ state: "ok", data: await api.get() });
     } catch (e) {
@@ -226,9 +206,9 @@ export default function PersonalTerminal({ mock }: { mock: boolean }) {
       const d = await api.get();
       setLoad({ state: "ok", data: d });
       if (!d.current)
-        flash("Dine nuværende konti kunne stadig ikke læses.", true);
+        flash("Your current accounts still could not be read.", true);
       else if (!d.model)
-        flash("Modellens handler kunne stadig ikke læses.", true);
+        flash("The model's trades still could not be read.", true);
     } catch (e) {
       flash((e as Error).message, !(e instanceof BusyError));
     } finally {
@@ -241,8 +221,8 @@ export default function PersonalTerminal({ mock }: { mock: boolean }) {
       setLoad({ state: "ok", data: await api.put(a) });
       flash(
         a
-          ? `Konto gemt: ${usd(a.size)} · ${phaseText(a.phase)}.`
-          : "Konto nulstillet.",
+          ? `Account saved: ${usd(a.size)} · ${phaseText(a.phase)}.`
+          : "Account reset.",
       );
     } catch (e) {
       flash((e as Error).message, !(e instanceof BusyError));
@@ -254,7 +234,7 @@ export default function PersonalTerminal({ mock }: { mock: boolean }) {
       const r = await api.delete();
       setConfirmDel(false);
       setImp({ state: "idle" });
-      flash(`${r.deleted} handler slettet. Dine data er fjernet.`);
+      flash(`${r.deleted} trades deleted. Your data has been removed.`);
       setLoad({ state: "ok", data: await api.get() });
     } catch (e) {
       flash((e as Error).message, !(e instanceof BusyError));
@@ -266,29 +246,29 @@ export default function PersonalTerminal({ mock }: { mock: boolean }) {
       case "IMPORT":
         goto("pk-import");
         return fileRef.current?.click();
-      case "KONTO":
+      case "ACCOUNT":
         return goto("pk-konto");
-      case "OVERBLIK":
+      case "OVERVIEW":
         return goto("pk-overblik");
-      case "SAMMENLIGN":
+      case "COMPARE":
         return goto("pk-sammenlign");
       case "MODEL":
         return goto("pk-model");
-      case "ADVARSLER":
+      case "WARNINGS":
         return goto("pk-adv");
       case "PASS":
         return goto("pk-pass");
-      case "HANDLER":
+      case "TRADES":
         return goto("pk-handler");
-      case "SLET":
+      case "DELETE":
         return setConfirmDel(true);
-      case "FX":
+      case "TERMINAL":
         return router.push("/");
-      case "AKT":
+      case "STOCKS":
         return router.push("/aktier");
       case "LAB":
         return router.push("/lab");
-      case "HJÆLP":
+      case "HELP":
         return setHelp(true);
     }
   };
@@ -297,7 +277,7 @@ export default function PersonalTerminal({ mock }: { mock: boolean }) {
     if (!c) return;
     if ("unknown" in c)
       return flash(
-        `Ukendt kommando: ${c.unknown}. Skriv HJÆLP for alle koder.`,
+        `Unknown command: ${c.unknown}. Type HELP for all codes.`,
         true,
       );
     runCode(c.code);
@@ -307,221 +287,152 @@ export default function PersonalTerminal({ mock }: { mock: boolean }) {
     return !!c && !("unknown" in c);
   };
 
-  const s = report?.summary ?? null;
-  const compare = data && (
-    <>
-    <Compare
-      report={report}
-      journal={report ? "ok" : data.count > 0 ? "pending" : "none"}
-      current={data.current}
-      onRetry={reload}
-      retrying={retrying}
-      onImport={() => fileRef.current?.click()}
-    />
-    <ModelPanel
-      report={report}
-      current={data.current}
-      model={data.model}
-      onRetry={reload}
-      retrying={retrying}
-    />
-    </>
-  );
+  // Kilderne: hver konto, der handles nu, og den indlæste journal. De blandes aldrig.
+  const accounts = data?.current?.accounts ?? [];
+  const [picked, setPicked] = useState<string | null>(null);
+  const [hot, setHot] = useState<number | null>(null);
+  const pick = (id: string) => {
+    setHot(null);
+    setPicked(id);
+  };
+  const first = defaultAccount(accounts);
+  const acc = picked === JOURNAL ? null : (accounts.find((a) => a.id === picked) ?? (first?.summary.n || !data?.count ? first : null));
+  const isJournal = !!data && !acc;
+  const source = acc?.id ?? JOURNAL;
+  const summary = acc ? acc.summary : (report?.summary ?? null);
+  const shown = useMemo(() => inOrder(acc ? acc.trades : (report?.trades ?? [])), [acc, report]);
+  const one = (acc ? data?.model?.accounts[acc.id] : data?.model?.journal)?.one ?? null;
+  const from = acc
+    ? `${accPhase(acc.phase)}, ${usd(acc.acctSize)}`
+    : data?.count
+      ? `FTMO journal, imported ${dkDay(data.importedAt)}`
+      : "Your own trading. Nothing here affects the model's signals or your risk";
+  const warnings = report ? report.warnings.highRisk.length + report.warnings.dailyLoss.length + report.warnings.noSl.length : 0;
+  const drawn = !!summary && shown.length > 0;
 
   return (
-    <div className="term kant fx2 p2">
-      <header className="topbar">
-        <div className="brand">
-          <div className="brand-badge">QS</div>
-          <div>
-            <div className="brand-name">FTMO-QS · MIN KANT</div>
-            <div className="brand-sub">DIN EGEN HANDEL</div>
-          </div>
-        </div>
-        <ScreenTabs active="kant" />
-        <div className="kpis">
-          <div className="kpi">
-            <span className="kpi-l">HANDLER</span>
-            <span className="kpi-v">{data ? data.count : "–"}</span>
-          </div>
-          <div className="kpi">
-            <span className="kpi-l">E[R]</span>
-            <span className="kpi-v">
-              {s?.expR ? sgnR(s.expR.value, 3) : "–"}
-            </span>
-          </div>
-          <div className="kpi">
-            <span className="kpi-l">KONTO</span>
-            <span className="kpi-v">
-              {data?.account
-                ? `${usd(data.account.size)} · ${phaseText(data.account.phase)}`
-                : "–"}
-            </span>
-          </div>
-          <div className="kpi opt">
-            <span className="kpi-l">IMPORTERET</span>
-            <span className="kpi-v">{dkDay(data?.importedAt)}</span>
-          </div>
-        </div>
-        <div className="clocks">
-          <div className="clock clock-main">
-            <span className="kpi-l">KBH</span>
-            <span className="kpi-v">
-              {now ? clock(now, "Europe/Copenhagen") : "--:--:--"}
-            </span>
-          </div>
-        </div>
-      </header>
-
-      <Mt5Live />
-
-      <nav className="fnbar" aria-label="Sektioner">
-        {(
-          [
-            "IMPORT",
-            "KONTO",
-            "OVERBLIK",
-            "SAMMENLIGN",
-            "MODEL",
-            "ADVARSLER",
-            "PASS",
-            "HANDLER",
-          ] as const
-        ).map((c) => (
-          <button
-            key={c}
-            className="fn"
-            onClick={() => runCode(c)}
-            title={`${c} <GO>`}
-          >
-            {c}
-          </button>
-        ))}
-        <button
-          className="fn"
-          onClick={() => setConfirmDel(true)}
-          disabled={!data?.count}
-        >
-          SLET
-        </button>
-        <button className="fn" onClick={() => setHelp(true)}>
-          <b>?)</b>HJÆLP
-        </button>
-        <CommandLine
-          syms={[]}
-          onRun={runCmd}
-          inputRef={cmdRef}
-          suggestFn={(r) => suggestKant(r)}
-          accepts={accepts}
-          placeholder="IMPORT · KONTO · SAMMENLIGN · MODEL · PASS · HANDLER · SLET · FX · HJÆLP"
-        />
-      </nav>
-
-      <div
-        className={cls("banner", msg?.warn ? "warn" : mock ? "warn" : "idle")}
-        role="status"
+    <>
+      <Sheet
+        page="kant"
+        kind="tegning"
+        className="kant"
+        title="My Edge"
+        commands={{ run: runCmd, accepts, suggest: (r) => suggestKant(r) }}
+        msg={msg}
+        onHelp={() => setHelp(true)}
+        right={<TradeColumn trades={shown} pair={pair} hot={hot} onHot={setHot} name={acc?.name ?? "the journal"} missing={load.state === "loading" ? "Loading…" : load.state === "error" ? "The trades could not be loaded." : undefined} />}
       >
-        <span className="tag">{mock ? "TESTDATA" : "MIN KANT"}</span>
-        <span className="grow">
-          {msg?.text ??
-            (mock
-              ? "Lokale testdata (kun udvikling). Intet her er dine rigtige handler."
-              : "Din egen manuelle handel fra FTMO's journal. Holdes helt adskilt fra C1-modellen: intet her påvirker signaler eller sizing.")}
-        </span>
-        {s?.from && s.to && (
-          <span className="dim">
-            {dkDay(s.from)} → {dkDay(s.to)}
-          </span>
-        )}
-      </div>
-
-      <main className="grid">
-        <div className="stack col-3 pk-side">
-          <ImportPanel
-            imp={imp}
-            fileRef={fileRef}
-            onFile={doImport}
-            hasData={!!data?.count}
+        <div className={cls("kx", drawn && "is-full")}>
+          <HeadRow
+            title="My Edge"
+            sub={from}
+            tag={mock ? "Test data" : undefined}
+            tabs={
+              data && (accounts.length > 0 || data.count > 0) ? (
+                <Tabs<string>
+                  label="Trades from"
+                  value={source}
+                  onPick={pick}
+                  items={[...accounts.map((a) => ({ id: a.id, name: a.name })), { id: JOURNAL, name: "Journal" }]}
+                />
+              ) : undefined
+            }
+            controls={drawn && summary.fewTrades ? <p className="kx-few">{fewText(summary)}</p> : drawn ? <p className="kx-few is-calm">{`${summary.n} trades from ${dkDay(summary.from)} to ${dkDay(summary.to)}`}</p> : undefined}
           />
-          <AccountPanel
-            key={JSON.stringify(data?.account ?? null)}
-            account={data?.account ?? null}
-            assumed={report?.account.assumed ?? !data?.account}
-            disabled={load.state !== "ok"}
-            onSave={saveAccount}
-          />
-        </div>
-        <div className="stack col-9">
-          {load.state === "loading" ? (
-            <Panel title="MIN KANT">
-              <div className="empty st-fill" role="status">
-                <span className="st-spin" aria-hidden />
-                Henter dine handler…
-              </div>
-            </Panel>
-          ) : load.state === "error" ? (
-            <Panel title="MIN KANT">
-              <div
-                className="empty st-fill"
-                role={load.error === BUSY_TEXT ? "status" : "alert"}
-              >
-                <div className={load.error === BUSY_TEXT ? "dim" : "dn"}>
-                  {load.error}
-                </div>
-                <button
-                  className="btn sm"
-                  onClick={() => setTries((n) => n + 1)}
-                >
-                  PRØV IGEN
-                </button>
-              </div>
-            </Panel>
-          ) : data && data.count > 0 && !report ? (
-            <Panel title="MIN KANT" id="pk-overblik">
-              <div className="empty st-fill">
-                <div className="big-idle">{data.count} HANDLER INDLÆST</div>
-                <div className="dim">
-                  Rapporten er ikke klar på serveren endnu. Prøv igen om lidt.
-                </div>
-                <button
-                  className="btn sm"
-                  disabled={retrying}
-                  onClick={reload}
-                >
-                  {retrying ? "HENTER…" : "HENT IGEN"}
-                </button>
-              </div>
-            </Panel>
-          ) : !report || !s ? (
-            <Panel title="MIN KANT" id="pk-overblik">
-              <div className="empty st-fill">
-                <div className="big-idle">INGEN HANDLER ENDNU</div>
-                <div className="dim">
-                  Hent din journal i FTMO&apos;s Client Area (Trading Journal →
-                  Export → CSV), og indlæs filen under IMPORT til venstre.
-                </div>
-                <button
-                  className="btn pri"
-                  onClick={() => fileRef.current?.click()}
-                >
-                  VÆLG TRADING-JOURNAL.CSV
-                </button>
-              </div>
-            </Panel>
-          ) : (
-            <Overview s={s} />
-          )}
-          {/* Fast plads, så valgt konto og enhed bliver husket. Uden journal vises kontoens egne tal stadig */}
-          {compare}
-          {report && s && (
+          {drawn ? (
             <>
-              <Warnings w={report.warnings} trades={trades} />
-              <PassTable p={report.pass} account={report.account} />
-              <TradeList trades={trades} />
+              <EdgeDrawing
+                trades={shown}
+                summary={summary}
+                pair={pair}
+                hot={hot}
+                onHot={setHot}
+                onPick={(i) => document.getElementById(`kx-${i}`)?.scrollIntoView({ block: "nearest" })}
+              />
+              <EdgeMeasures summary={summary} trades={shown} one={one} />
             </>
+          ) : load.state === "loading" ? (
+            <Idle role="status" title="Loading your trades" />
+          ) : load.state === "error" ? (
+            <Idle role={load.error === BUSY_TEXT ? "status" : "alert"} title="Your trades could not be loaded" text={load.error}>
+              <button className="btn pri" onClick={() => setTries((n) => n + 1)}>
+                Try again</button>
+            </Idle>
+          ) : acc ? (
+            <Idle title={`No closed trades on ${acc.name} yet`} text="Trades are added when they are closed. You then see your total result in R here, and how certain it is." />
+          ) : data && data.count > 0 && !report ? (
+            <Idle title={`${data.count} trades imported`} text="The report is not ready on the server yet. Try again shortly.">
+              <button className="btn pri" disabled={retrying} onClick={reload}>
+                {retrying ? "Loading…" : "Load again"}
+              </button>
+            </Idle>
+          ) : (
+            <Idle title="No trades yet" text="Get your journal in FTMO's Client Area under Trading Journal, Export, CSV. Then import the file here.">
+              <button className="btn pri" onClick={() => fileRef.current?.click()}>
+                Choose trading-journal.csv</button>
+            </Idle>
           )}
         </div>
-      </main>
+
+        <nav className="kx-nav" aria-label="Sections">
+          {NAV.map((t) => (
+            <button key={t.id} type="button" className="part" disabled={t.id === "DELETE" && !data?.count} title={`Type ${t.id}`} onClick={() => runCode(t.id)}>
+              {t.name}
+              {t.id === "WARNINGS" && warnings > 0 && <b className="kx-n">{warnings}</b>}
+            </button>
+          ))}
+        </nav>
+
+        {summary && summary.n > 0 && (
+          <Panel id="pk-overblik" title="Overview" meta={isJournal ? "the journal" : acc?.name}>
+            <EdgeFacts s={summary} />
+            <p className="note">{isJournal ? "Trades from your imported FTMO journal." : "Trades registered here or fetched from MT5."} My Edge is kept apart from the model. Nothing here affects the model&apos;s signals or your risk.</p>
+            {summary.notes
+              .filter((n) => !summary.fewTrades || !/få handler|few trades/i.test(n))
+              .map((n) => (
+                <p key={n} className="note">
+                  {n}
+                </p>
+              ))}
+          </Panel>
+        )}
+        {data && (
+          <>
+            <Compare
+              report={report}
+              journal={report ? "ok" : data.count > 0 ? "pending" : "none"}
+              current={data.current}
+              onRetry={reload}
+              retrying={retrying}
+              onImport={() => fileRef.current?.click()}
+              picked={source}
+              onPick={pick}
+            />
+            <ModelPanel report={report} current={data.current} model={data.model} onRetry={reload} retrying={retrying} picked={source} onPick={pick} />
+          </>
+        )}
+        {report && (
+          <>
+            <Warnings w={report.warnings} trades={report.trades} />
+            <PassTable p={report.pass} account={report.account} />
+          </>
+        )}
+        {shown.length > 0 && <TradeList key={source} trades={shown} name={isJournal ? "the journal" : (acc?.name ?? "")} />}
+        <div className="grid">
+          <div className="col-6">
+            <ImportPanel imp={imp} fileRef={fileRef} onFile={doImport} hasData={!!data?.count} first={!!data && !data.count} />
+          </div>
+          <div className="col-6">
+            <AccountPanel
+              key={`${load.state}${JSON.stringify(data?.account ?? null)}`}
+              account={data?.account ?? null}
+              assumed={report?.account.assumed ?? !data?.account}
+              missing={load.state === "loading" ? "loading…" : load.state === "error" ? "could not be loaded" : undefined}
+              onSave={saveAccount}
+            />
+          </div>
+        </div>
+      </Sheet>
 
       {confirmDel && (
         <DeleteModal
@@ -531,10 +442,85 @@ export default function PersonalTerminal({ mock }: { mock: boolean }) {
         />
       )}
       {help && <HelpModal onClose={() => setHelp(false)} />}
+    </>
+  );
+}
+
+/** Rækkefølgen er den samme som på siden */
+const NAV: { id: KantCmdId; name: string }[] = [
+  { id: "OVERVIEW", name: "Overview" },
+  { id: "COMPARE", name: "Compare" },
+  { id: "MODEL", name: "Model" },
+  { id: "WARNINGS", name: "Warnings" },
+  { id: "PASS", name: "Pass" },
+  { id: "TRADES", name: "Trades" },
+  { id: "IMPORT", name: "Import" },
+  { id: "ACCOUNT", name: "Account" },
+  { id: "DELETE", name: "Delete" },
+];
+
+const fewText = (s: PersonalSummary) =>
+  s.nWithR < s.n
+    ? `Only ${s.nWithR} of ${s.n} trades can be measured in R. That is too few to know your edge. At least ${FEW} are needed.`
+    : `${s.n} ${s.n === 1 ? "trade is" : "trades are"} too few to know your edge. At least ${FEW} are needed.`;
+
+/** Intet at tegne: sig hvorfor, og giv den knap, der hjælper */
+function Idle({ title, text, role, children }: { title: string; text?: string; role?: "status" | "alert"; children?: ReactNode }) {
+  return (
+    <div className="kx-idle" role={role}>
+      <h2>{title}</h2>
+      {text && <p>{text}</p>}
+      {children}
     </div>
   );
 }
-const isSlash = (k: string) => k === "/";
+
+// ── Handlerne til højre: samme numre som søjlerne ──────────────────────────
+const dateFmt = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Copenhagen", day: "numeric", month: "short" });
+const shortDay = (iso: string) => (Number.isFinite(Date.parse(iso)) ? dateFmt.format(Date.parse(iso)).replace("Sept", "Sep") : "–");
+/** Hele dage fra åbning til lukning */
+const held = (t: AnalyzedTrade) => {
+  const d = (Date.parse(t.closeTime) - Date.parse(t.openTime)) / 864e5;
+  return !Number.isFinite(d) ? "–" : d < 1 ? "<1" : f(d, 0);
+};
+
+function TradeColumn(p: { trades: AnalyzedTrade[]; pair?: string; hot: number | null; onHot: (i: number | null) => void; name: string; /** Handlerne er ikke hentet: hvorfor */ missing?: string }) {
+  if (!p.trades.length) return <p className="empty">{p.missing ?? `Trades from ${p.name} appear here when there are any.`}</p>;
+  return (
+    <table className="tbl static kx-list" aria-label={`Closed trades from ${p.name}, oldest first`} onPointerLeave={() => p.onHot(null)}>
+      <thead>
+        <tr>
+          <th scope="col">No.</th>
+          <th scope="col" className="l">
+            Pair
+          </th>
+          <th scope="col" className="l">
+            Side
+          </th>
+          <th scope="col">Closed</th>
+          <th scope="col">Days</th>
+          <th scope="col">USD</th>
+          <th scope="col">R</th>
+        </tr>
+      </thead>
+      <tbody>
+        {p.trades.map((t, i) => (
+          <tr key={t.id} id={`kx-${i}`} className={cls(i === p.hot && "on", t.symbol.toUpperCase() === p.pair && "is-pair")} onPointerEnter={() => p.onHot(i)}>
+            <td>{i + 1}</td>
+            <td className="l">{t.symbol}</td>
+            <td className="l">
+              <Side side={t.side === "buy" ? 1 : -1} label={false} /> {sideWord(t)}
+            </td>
+            <td>{shortDay(t.closeTime)}</td>
+            <td>{held(t)}</td>
+            <td>{money(Math.round(t.profitUsd), true)}</td>
+            <td>{t.inR && t.r !== null ? sgnR(t.r).replace(" R", "") : "–"}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
 
 // ── Import ─────────────────────────────────────────────────────────────────
 function ImportPanel(props: {
@@ -545,9 +531,11 @@ function ImportPanel(props: {
   fileRef: React.RefObject<HTMLInputElement | null>;
   onFile: (f: File) => void;
   hasData: boolean;
+  /** Der er ingen journal endnu, så importen er det næste at gøre */
+  first: boolean;
 }) {
   const [over, setOver] = useState(false);
-  const { imp, fileRef, onFile, hasData } = props;
+  const { imp, fileRef, onFile, hasData, first } = props;
   const pick = (files: FileList | null) => {
     const file = files?.[0];
     if (file) onFile(file);
@@ -555,8 +543,8 @@ function ImportPanel(props: {
   return (
     <Panel
       id="pk-import"
-      title="IMPORT"
-      meta="FTMO trading-journal.csv · højst 1 MB"
+      title="Import"
+      meta="FTMO trading-journal.csv, at most 1 MB"
     >
       <div
         className={cls("pk-drop", over && "over")}
@@ -583,19 +571,18 @@ function ImportPanel(props: {
         />
         {imp.state === "busy" ? (
           <div role="status">
-            <span className="st-spin" aria-hidden /> Indlæser {imp.name}…
+            Importing {imp.name}…
           </div>
         ) : (
           <>
             <button
-              className="btn pri"
+              className={cls("btn", first && "pri")}
               onClick={() => fileRef.current?.click()}
             >
-              {hasData ? "INDLÆS NY JOURNAL" : "VÆLG FIL"}
+              {hasData ? "Import new journal" : "Choose file"}
             </button>
             <div className="dim">
-              eller træk filen herind. Handler, du allerede har indlæst,
-              springes over.
+              or drag the file here. Trades you have already imported are skipped.
             </div>
           </>
         )}
@@ -604,37 +591,37 @@ function ImportPanel(props: {
         <div className="pk-imp-res" role="status">
           <div className="stat-row">
             <div className="stat">
-              <div className="l">NYE</div>
+              <div className="l">New</div>
               <div className="v">{imp.res.added}</div>
             </div>
             <div className="stat">
-              <div className="l">DUBLETTER</div>
+              <div className="l">Duplicates</div>
               <div className="v">{imp.res.duplicates}</div>
             </div>
             <div className="stat">
-              <div className="l">AFVIST</div>
+              <div className="l">Rejected</div>
               <div className={cls("v", imp.res.rejectedCount > 0 && "amber")}>
                 {imp.res.rejectedCount}
               </div>
             </div>
             <div className="stat">
-              <div className="l">I ALT</div>
+              <div className="l">In total</div>
               <div className="v">{imp.res.total}</div>
             </div>
           </div>
           {imp.res.rejected.length > 0 && (
             <details className="pk-rej">
-              <summary>Afviste linjer</summary>
+              <summary>Rejected lines</summary>
               <ul>
                 {imp.res.rejected.map((r) => (
                   <li key={r.line}>
-                    <b>linje {r.line}</b>{" "}
+                    <b>line {r.line}</b>{" "}
                     <span className="dim">{r.reason}</span>
                   </li>
                 ))}
                 {imp.res.rejectedCount > imp.res.rejected.length && (
                   <li className="dim">
-                    … og {imp.res.rejectedCount - imp.res.rejected.length} flere
+                    … and {imp.res.rejectedCount - imp.res.rejected.length} more
                   </li>
                 )}
               </ul>
@@ -657,55 +644,57 @@ const DEFAULT_ACC: PersonalAccount = {
 function AccountPanel(props: {
   account: PersonalAccount | null;
   assumed: boolean;
-  disabled: boolean;
+  /** Kontoen er ikke hentet: hvorfor. Så er felterne tomme, for de kendes ikke. */
+  missing?: string;
   onSave: (a: PersonalAccount | null) => Promise<void>;
 }) {
   const init = props.account ?? DEFAULT_ACC;
+  const known = !props.missing;
+  const field = (v: string) => ({ value: known ? v : "", disabled: !known });
   const [size, setSize] = useState(String(init.size));
   const [phase, setPhase] = useState<Phase>(init.phase);
   const [daily, setDaily] = useState(String(init.dailyLossPct));
   const [max, setMax] = useState(String(init.maxLossPct));
   const [busy, setBusy] = useState(false);
-  const num = (v: string) => Number(v.replace(",", "."));
-  const err = !(num(size) >= 1000 && num(size) <= 2_000_000)
-    ? "Kontostørrelse: 1000–2000000"
-    : !(num(daily) > 0 && num(daily) <= 50) || !(num(max) > 0 && num(max) <= 50)
-      ? "Tabsgrænser: over 0 og højst 50 %"
+  const err = !(parseMoney(size) >= 1000 && parseMoney(size) <= 2_000_000)
+    ? "Account size: 1,000 to 2,000,000"
+    : !(parseNumber(daily) > 0 && parseNumber(daily) <= 50) || !(parseNumber(max) > 0 && parseNumber(max) <= 50)
+      ? "Loss limits: above 0 and at most 50%"
       : null;
+  const changed = parseMoney(size) !== init.size || phase !== init.phase || parseNumber(daily) !== init.dailyLossPct || parseNumber(max) !== init.maxLossPct;
   const save = async () => {
     if (err) return;
     setBusy(true);
     // Øvrige felter (fx csvTimeZone/dailyResetZone) bevares uændret
     await props.onSave({
       ...props.account,
-      size: num(size),
+      size: parseMoney(size),
       phase,
-      dailyLossPct: num(daily),
-      maxLossPct: num(max),
+      dailyLossPct: parseNumber(daily),
+      maxLossPct: parseNumber(max),
     });
     setBusy(false);
   };
   return (
     <Panel
       id="pk-konto"
-      title="KONTO"
-      meta={props.assumed ? "ikke sat · regnet med 10k fase 1" : "gemt"}
+      title="Account" meta={props.missing ? props.missing : props.assumed ? "not set, calculated with 10k in Challenge" : "saved"}
     >
       <div className="form pk-form">
         <label className="full">
-          KONTOSTØRRELSE ($)
+          Account size in $
           <input
             className="inp"
             inputMode="numeric"
-            value={size}
+            {...field(size)}
             onChange={(e) => setSize(e.target.value)}
           />
         </label>
         <label className="full">
-          FASE
+          Phase
           <select
             className="inp"
-            value={String(phase)}
+            {...field(String(phase))}
             onChange={(e) =>
               setPhase(
                 e.target.value === "funded"
@@ -714,144 +703,42 @@ function AccountPanel(props: {
               )
             }
           >
-            <option value="1">Fase 1 (Challenge)</option>
-            <option value="2">Fase 2 (Verification)</option>
+            {!known && <option value="">Not loaded</option>}
+            <option value="1">Challenge (phase 1)</option>
+            <option value="2">Verification (phase 2)</option>
             <option value="funded">Funded</option>
           </select>
         </label>
         <label>
-          DAGLIGT TAB %
+          Daily loss %
           <input
             className="inp"
             inputMode="decimal"
-            value={daily}
+            {...field(daily)}
             onChange={(e) => setDaily(e.target.value)}
           />
         </label>
         <label>
-          MAKS TAB %
+          Max loss %
           <input
             className="inp"
             inputMode="decimal"
-            value={max}
+            {...field(max)}
             onChange={(e) => setMax(e.target.value)}
           />
         </label>
       </div>
       {err && <div className="err">{err}</div>}
       <div className="pk-actions">
-        <span className="dim">Bruges til advarsler og pass-tabellen.</span>
+        <span className="dim">Used for the warnings and the pass table.</span>
         <button
-          className="btn sm pri"
-          disabled={props.disabled || busy || !!err}
+          className={cls("btn sm", changed && "pri")}
+          disabled={!known || busy || !!err}
           onClick={save}
         >
-          {busy ? "GEMMER…" : "GEM"}
+          {busy ? "Saving…" : "Save"}
         </button>
       </div>
-    </Panel>
-  );
-}
-
-// ── Overblik ───────────────────────────────────────────────────────────────
-function Ci({ e, d, asPct }: { e: Est; d: number; asPct?: boolean }) {
-  const v = (x: number) => (asPct ? (x * 100).toFixed(d) : x.toFixed(d));
-  if (!e.ci && e.se === undefined) return null;
-  return (
-    <div className="unc" title="95 %-interval / standardfejl">
-      {e.ci ? `[${v(e.ci[0])} – ${v(e.ci[1])}]` : ""}
-      {e.se !== undefined ? ` ± ${v(e.se)} SE` : ""}
-    </div>
-  );
-}
-
-function Overview({ s }: { s: PersonalSummary }) {
-  return (
-    <Panel
-      id="pk-overblik"
-      title="OVERBLIK"
-      meta={`${s.n} handler · ${s.nWithR} med brugbar R`}
-    >
-      {s.fewTrades && (
-        <p className="note warn">
-          <b>For få handler.</b> Kun {s.nWithR} handler kan bruges til R (under{" "}
-          {FEW}). Usikkerheden er så stor, at tallene næsten intet siger om din
-          kant endnu. Se på intervallerne i [klammer], ikke kun tallet.
-        </p>
-      )}
-      <div className="stat-row pk-stats">
-        <div className="stat">
-          <div className="l">HANDLER</div>
-          <div className="v">{s.n}</div>
-          <div className="unc">{s.nWithR} i R</div>
-        </div>
-        <div className="stat">
-          <div className="l">NETTO</div>
-          <div className="v">{usd(s.netUsd)}</div>
-        </div>
-        <div className="stat">
-          <div className="l">E[R]</div>
-          <div className="v">{s.expR ? sgnR(s.expR.value, 3) : "–"}</div>
-          {s.expR && <Ci e={s.expR} d={3} />}
-        </div>
-        <div className="stat">
-          <div className="l">t</div>
-          <div className="v">{s.expR ? f(s.expR.t, 2) : "–"}</div>
-          {s.expR && (
-            <div className="unc">
-              {Math.abs(s.expR.t) >= 2
-                ? "tydeligt forskellig fra 0"
-                : "ikke tydeligt forskellig fra 0"}
-            </div>
-          )}
-        </div>
-        <div className="stat">
-          <div className="l">VINDERE</div>
-          <div className="v">{s.win ? pct(s.win.value) : "–"}</div>
-          {s.win && <Ci e={s.win} d={0} asPct />}
-        </div>
-        <div className="stat">
-          <div className="l">PROFIT FACTOR</div>
-          <div className="v">{s.pf ? f(s.pf.value, 2) : "–"}</div>
-          {s.pf && <Ci e={s.pf} d={2} />}
-        </div>
-        <div className="stat">
-          <div className="l">HANDLER/MÅNED</div>
-          <div className="v">
-            {s.tradesPerMonth !== null ? f(s.tradesPerMonth, 1) : "–"}
-          </div>
-        </div>
-        <div className="stat">
-          <div className="l">RISIKO PR. HANDEL</div>
-          <div className="v">
-            {s.riskPct ? `${f(s.riskPct.median, 2)}%` : "–"}
-          </div>
-          {s.riskPct && (
-            <div className="unc">
-              min {f(s.riskPct.min, 2)} · maks {f(s.riskPct.max, 2)}
-            </div>
-          )}
-        </div>
-        <div className="stat">
-          <div className="l">TOP-3 ANDEL</div>
-          <div
-            className={cls(
-              "v",
-              s.top3Share !== null && s.top3Share > 0.5 && "amber",
-            )}
-          >
-            {s.top3Share !== null ? pct(s.top3Share) : "–"}
-          </div>
-          <div className="unc">af gevinsten fra 3 handler</div>
-        </div>
-      </div>
-      {s.notes
-        .filter((n) => !s.fewTrades || !/få handler/i.test(n))
-        .map((n) => (
-          <p key={n} className="note">
-            {n}
-          </p>
-        ))}
     </Panel>
   );
 }
@@ -873,22 +760,19 @@ function Warnings({
   return (
     <Panel
       id="pk-adv"
-      title="ADVARSLER"
-      meta={total ? `${total} i alt` : "ingen"}
+      title="Warnings" meta={total ? `${total} in the journal` : "none in the journal"}
     >
       {total === 0 ? (
         <div className="empty">
           <div className="dim">
-            Ingen handler over 2 % risiko, ingen dage over den daglige
-            tabsgrænse og ingen handler uden SL.
+            No trades above 2% risk, no days above the daily loss limit and no trades without a stop.
           </div>
         </div>
       ) : (
         <div className="pk-warn">
           <WarnRow
             n={w.highRisk.length}
-            title="Risiko over 2 % pr. handel"
-            hint="FTMO tillader det, men få tab i træk kan så koste en stor del af bufferen."
+            title={w.highRisk.length === 1 ? "trade with risk above 2%" : "trades with risk above 2%"} hint="FTMO allows it, but then a few losses in a row can cost a large part of the buffer."
           >
             {w.highRisk.map((x) => (
               <span key={x.id} className="chip">
@@ -898,19 +782,17 @@ function Warnings({
           </WarnRow>
           <WarnRow
             n={w.dailyLoss.length}
-            title="Dage, hvor det daglige tab kunne være overskredet"
-            hint="Realiseret tab plus risikoen på alle åbne stop samme dag, hvis alle stop var ramt."
+            title={w.dailyLoss.length === 1 ? "day when the daily loss limit could have been exceeded" : "days when the daily loss limit could have been exceeded"} hint="Realised loss plus the risk on all open stops the same day, if every stop had been hit."
           >
             {w.dailyLoss.map((x) => (
               <span key={x.date} className="chip">
-                {day(x.date)} · tab {usd(x.lossUsd)} / grænse {usd(x.limitUsd)}
+                {day(x.date)} · loss {usd(x.lossUsd)} / limit {usd(x.limitUsd)}
               </span>
             ))}
           </WarnRow>
           <WarnRow
             n={w.noSl.length}
-            title="Handler uden stop loss"
-            hint="Uden SL kan risiko og R ikke beregnes; handlerne tæller med i P/L, men ikke i E[R]."
+            title={w.noSl.length === 1 ? "trade without a stop" : "trades without a stop"} hint="Without a stop, risk and R cannot be calculated. The trades count in the result in dollars, but not in average R, E[R]."
           >
             {w.noSl.map((id) => (
               <span key={id} className="chip">
@@ -934,7 +816,7 @@ function WarnRow(props: {
   return (
     <div className="pk-warn-row">
       <div>
-        <b className="amber">{props.n}</b> {props.title}
+        <b className="white">{props.n}</b> {props.title}
         <div className="dim">{props.hint}</div>
       </div>
       <div className="pk-chips">{props.children}</div>
@@ -952,11 +834,10 @@ function PassTable({
 }) {
   if (!p) {
     return (
-      <Panel id="pk-pass" title="PASS-CHANCE">
+      <Panel id="pk-pass" title="Chance to pass">
         <div className="empty">
           <div className="dim">
-            Kræver flere handler med brugbar R (med SL). Pass-chancen beregnes,
-            når der er nok.
+            Needs more trades with a usable R (with a stop). The chance to pass is calculated when there are enough.
           </div>
         </div>
       </Panel>
@@ -966,29 +847,25 @@ function PassTable({
     p.cells.find((c) => c.edgeFrac === e && c.riskPct === r);
   const edgeText = (e: number) =>
     e === 1
-      ? "Din E[R] (100 %)"
+      ? "Your E[R] (100%)"
       : e === 0
-        ? "Ingen kant (0 %)"
-        : `Halv E[R] (${f(e * 100, 0)} %)`;
+        ? "No edge (0%)"
+        : `${e === 0.5 ? "Half" : "Part of your"} E[R] (${f(e * 100, 0)}%)`;
   return (
     <Panel
       id="pk-pass"
-      title="PASS-CHANCE"
-      meta={`fase 1 inden for ${p.horizonMonths} mdr. · ${usd(account.size)}${account.assumed ? " (antaget)" : ""} · ${p.paths} stier`}
+      title="Chance to pass"
+      meta={`Challenge within ${p.horizonMonths} months, from the journal, ${usd(account.size)}${account.assumed ? " (assumed)" : ""}, ${f(p.paths, 0)} simulated runs`}
     >
       <p className="note">
-        Simuleret ud fra dine egne handler (E[R] {sgnR(p.meanR, 3)},{" "}
-        {f(p.tradesPerDay, 2)} handler pr. handelsdag). Rækkerne viser, hvad der
-        sker, hvis din rigtige kant kun er halvt så god eller slet ingen,
-        hvilket er realistisk med få handler. Hver celle: chancen for at bestå /
-        chancen for at miste kontoen. Den markerede celle er din nuværende
-        risiko med halv E[R] som forsigtigt bud.
+        Simulated from your own trades (E[R] {sgnR(p.meanR, 3)},{" "}
+        {f(p.tradesPerDay, 2)} trades per trading day). The rows show what happens if your real edge is only half as good or does not exist, which is realistic with few trades. Each cell: the chance to pass / the chance to lose the account. The marked cell is your current risk with half E[R] as a cautious estimate.
       </p>
       <div className="pk-scroll">
         <table className="tbl static pk-pass">
           <thead>
             <tr>
-              <th className="l">EDGE \ RISIKO</th>
+              <th className="l">Your edge at a risk of</th>
               {p.riskPcts.map((r) => (
                 <th
                   key={r}
@@ -1013,14 +890,14 @@ function PassTable({
                       aria-current={on ? "true" : undefined}
                       title={
                         c
-                          ? `Består ${pct(c.pPass, 1)} · dagligt tab ${pct(c.pDaily, 1)} · maks tab ${pct(c.pMax, 1)} · uafklaret ${pct(c.pOpen, 1)}${Number.isFinite(c.medDaysToPass) ? ` · median ${Math.round(c.medDaysToPass)} handelsdage` : ""}`
+                          ? `Passes ${pct(c.pPass, 1)} · daily loss ${pct(c.pDaily, 1)} · max loss ${pct(c.pMax, 1)} · undecided ${pct(c.pOpen, 1)}${Number.isFinite(c.medDaysToPass) ? ` · median ${Math.round(c.medDaysToPass)} trading days` : ""}`
                           : undefined
                       }
                     >
                       {c ? (
                         <>
                           <b>{pct(c.pPass)}</b>
-                          <span className="dim"> / mister {pct(c.pLose)}</span>
+                          <span className="dim"> / loses {pct(c.pLose)}</span>
                         </>
                       ) : (
                         "–"
@@ -1040,94 +917,70 @@ function PassTable({
 
 // ── Handler ────────────────────────────────────────────────────────────────
 const FLAG_TEXT: Record<string, [string, string]> = {
-  "no-sl": ["UDEN SL", "Ingen stop loss: risiko og R kan ikke beregnes"],
+  "no-sl": ["No stop", "No stop loss: risk and R cannot be calculated"],
   scratch: [
-    "SCRATCH",
-    "Meget lille lot eller under 60 sekunder: tæller ikke i R",
+    "Scratch",
+    "Very small lot or under 60 seconds: does not count in R",
   ],
   "sl-moved": [
-    "SL FLYTTET",
-    "SL ligger på eller forbi entry: den oprindelige risiko kendes ikke",
+    "Stop moved",
+    "The stop is at or past the entry: the initial risk is not known",
   ],
   "no-value": [
-    "UDEN VÆRDI",
-    "Værdien pr. prisenhed kan ikke udledes (lukket på entry eller profit 0)",
+    "No value",
+    "The value per price unit cannot be derived (closed at the entry or profit 0)",
   ],
-  "risk-high": ["> 2 %", "Risiko over 2 % af balancen"],
+  "risk-high": ["> 2%", "Risk above 2% of the balance"],
 };
 
-function TradeList({ trades }: { trades: AnalyzedTrade[] }) {
+function TradeList({ trades, name }: { trades: AnalyzedTrade[]; name: string }) {
   const [shown, setShown] = useState(LIST_STEP);
-  const rows = trades.slice(0, shown);
+  // Nyeste først, men med samme numre som i tegningen
+  const rows = trades.map((t, i) => ({ t, nr: i + 1 })).reverse().slice(0, shown);
   return (
-    <Panel
-      id="pk-handler"
-      title="HANDLER"
-      meta={`${trades.length} · nyeste først`}
-    >
-      {trades.length === 0 ? (
-        <div className="empty">
-          <div className="dim">
-            Handlerne vises her, når serveren sender listen.
-          </div>
-        </div>
-      ) : (
-        <div className="pk-tbl-wrap">
-          <table className="tbl pk-trades">
-            <thead>
-              <tr>
-                <th className="l">LUKKET</th>
-                <th className="l">SYMBOL</th>
-                <th className="l">RETNING</th>
-                <th>LOT</th>
-                <th>RISIKO</th>
-                <th>R</th>
-                <th>P/L</th>
-                <th className="l">MÆRKER</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((t) => (
-                <tr key={t.id}>
-                  <td className="l">{dt(t.closeTime)}</td>
-                  <td className="l">{t.symbol}</td>
-                  <td className="l">{t.side === "buy" ? "KØB" : "SALG"}</td>
-                  <td>{f(t.volume, 2)}</td>
-                  <td
-                    className={cls(
-                      t.riskPct !== null && t.riskPct > 2 && "amber",
-                    )}
-                  >
-                    {t.riskPct !== null ? `${f(t.riskPct, 2)}%` : "–"}
-                  </td>
-                  <td className={cls(!t.inR && "dim")}>
-                    {t.r !== null ? sgnR(t.r) : "–"}
-                  </td>
-                  <td>{usd(t.profitUsd)}</td>
-                  <td className="l">
-                    {t.flags.map((fl) => (
-                      <span
-                        key={fl}
-                        className="chip pk-flag"
-                        title={FLAG_TEXT[fl]?.[1]}
-                      >
-                        {FLAG_TEXT[fl]?.[0] ?? fl}
-                      </span>
-                    ))}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {trades.length > shown && (
-            <button
-              className="btn sm"
-              onClick={() => setShown((n) => n + LIST_STEP)}
-            >
-              VIS {Math.min(LIST_STEP, trades.length - shown)} FLERE
-            </button>
-          )}
-        </div>
+    <Panel id="pk-handler" title="Trades" meta={`${trades.length} from ${name}, newest first`} bodyClass="flush pk-scroll">
+      <table className="tbl static">
+        <thead>
+          <tr>
+            <th>No.</th>
+            <th className="l">Pair</th>
+            <th className="l">Side</th>
+            <th>USD</th>
+            <th>R</th>
+            <th className="l">Closed</th>
+            <th>Lots</th>
+            <th>Risk</th>
+            <th className="l">Flags</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ t, nr }) => (
+            <tr key={t.id}>
+              <td>{nr}</td>
+              <td className="l">{t.symbol}</td>
+              <td className="l">
+                <Side side={t.side === "buy" ? 1 : -1} label={false} /> {sideWord(t)}
+              </td>
+              <td>{money(t.profitUsd, true)}</td>
+              <td className={cls(!t.inR && "dim")}>{t.r !== null ? sgnR(t.r) : "–"}</td>
+              <td className="l">{dt(t.closeTime)}</td>
+              <td>{f(t.volume, 2)}</td>
+              <td className={cls(t.riskPct !== null && t.riskPct > 2 && "white")}>{t.riskPct === null ? "–" : `${f(t.riskPct, 2)}%`}</td>
+              <td className="l">
+                {t.flags.map((fl) => (
+                  <span key={fl} className="chip pk-flag" title={FLAG_TEXT[fl]?.[1]}>
+                    {FLAG_TEXT[fl]?.[0] ?? fl}
+                  </span>
+                ))}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {trades.length > shown && (
+        <button className="btn sm pk-more" onClick={() => setShown((n) => n + LIST_STEP)}>
+          Show {Math.min(LIST_STEP, trades.length - shown)} more
+        </button>
       )}
     </Panel>
   );
@@ -1141,27 +994,27 @@ function DeleteModal(props: {
 }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const ok = text.trim().toUpperCase() === "SLET";
+  // Serveren får altid sin egen bekræftelse (SLET); her godtages ordet på begge sprog
+  const ok = ["DELETE", "SLET"].includes(text.trim().toUpperCase());
   return (
-    <Modal title="SLET MINE DATA" onClose={props.onCancel}>
+    <Modal title="Delete my data" onClose={props.onCancel}>
       <p>
-        Sletter alle dine {props.count} importerede handler fra MIN KANT. Det
-        kan ikke fortrydes, men du kan altid indlæse journalen igen.
-        C1-modellen, din FX-journal og aktiesiden påvirkes ikke.
+        Deletes all your {props.count} imported trades from My Edge. This cannot be undone, but you can always import the journal again. The C1 model, your FX journal and the Stocks page are not affected.
       </p>
       <label className="pk-del">
-        Skriv <b>SLET</b> for at bekræfte
+        <span>
+          Type <b>Delete</b> to confirm
+        </span>
         <input
           className="inp"
-          autoFocus
           value={text}
           onChange={(e) => setText(e.target.value)}
-          aria-label="Skriv SLET for at bekræfte"
+          aria-label="Type Delete to confirm"
         />
       </label>
       <div className="modal-f">
         <button className="btn" onClick={props.onCancel}>
-          ANNULLER
+          Cancel
         </button>
         <button
           className="btn danger"
@@ -1172,7 +1025,7 @@ function DeleteModal(props: {
             setBusy(false);
           }}
         >
-          {busy ? "SLETTER…" : "SLET ALT"}
+          {busy ? "Deleting…" : "Delete all"}
         </button>
       </div>
     </Modal>
@@ -1181,15 +1034,12 @@ function DeleteModal(props: {
 
 function HelpModal({ onClose }: { onClose: () => void }) {
   return (
-    <Modal title="HJÆLP · MIN KANT" onClose={onClose}>
+    <Modal title="Help · My Edge" onClose={onClose}>
       <div className="help">
         <p>
-          MIN KANT viser statistik for din egen manuelle handel ud fra
-          FTMO&apos;s trading-journal. Den er helt adskilt fra C1-modellen:
-          ingen tal blandes, og intet her ændrer signaler eller sizing. Skriv
-          hvor som helst for at bruge kommandolinjen.
+          My Edge shows statistics for your own manual trading, from FTMO&apos;s trading journal. It is completely separate from the C1 model: no numbers are mixed, and nothing here changes signals or sizing. Type anywhere to use the command line.
         </p>
-        <table className="tbl static">
+        <table className="tbl static help-codes">
           <tbody>
             {KANT_CMDS.map((c) => (
               <tr key={c.code}>
@@ -1204,12 +1054,9 @@ function HelpModal({ onClose }: { onClose: () => void }) {
             ))}
           </tbody>
         </table>
-        <h4>Sådan læses tallene</h4>
+        <h4>How to read the numbers</h4>
         <p>
-          R = resultat i forhold til den risiko, du tog (afstand til SL). Tal i
-          [klammer] er 95 %-intervaller, ± er standardfejl. t over cirka 2
-          betyder, at E[R] tydeligt adskiller sig fra 0. Under {FEW} handler er
-          alle tal meget usikre.
+          R = the result relative to the risk you took (distance to the stop). Numbers in brackets are 95% intervals, ± is the standard error. t above about 2 means that E[R] is clearly different from 0. Below {FEW} trades all numbers are very uncertain.
         </p>
       </div>
     </Modal>

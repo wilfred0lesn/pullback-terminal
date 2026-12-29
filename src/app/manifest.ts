@@ -5,10 +5,10 @@ import type { MetadataRoute } from "next";
 
 /** Genveje i Dock-/højrekliksmenuen. Siderne selv kræver login; uden session sender proxy'en til /login i samme vindue. */
 const APP_SHORTCUTS = [
-  { name: "FX-TERMINAL", url: "/" },
-  { name: "AKTIER", url: "/aktier" },
-  { name: "MIN KANT", url: "/kant" },
-  { name: "LAB", url: "/lab" },
+  { name: "Terminal", url: "/" },
+  { name: "Stocks", url: "/aktier" },
+  { name: "My Edge", url: "/kant" },
+  { name: "Lab", url: "/lab" },
 ] as const;
 
 export default function manifest(): MetadataRoute.Manifest {
@@ -17,7 +17,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: "/",
     name: "FTMO-QS Terminal",
     short_name: "FTMO-QS",
-    description: "Swing-terminal: signaler, lots og risiko for FTMO-kontoen.",
+    description: "Swing terminal: signals, lots and risk for the FTMO account.",
     start_url: "/",
     scope: "/",
     display: "standalone",
@@ -27,8 +27,8 @@ export default function manifest(): MetadataRoute.Manifest {
     // ("focus-existing" ville kun fokusere uden at skifte side, så genvejene ville ikke virke uden launchQueue-kode.)
     // Et klik på Dock-ikonet for en kørende app aktiverer bare vinduet (macOS) og skifter ikke side.
     launch_handler: { client_mode: ["navigate-existing", "auto"] },
-    background_color: "#000000",
-    theme_color: "#000000",
+    background_color: "#060606",
+    theme_color: "#060606",
     icons: [
       { src: "/icons/qs-dots-192.png", sizes: "192x192", type: "image/png" },
       { src: "/icons/qs-dots-512.png", sizes: "512x512", type: "image/png" },

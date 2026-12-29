@@ -20,7 +20,7 @@ enum EdgeCompare {
     static func finding(_ d: EdgeDiff?, account: String, journalR: Double? = nil, currentR: Double? = nil) -> Finding {
         guard let d else { return Finding(title: "No comparison", text: "The server did not send a comparison for \(account).", few: true) }
         let range = d.expR?.ci.map { "\(Fmt.r($0[0])) to \(Fmt.r($0[1]))" } ?? "", size = Fmt.number(d.expR.map { abs($0.value) })
-        let same = Double(size) == 0, gap = "\(size)R \((d.expR?.value ?? 0) < 0 ? "below" : "above") the journal"
+        let same = Double(size) == 0, gap = "\(size) R \((d.expR?.value ?? 0) < 0 ? "below" : "above") the journal"
         switch d.verdict {
         case .tooFew:
             // Snittene står med, ellers siger den vigtigste sætning intet om, hvordan det går
@@ -109,7 +109,7 @@ enum EdgeCompare {
             Row(name: mean.name, imported: mean.imported, current: mean.current, change: gap),
             row("Win rate", { $0.summary.win?.value }, share, points) { range($0.summary.win) { Fmt.share($0) } },
             row("Profit factor", { $0.summary.pf?.value }, { Fmt.number($0) }, { signed($0, digits: 2) }) { range($0.summary.pf) { Fmt.number($0) } },
-            fall("Max drawdown, R", inR: true) { signed($0, digits: 2, unit: "R") },
+            fall("Max drawdown, R", inR: true) { signed($0, digits: 2, unit: " R") },
             fall("Max drawdown, $", inR: false) { Fmt.money($0) },
             row("Net result", { $0.summary.netUsd }, money, money),
             row("Trades per month", { $0.summary.tradesPerMonth }, { Fmt.number($0, digits: 1) }, { signed($0, digits: 1) }),

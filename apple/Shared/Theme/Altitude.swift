@@ -311,13 +311,13 @@ private struct Plan: Equatable {
                 c.stroke(p, with: .color(m.color.opacity(0.8)), lineWidth: 0.8)
             }
             let shown = m.name == "Now" || m.name == "Last seen" || m.name == "Balance" ? a.now : m.v
-            c.draw(Text(QS.money(shown)).font(.system(size: big, weight: .semibold, design: .monospaced)).foregroundStyle(m.color), at: CGPoint(x: x, y: spot - small / 2 - 0.5), anchor: .leading)
-            c.draw(Text(m.name).font(.system(size: small, weight: .medium)).foregroundStyle(m.color == QS.bone ? QS.dim : m.color), at: CGPoint(x: x, y: spot + big / 2 + 0.5), anchor: .leading)
+            c.draw(Text(QS.money(shown)).font(QSFont.font(big, medium: true)).foregroundStyle(m.color), at: CGPoint(x: x, y: spot - small / 2 - 0.5), anchor: .leading)
+            c.draw(Text(m.name).font(QSFont.font(small, medium: true)).foregroundStyle(m.color == QS.bone ? QS.dim : m.color), at: CGPoint(x: x, y: spot + big / 2 + 0.5), anchor: .leading)
         }
 
         if !old, !a.broken {
             for (k, text) in plan.chance.reversed().enumerated() {
-                c.draw(Text(text).font(.system(size: plan.chanceSize, weight: .semibold)).monospacedDigit().foregroundStyle(QS.bone), at: CGPoint(x: plan.inset, y: plan.topY - (plan.wide ? 18 : 15 * u) - CGFloat(k) * plan.chanceSize * 1.25), anchor: .leading)
+                c.draw(Text(text).font(QSFont.font(plan.chanceSize, medium: true)).foregroundStyle(QS.bone), at: CGPoint(x: plan.inset, y: plan.topY - (plan.wide ? 18 : 15 * u) - CGFloat(k) * plan.chanceSize * 1.25), anchor: .leading)
             }
         }
     }
@@ -354,10 +354,10 @@ private struct Plan: Equatable {
         }
         let u = plan.unit
         func amount(_ size: CGFloat) -> GraphicsContext.ResolvedText {
-            c.resolve(Text(QS.money(abs(room))).font(.system(size: size * u, weight: .bold, design: .monospaced)).foregroundStyle(ink))
+            c.resolve(Text(QS.money(abs(room))).font(QSFont.font(size * u, medium: true)).foregroundStyle(ink))
         }
         var number = amount(plan.compact ? 15 : plan.wide ? 34 : 20)
-        let name = c.resolve(Text(text).font(.system(size: (plan.compact ? 10 : plan.wide ? 14 : 11) * u, weight: .medium)).foregroundStyle(room <= 0 ? QS.down : QS.dim))
+        let name = c.resolve(Text(text).font(QSFont.font((plan.compact ? 10 : plan.wide ? 14 : 11) * u, medium: true)).foregroundStyle(room <= 0 ? QS.down : QS.dim))
         let ts = name.measure(in: plan.size)
         // Teksten står midt på stregen. Er stregen for kort, står den lige over flyet, fri af sporet og vejene.
         let low = max(jet.y, from.y) + 8, high = limit - 4

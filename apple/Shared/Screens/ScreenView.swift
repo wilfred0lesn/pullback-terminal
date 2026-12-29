@@ -18,7 +18,7 @@ struct ScreenView: View {
         case .tokens: TokenUsageScreen()
         case .settings:
             #if os(macOS)
-            SettingsView(embedded: true).qsScreen(Screen.settings.title)
+            SettingsView(embedded: true)
             #else
             SettingsScreen()
             #endif

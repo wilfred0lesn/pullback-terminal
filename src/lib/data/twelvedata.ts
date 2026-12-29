@@ -99,14 +99,14 @@ export async function fetchHourlyBatch(
   const left = res.headers.get("api-credits-left");
   const body = (await res.json()) as Record<string, unknown> & { status?: string; code?: number; message?: string };
   if (body.status === "error" && typeof body.code === "number") {
-    throw new TwelveDataError(body.code, String(body.message ?? "fejl"));
+    throw new TwelveDataError(body.code, String(body.message ?? "Error"));
   }
   const data: Record<string, HourBar[]> = {};
   const errors: Record<string, string> = {};
   for (const s of tdSymbols) {
     const part = body[s] as { status?: string; message?: string; values?: TdValue[] } | undefined;
     if (part && part.status === "ok") data[s] = toBars(part.values);
-    else errors[s] = part?.message ?? "mangler i svar";
+    else errors[s] = part?.message ?? "Missing from the response";
   }
   return { data, errors, creditsLeft: left === null ? null : Number(left) };
 }

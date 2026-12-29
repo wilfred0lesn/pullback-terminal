@@ -225,7 +225,7 @@ test("mcp: opgaver står i rækkefølge, og gamle eller manglende data giver adv
   assert.match(o.todo[0].text, /CADJPY.*must be checked in MT5 now.*The close crossed SMA7/);
   assert.equal(o.todo[0].symbol, "CADJPY");
   assert.equal(o.todo[1].original_danish, "En helt ny tekst"); // ukendt tekst gættes ikke
-  assert.match(o.todo[2].text, /Algo Trading is turned off/);
+  assert.match(o.todo[2].text, /Algo Trading is (turned )?off/);
   assert.match(o.todo[3].text, /AUDUSD.*same direction in USD/);
   assert.match(o.todo[4].text, /buy GBPUSD, 0.1 lots/);
   assert.equal(o.freshness.data.lastError_original_danish, "fejl");
@@ -414,6 +414,7 @@ test("mcp-oversættelse: alle serverens faste tekster har en engelsk udgave; uke
   for (const s of all) assert.ok(english(s), s);
   assert.equal(english(calc.captionEdgeBand(e)), "95% interval for edge per trade: −0.04…+0.12R (centre +0.04R, n=294, out-of-sample). Positive, not proven.");
   for (const s of ["En ny tekst", "Horisont: de næste 49 handler. Og mere.", "constructor", ""]) assert.equal(english(s), null);
+  for (const s of ["The Mac has not checked in", "Time stop (10 bars)", "No new signals at the latest close."]) assert.equal(english(s), s); // serveren sender nu engelsk
 });
 
 // Rører den rigtige nøglering, så den køres kun, når man beder om det. Posten slettes igen.

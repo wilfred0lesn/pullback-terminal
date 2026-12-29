@@ -2,6 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { NewAccountInput } from "@/app/actions";
+import { closeStart, settingsPatch, settingsText } from "./calc/forms";
+import { parseMoney, parseNumber } from "./calc/parse";
+import { StrokeKey } from "./sheet/StrokeKey";
+import { CLOSE_REASONS, codeText, exitReason } from "./storedText";
+import { bare, whyOf } from "./terminal/model";
 import {
   ACCOUNT_SIZES,
   gapSafe,
@@ -16,8 +21,8 @@ import {
   type Phase,
 } from "@/lib/config";
 import { mcPool, type OpenPosition, type Ticket } from "@/lib/derive";
-import { cls, isNum, lots as fmtLots, num, pct, px, short, signedUsd, sizeLabel, usd } from "@/lib/format";
-import { FUNCTIONS } from "@/lib/functions";
+import { cls, isNum, lots as fmtLots, num, pct, px, rMult, short, signedUsd, sizeLabel, usd } from "@/lib/format";
+import { FN_GROUPS, FUNCTIONS } from "@/lib/functions";
 import { simulateChallenge } from "@/lib/quant/montecarlo";
 import { riskBudget, sizeLots } from "@/lib/quant/sizing";
 import type { Snapshot } from "@/lib/snapshot";
@@ -26,12 +31,24 @@ import { execAdvice } from "@/lib/time";
 export function Modal(props: { title: string; onClose: () => void; wide?: boolean; size?: "wide" | "xl"; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") props.onClose();
+      if (e.key === "Escape") return props.onClose();
+      if (e.key !== "Tab" || !box.current) return;
+      // Tab bliver i dialogen
+      const all = [...box.current.querySelectorAll<HTMLElement>("a[href], button, input, select, textarea, [tabindex='0']")].filter((x) => !x.matches(":disabled") && x.checkVisibility());
+      const edge = e.shiftKey ? all[0] : all[all.length - 1];
+      if (all.length && (document.activeElement === edge || !box.current.contains(document.activeElement))) {
+        e.preventDefault();
+        (e.shiftKey ? all[all.length - 1] : all[0]).focus();
+      }
     };
     window.addEventListener("keydown", onKey);
-    box.current?.querySelector<HTMLElement>("input, select, button.pri")?.focus();
-    return () => window.removeEventListener("keydown", onKey);
+    (box.current?.querySelector<HTMLElement>(".modal-b :is(input, select, button.pri)") ?? box.current?.querySelector<HTMLElement>(".modal-h button"))?.focus({ preventScroll: true });
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      if (before?.isConnected) before.focus({ preventScroll: true });
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
@@ -43,9 +60,9 @@ export function Modal(props: { title: string; onClose: () => void; wide?: boolea
     >
       <div ref={box} className={cls("modal", (props.size ?? (props.wide ? "wide" : null)) ?? undefined)} role="dialog" aria-modal="true" aria-label={props.title}>
         <div className="modal-h">
-          <span>{props.title}</span>
-          <button onClick={props.onClose} aria-label="Luk">
-            ESC ×
+          <h2>{props.title}</h2>
+          <button type="button" onClick={props.onClose}>
+            Close <kbd>Esc</kbd>
           </button>
         </div>
         <div className="modal-b">{props.children}</div>
@@ -53,8 +70,6 @@ export function Modal(props: { title: string; onClose: () => void; wide?: boolea
     </div>
   );
 }
-
-const parse = (s: string) => Number(s.replace(",", "."));
 
 // ── Registrér åbnet handel ────────────────────────────────────────────────
 export interface OpenForm {
@@ -104,9 +119,9 @@ export function TradeModal(props: {
   const [stop, setStop] = useState(t ? t.stop.toFixed(digits) : "");
   const [note, setNote] = useState("");
 
-  const l = parse(lotsStr);
-  const e = parse(entry);
-  const st = parse(stop);
+  const l = parseNumber(lotsStr);
+  const e = parseNumber(entry);
+  const st = parseNumber(stop);
   const risk = s && l > 0 && e > 0 && st > 0 ? l * Math.abs(e - st) * s.usdPerUnit * acc.settings.lotUnits : NaN;
   const wrongSide = e > 0 && st > 0 && (side > 0 ? st >= e : st <= e);
   const over = Number.isFinite(risk) && risk > acc.budgetUsd * 1.05 + 0.5;
@@ -119,23 +134,23 @@ export function TradeModal(props: {
   };
 
   return (
-    <Modal title={t ? `REGISTRÉR ${t.side > 0 ? "KØB" : "SALG"} ${t.s.sym}` : "REGISTRÉR MANUEL HANDEL"} onClose={props.onClose}>
+    <Modal title={t ? `Register ${t.side > 0 ? "buy" : "sell"} ${t.s.sym}` : "Register a manual trade"} onClose={props.onClose}>
       <div className="form">
         {props.accounts.length > 1 && (
           <label className="full">
-            KONTO
+            Account
             <select className="inp" value={acc.id} onChange={(ev) => pickAccount(ev.target.value)}>
               {props.accounts.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name} · {usd(a.settings.balance, 0)}
-                  {a.lots !== null ? ` · ${fmtLots(a.lots)} lot` : ""}
+                  {a.lots !== null ? ` · ${fmtLots(a.lots)} lots` : ""}
                 </option>
               ))}
             </select>
           </label>
         )}
         <label>
-          PAR
+          Pair
           <select className="inp" value={symbol} disabled={!!t} onChange={(ev) => setSymbol(ev.target.value)}>
             {props.snap.syms.map((x) => (
               <option key={x.sym} value={x.sym}>
@@ -145,14 +160,14 @@ export function TradeModal(props: {
           </select>
         </label>
         <label>
-          RETNING
+          Direction
           <select className="inp" value={side} disabled={!!t} onChange={(ev) => setSide(Number(ev.target.value) > 0 ? 1 : -1)}>
-            <option value={1}>▲ LONG (køb)</option>
-            <option value={-1}>▼ SHORT (sælg)</option>
+            <option value={1}>Buy</option>
+            <option value={-1}>Sell</option>
           </select>
         </label>
         <label>
-          LOTS (som i MT5)
+          Lots (as in MT5)
           <input
             className="inp"
             inputMode="decimal"
@@ -164,7 +179,7 @@ export function TradeModal(props: {
           />
         </label>
         <label>
-          DIN ENTRYKURS FRA MT5
+          Your entry price from MT5
           <input
             className="inp"
             inputMode="decimal"
@@ -174,30 +189,30 @@ export function TradeModal(props: {
           />
         </label>
         <label>
-          STOP LOSS
+          Stop loss
           <input className="inp" inputMode="decimal" value={stop} onChange={(ev) => setStop(ev.target.value)} />
         </label>
         <label>
-          RISIKO TIL STOP
+          Risk to the stop
           <input className="inp" readOnly value={Number.isFinite(risk) ? usd(risk) : "–"} style={{ color: over ? "var(--amber)" : undefined }} />
         </label>
         <label className="full">
-          NOTE (valgfri)
+          Note (optional)
           <input className="inp" value={note} maxLength={200} onChange={(ev) => setNote(ev.target.value)} />
         </label>
       </div>
-      {!entry && <div className="note">Skriv kursen fra MT5 (Positions → handlen), ikke feedets kurs.</div>}
+      {!entry && <div className="note">Type the price from MT5 (Positions → the trade), not the feed&apos;s price.</div>}
       {advice && <div className="note warn">{advice}</div>}
-      {wrongSide && <div className="err">Stop ligger på den forkerte side af entry for en {side > 0 ? "long" : "short"}.</div>}
+      {wrongSide && <div className="err">The stop is on the wrong side of the entry for a {side > 0 ? "buy" : "sell"}.</div>}
       {over && !wrongSide && (
         <div className="note warn">
-          Risikoen ({usd(risk)}) er over budgettet for {acc.name} ({usd(acc.budgetUsd)}). Brug færre lots, hvis kursen er løbet fra signalet.
+          The risk ({usd(risk)}) is over the budget for {acc.name} ({usd(acc.budgetUsd)}). Use fewer lots if the price has moved away from the signal.
         </div>
       )}
       {props.error && <div className="err">{props.error}</div>}
       <div className="modal-f">
         <button className="btn" onClick={props.onClose}>
-          ANNULLÉR
+          Cancel
         </button>
         <button
           className="btn pri"
@@ -206,7 +221,7 @@ export function TradeModal(props: {
             props.onSubmit({ accountId: acc.id, symbol, side, lots: l, entryPx: e, stopPx: st, signalDate: t?.s.day ?? null, note })
           }
         >
-          {props.busy ? "GEMMER…" : "GEM HANDEL"}
+          {props.busy ? "Saving…" : "Save trade"}
         </button>
       </div>
     </Modal>
@@ -234,51 +249,49 @@ export function CloseModal(props: {
 }) {
   const { p } = props;
   const digits = p.s?.digits ?? 5;
-  const stopHit = p.status === "stop";
-  const startPx = stopHit ? p.t.stop_px : (p.nowPx ?? p.t.entry_px);
+  const [start] = useState(() => closeStart(p));
+  const { stopHit, px: startPx } = start;
   const usdPer = p.s?.usdPerUnit ?? NaN;
   const est = (exit: number) => (exit - p.t.entry_px) * p.t.side * p.t.lots * props.account.lotUnits * usdPer;
   const [exit, setExit] = useState(startPx.toFixed(digits));
   const [pnl, setPnl] = useState(Number.isFinite(est(startPx)) ? est(startPx).toFixed(2) : "");
   const [pnlTouched, setPnlTouched] = useState(false);
-  const [reason, setReason] = useState(
-    stopHit ? "Stop-loss" : p.status === "exit" ? (p.why.startsWith("Tidsstop") ? "Tidsstop" : "Model-exit") : "Manuel",
-  );
+  const [reason, setReason] = useState<string>(start.reason);
   const [apply, setApply] = useState(true);
   const [note, setNote] = useState("");
   const [advice] = useState(() => (stopHit ? null : execAdvice(Date.now())));
 
-  const ex = parse(exit);
-  const pl = parse(pnl);
+  const ex = parseNumber(exit);
+  const pl = parseMoney(pnl);
   const valid = ex > 0 && Number.isFinite(pl);
 
   return (
-    <Modal title={`LUK ${p.t.side > 0 ? "LONG" : "SHORT"} ${p.t.symbol} · ${fmtLots(p.t.lots)} LOT`} onClose={props.onClose}>
+    <Modal title={`Close ${p.t.side > 0 ? "buy" : "sell"} in ${p.t.symbol}, ${fmtLots(p.t.lots)} lots`} onClose={props.onClose}>
       <div className="note" style={{ marginTop: 0, marginBottom: 10 }}>
-        {props.accountName ? `Konto ${props.accountName} · ` : ""}Entry {px(p.t.entry_px, digits)} · stop {px(p.t.stop_px, digits)} · risiko{" "}
-        {usd(p.t.risk_usd)}. {p.why}
+        {props.accountName ? `Account ${props.accountName} · ` : ""}Entry {px(p.t.entry_px, digits)} ·{" "}
+        {bare(p) ? <b className="pa-alarm">no stop</b> : `stop ${px(p.t.stop_px, digits)} · risk ${usd(p.t.risk_usd)}`}. {whyOf(p)}
       </div>
       {advice && (
         <div className="note warn" style={{ marginTop: 0, marginBottom: 10 }}>
-          Har du ikke lukket i MT5 endnu? {advice}
+          Not closed in MT5 yet? {advice}
         </div>
       )}
       <div className="form">
         <label>
-          EXITKURS
+          Exit price
           <input
             className="inp"
             inputMode="decimal"
             value={exit}
             onChange={(ev) => {
               setExit(ev.target.value);
-              const v = parse(ev.target.value);
+              const v = parseNumber(ev.target.value);
               if (!pnlTouched && v > 0 && Number.isFinite(est(v))) setPnl(est(v).toFixed(2));
             }}
           />
         </label>
         <label>
-          RESULTAT I $ (fra MT5, inkl. kommission/swap)
+          Result in $ (from MT5, incl. commission and swap)
           <input
             className="inp"
             inputMode="decimal"
@@ -290,29 +303,31 @@ export function CloseModal(props: {
           />
         </label>
         <label>
-          ÅRSAG
+          Reason
           <select className="inp" value={reason} onChange={(ev) => setReason(ev.target.value)}>
-            {["Model-exit", "Tidsstop", "Stop-loss", "PASS", "Manuel"].map((r) => (
-              <option key={r}>{r}</option>
+            {CLOSE_REASONS.map((r) => (
+              <option key={r} value={r}>
+                {exitReason(r)}
+              </option>
             ))}
           </select>
         </label>
         <label>
-          R-MULTIPEL
+          R multiple
           <input
             className="inp"
             readOnly
-            value={valid && p.t.risk_usd > 0 ? `${pl / p.t.risk_usd >= 0 ? "+" : ""}${num(pl / p.t.risk_usd)}R` : "–"}
+            value={valid && !bare(p) && p.t.risk_usd > 0 ? `${pl / p.t.risk_usd >= 0 ? "+" : ""}${num(pl / p.t.risk_usd)} R` : "–"}
           />
         </label>
         <label className="full">
-          NOTE (valgfri)
+          Note (optional)
           <input className="inp" value={note} maxLength={200} onChange={(ev) => setNote(ev.target.value)} />
         </label>
         <label className="full check">
           <input type="checkbox" checked={apply} onChange={(ev) => setApply(ev.target.checked)} />
           <span>
-            Læg resultatet til balancen: {usd(props.account.balance)} → {valid ? usd(props.account.balance + pl) : "–"}{" "}
+            Add the result to the balance: {usd(props.account.balance)} → {valid ? usd(props.account.balance + pl) : "–"}{" "}
             {valid && <span className={pl >= 0 ? "up" : "dn"}>({signedUsd(pl)})</span>}
           </span>
         </label>
@@ -324,19 +339,19 @@ export function CloseModal(props: {
           style={{ marginRight: "auto" }}
           disabled={props.busy}
           onClick={props.onDelete}
-          title="Fjern handlen uden at ændre balancen"
+          title="Remove the trade without changing the balance"
         >
-          SLET (FEJLREGISTRERET)
+          Delete (registered by mistake)
         </button>
         <button className="btn" onClick={props.onClose}>
-          ANNULLÉR
+          Cancel
         </button>
         <button
           className="btn pri"
           disabled={!valid || props.busy}
           onClick={() => props.onSubmit({ exitPx: ex, pnlUsd: pl, reason, note, applyToBalance: apply })}
         >
-          {props.busy ? "GEMMER…" : "GEM LUKNING"}
+          {props.busy ? "Saving…" : "Save the close"}
         </button>
       </div>
     </Modal>
@@ -358,18 +373,9 @@ export function SettingsModal(props: {
   const a = props.account;
   const [name, setName] = useState(props.name);
   const [confirmArchive, setConfirmArchive] = useState(false);
-  const [balance0] = useState(() => a.balance.toFixed(2));
+  const [first] = useState(() => settingsText(a));
   const [f, setF] = useState({
-    balance: balance0,
-    acctSize: String(a.acctSize),
-    targetPct: String(a.targetPct),
-    maxLossPct: String(a.maxLossPct),
-    dayLossPct: String(a.dayLossPct),
-    safetyUsd: String(a.safetyUsd),
-    kCush: String(Math.round(a.kCush * 1000) / 10),
-    capPct: String(Math.round(a.capPct * 10000) / 100),
-    lotStep: String(a.lotStep),
-    maxOpen: String(a.maxOpen),
+    ...first,
     phase: a.phase,
     accType: a.accType,
     stressCap: a.stressCap === false ? "0" : "1",
@@ -382,43 +388,26 @@ export function SettingsModal(props: {
     </label>
   );
   const phases = PHASES.some((p) => p.id === f.phase) ? PHASES : [...PHASES, { id: f.phase, label: f.phase, short: f.phase, targetPct: a.targetPct }];
-  const capNum = parse(f.capPct);
-  const openNum = parse(f.maxOpen);
+  const capNum = parseNumber(f.capPct);
+  const openNum = parseNumber(f.maxOpen);
+  const dayNum = parseNumber(f.dayLossPct);
   const dayRisk = capNum * openNum;
-  const submit = () =>
-    props.onSubmit(
-      {
-        // Kun hvis feltet er rettet: MT5 kan have ændret balancen, mens dialogen var åben
-        ...(f.balance === balance0 ? {} : { balance: parse(f.balance) }),
-        acctSize: parse(f.acctSize),
-        targetPct: parse(f.targetPct),
-        maxLossPct: parse(f.maxLossPct),
-        dayLossPct: parse(f.dayLossPct),
-        safetyUsd: parse(f.safetyUsd),
-        kCush: parse(f.kCush) / 100,
-        capPct: capNum / 100,
-        lotStep: parse(f.lotStep),
-        maxOpen: Math.round(openNum),
-        phase: f.phase,
-        accType: f.accType,
-        stressCap: f.stressCap === "1",
-      },
-      name,
-    );
+  const patch = settingsPatch(first, f);
+  const submit = () => patch && props.onSubmit({ ...patch, phase: f.phase, accType: f.accType, stressCap: f.stressCap === "1" }, name);
   const gapLossPct = capNum * STRESS_STOP_R;
   const gapOff = f.stressCap === "0";
   return (
-    <Modal title={props.focusBalance ? `OPDATÉR BALANCE · ${props.name}` : `KONTO · ${props.name}`} onClose={props.onClose}>
+    <Modal title={props.focusBalance ? `Update balance · ${props.name}` : `Account · ${props.name}`} onClose={props.onClose}>
       <div className="form">
-        {field("balance", "DIN BALANCE NU ($) — fra MT5", true)}
+        {field("balance", "Your balance now in $, from MT5", true)}
         {!props.focusBalance && (
           <>
             <label className="full">
-              KONTONAVN
+              Account name
               <input className="inp" value={name} maxLength={40} onChange={(ev) => setName(ev.target.value)} />
             </label>
             <label>
-              FASE
+              Phase
               <select
                 className="inp"
                 value={f.phase}
@@ -436,50 +425,51 @@ export function SettingsModal(props: {
               </select>
             </label>
             <label>
-              KONTOTYPE
+              Account type
               <select className="inp" value={f.accType} onChange={set("accType")}>
-                <option value="">ukendt</option>
+                <option value="">not known</option>
                 <option value="Swing">Swing</option>
                 <option value="Normal">Normal</option>
               </select>
             </label>
-            {field("acctSize", "KONTOSTØRRELSE ($)")}
-            {field("targetPct", "PROFIT TARGET (%) — 0 = funded")}
-            {field("maxLossPct", "MAX LOSS (%)")}
-            {field("dayLossPct", "MAX DAILY LOSS (%)")}
-            {field("safetyUsd", "SIKKERHEDSMARGIN OVER GULV ($)")}
-            {field("kCush", "RISIKO PR. HANDEL (% AF BUFFER)")}
-            {field("capPct", "LOFT PR. HANDEL (% AF KONTO)")}
-            {field("maxOpen", "MAKS ÅBNE HANDLER")}
-            {field("lotStep", "LOT-STEP")}
+            {field("acctSize", "Account size ($)")}
+            {field("targetPct", "Profit target (%), 0 = funded")}
+            {field("maxLossPct", "Max loss (%)")}
+            {field("dayLossPct", "Max daily loss (%)")}
+            {field("safetyUsd", "Safety margin above the floor ($)")}
+            {field("kCush", "Risk per trade (% of buffer)")}
+            {field("capPct", "Cap per trade (% of account)")}
+            {field("maxOpen", "Max open trades")}
+            {field("lotStep", "Lot step")}
             <label>
-              GAP-SIKRING
+              Gap protection
               <select className="inp" value={f.stressCap} onChange={set("stressCap")}>
-                <option value="1">til · tåler 1R gap (højst 2,2 %)</option>
-                <option value="0">fra · loftet bestemmer</option>
+                <option value="1">On</option>
+                <option value="0">Off</option>
               </select>
+              {gapOff ? "The cap decides" : "Withstands a 1 R gap, at most 2.2% per trade"}
             </label>
           </>
         )}
       </div>
       {!props.focusBalance && gapOff && isNum(gapLossPct) && (
         <div className="note warn">
-          Gap-sikringen er slået fra. Fyldes et stop 1R forbi stopkursen, koster handlen op til {num(gapLossPct, 1)} % af kontoen
-          {gapLossPct > parse(f.dayLossPct) ? `, og det er over det daglige tabsloft på ${f.dayLossPct} % — så er kontoen tabt` : ""}. Det værste
-          stop i 13 års backtest lå under 0,1R forbi stoppet.
+          Gap protection is off. If a stop is filled 1 R past the stop price, the trade costs up to {num(gapLossPct, 1)}% of the account
+          {gapLossPct > dayNum ? `, and that is over the daily loss limit of ${f.dayLossPct}%, so the account is lost` : ""}. The worst stop in 13 years of backtest was less than 0.1 R past the stop.
         </div>
       )}
-      {!props.focusBalance && isNum(dayRisk) && dayRisk > parse(f.dayLossPct) - 0.5 && (
+      {!props.focusBalance && isNum(dayRisk) && dayRisk > dayNum - 0.5 && (
         <div className="note warn">
-          {num(openNum, 0)} handler × {num(capNum, 1)} % = {num(dayRisk, 1)} % på en dårlig dag. Det er for tæt på det daglige tabsloft på{" "}
-          {f.dayLossPct} %. Sænk loftet eller antallet af åbne handler.
+          {num(openNum, 0)} trades × {num(capNum, 1)}% = {num(dayRisk, 1)}% on a bad day. That is too close to the daily loss limit of{" "}
+          {f.dayLossPct}%. Lower the cap or the number of open trades.
         </div>
       )}
       {confirmArchive && (
         <div className="note warn">
-          Kontoen og dens journal skjules. Brug det, når en challenge er bestået, tabt eller solgt. Kontoen må ikke have åbne handler.
+          The account and its journal are hidden. Use this when a challenge is passed, lost or sold. The account must not have open trades.
         </div>
       )}
+      {!patch && <div className="err">{props.focusBalance ? "Type the balance as a number." : "One of the fields is not a number."}</div>}
       {props.error && <div className="err">{props.error}</div>}
       <div className="modal-f">
         {!props.focusBalance && props.canArchive && (
@@ -489,14 +479,14 @@ export function SettingsModal(props: {
             disabled={props.busy}
             onClick={() => (confirmArchive ? props.onArchive() : setConfirmArchive(true))}
           >
-            {confirmArchive ? "BEKRÆFT: ARKIVÉR" : "ARKIVÉR KONTO"}
+            {confirmArchive ? "Confirm: archive" : "Archive account"}
           </button>
         )}
         <button className="btn" onClick={props.onClose}>
-          ANNULLÉR
+          Cancel
         </button>
-        <button className="btn pri" disabled={props.busy} onClick={submit}>
-          {props.busy ? "GEMMER…" : "GEM"}
+        <button className="btn pri" disabled={!patch || props.busy} onClick={submit}>
+          {props.busy ? "Saving…" : "Save"}
         </button>
       </div>
     </Modal>
@@ -530,8 +520,8 @@ export function NewAccountModal(props: {
   const [name, setName] = useState("");
   const [balStr, setBalStr] = useState("");
 
-  const acctSize = customStr.trim() ? parse(customStr) : size;
-  const balance = balStr.trim() ? parse(balStr) : acctSize;
+  const acctSize = customStr.trim() ? parseMoney(customStr) : size;
+  const balance = balStr.trim() ? parseMoney(balStr) : acctSize;
   const validSize = isNum(acctSize) && acctSize >= 1000 && acctSize <= 2_000_000;
   const validBal = validSize && isNum(balance) && balance > acctSize * 0.9 && balance <= acctSize * 2;
   const finalName = name.trim() || uniqueName(`FTMO ${sizeLabel(acctSize)}`, props.existingNames);
@@ -568,11 +558,11 @@ export function NewAccountModal(props: {
   const submit = () => props.onSubmit({ name: finalName, acctSize, phase, accType, capPct: cap, balance });
 
   return (
-    <Modal title="NY KONTO" wide onClose={props.onClose}>
+    <Modal title="New account" wide onClose={props.onClose}>
       <div className="form">
         <div className="field full">
-          KONTOSTØRRELSE
-          <div className="pick" role="group" aria-label="Kontostørrelse">
+          Account size
+          <div className="pick" role="group" aria-label="Account size">
             {ACCOUNT_SIZES.map((n) => (
               <button
                 key={n}
@@ -590,27 +580,27 @@ export function NewAccountModal(props: {
               className="inp"
               style={{ width: 130 }}
               inputMode="decimal"
-              placeholder="andet beløb"
-              aria-label="Andet beløb i dollar"
+              placeholder="other amount"
+              aria-label="Other amount in dollars"
               value={customStr}
               onChange={(ev) => setCustomStr(ev.target.value)}
             />
           </div>
         </div>
         <div className="field full">
-          FASE
-          <div className="pick" role="group" aria-label="Fase">
+          Phase
+          <div className="pick" role="group" aria-label="Phase">
             {PHASES.map((p) => (
               <button key={p.id} type="button" className={cls(phase === p.id && "on")} onClick={() => setPhase(p.id)}>
                 {p.id}
-                <small>{p.short}</small>
+                <small>{p.targetPct > 0 ? p.short : "No target"}</small>
               </button>
             ))}
           </div>
         </div>
         <div className="field">
-          KONTOTYPE HOS FTMO
-          <div className="pick" role="group" aria-label="Kontotype">
+          Account type at FTMO
+          <div className="pick" role="group" aria-label="Account type">
             {["Swing", "Normal"].map((x) => (
               <button key={x} type="button" className={cls(accType === x && "on")} onClick={() => setAccType(x)}>
                 {x}
@@ -619,22 +609,22 @@ export function NewAccountModal(props: {
           </div>
         </div>
         <div className="field">
-          LOFT PR. HANDEL
-          <div className="pick" role="group" aria-label="Risiko-loft">
+          Cap per trade
+          <div className="pick" role="group" aria-label="Risk cap">
             {CAPS.map((c) => (
               <button key={c} type="button" className={cls(cap === c && "on")} onClick={() => setCap(c)}>
-                {short(c * 100)} %
-                <small>{gapSafe(c, 5) ? `maks ${newAccountSettings({ acctSize: 10000, phase: "Challenge", accType: "", capPct: c }).maxOpen} åbne` : "uden gap-sikring"}</small>
+                {short(c * 100)}%
+                <small>{gapSafe(c, 5) ? `max ${newAccountSettings({ acctSize: 10000, phase: "Challenge", accType: "", capPct: c }).maxOpen} open` : "no gap protection"}</small>
               </button>
             ))}
           </div>
         </div>
         <label>
-          KONTONAVN
+          Account name
           <input className="inp" value={name} maxLength={40} placeholder={finalName} onChange={(ev) => setName(ev.target.value)} />
         </label>
         <label>
-          STARTBALANCE — kun hvis kontoen er i gang
+          Starting balance, only if the account is already running
           <input
             className="inp"
             inputMode="decimal"
@@ -648,50 +638,50 @@ export function NewAccountModal(props: {
       {preview ? (
         <div className="preview">
           <div className="rows">
-            <span className="k">Risiko pr. handel</span>
+            <span className="k">Risk per trade</span>
             <span className="v amber b">
-              {usd(preview.budget.riskUsd)} <span className="dim">({short(cap * 100)}% af konto)</span>
+              {usd(preview.budget.riskUsd)} <span className="dim">({short(cap * 100)}% of the account)</span>
             </span>
             {preview.eur && (
               <>
-                <span className="k">EURUSD-signal i dag</span>
+                <span className="k">EURUSD signal today</span>
                 <span className="v">
-                  {preview.eurLots?.ok ? `${fmtLots(preview.eurLots.lots)} lot` : "for lille"}{" "}
+                  {preview.eurLots?.ok ? `${fmtLots(preview.eurLots.lots)} lots` : "too small"}{" "}
                   <span className="dim">stop {num(preview.eur.stopDistNext / preview.eur.pip, 0)} pips</span>
                 </span>
               </>
             )}
-            <span className="k">Maks åbne handler</span>
+            <span className="k">Max open trades</span>
             <span className="v">
               {preview.st.maxOpen}{" "}
               <span className={preview.st.maxOpen * cap * 100 * STRESS_STOP_R > preview.st.dayLossPct ? "dn" : "dim"}>
-                stress {num(preview.st.maxOpen * cap * 100 * STRESS_STOP_R, 1)} % på en dag (loft {preview.st.dayLossPct} %)
+                stress {num(preview.st.maxOpen * cap * 100 * STRESS_STOP_R, 1)}% in one day (limit {preview.st.dayLossPct}%)
               </span>
             </span>
-            <span className="k">Gulv / target</span>
+            <span className="k">Floor / target</span>
             <span className="v">
-              {usd(preview.budget.hardFloor, 0)} / {isNum(preview.budget.passLevel) ? usd(preview.budget.passLevel, 0) : "intet target"}
+              {usd(preview.budget.hardFloor, 0)} / {isNum(preview.budget.passLevel) ? usd(preview.budget.passLevel, 0) : "no target"}
             </span>
             <hr />
             {phase === "Funded" ? (
               <>
-                <span className="k">P(miste kontoen inden 5 år)</span>
+                <span className="k">Chance to lose the account within 5 years</span>
                 <span className="v b cyan">
                   {pct(preview.cur.pDead * 100, 0)}
                 </span>
               </>
             ) : (
               <>
-                <span className="k">P(bestå {phase === "Challenge" ? "fase 1" : "fase 2"} inden 5 år)</span>
+                <span className="k">Chance to pass {phase === "Challenge" ? "phase 1" : "phase 2"} within 5 years</span>
                 <span className="v b">
                   {pct(preview.cur.pPass * 100, 0)}{" "}
-                  <span className="dim">{isNum(preview.cur.medYearsToPass) ? `median ${num(preview.cur.medYearsToPass, 1)} år` : ""}</span>
+                  <span className="dim">{isNum(preview.cur.medYearsToPass) ? `median ${num(preview.cur.medYearsToPass, 1)} years` : ""}</span>
                 </span>
               </>
             )}
             {preview.p2 && (
               <>
-                <span className="k">P(funded · begge faser)</span>
+                <span className="k">Chance to pass both phases, up to 5 years each</span>
                 <span className="v b cyan">
                   {pct(preview.cur.pPass * preview.p2.pPass * 100, 0)}
                 </span>
@@ -699,30 +689,27 @@ export function NewAccountModal(props: {
             )}
           </div>
           <div className="note">
-            Monte Carlo med {edge === "tv" ? `TradingViews edge (+${TV_REFERENCE.expR.toFixed(3)}R)` : "terminalens egne data"} · 1.500 stier.
-            Skift antagelse i Monte Carlo-panelet.
+            Monte Carlo with {edge === "tv" ? `TradingView's edge (${rMult(TV_REFERENCE.expR, 3)})` : "the terminal's own data"} · 1,500 paths. Change the assumption in the Monte Carlo panel.
           </div>
         </div>
       ) : (
-        <div className="err">Vælg en størrelse mellem $1.000 og $2.000.000, og en startbalance over gulvet (90 %).</div>
+        <div className="err">Choose a size between $1,000 and $2,000,000, and a starting balance above the floor (90%).</div>
       )}
       {!gapSafe(cap, 5) && (
         <div className="note warn">
-          {short(cap * 100)} % er uden gap-sikring: fyldes et stop 1R forbi stopkursen, koster det {num(cap * 100 * STRESS_STOP_R, 1)} % og dermed
-          kontoen. Til gengæld går det hurtigere. Brug det i Challenge og Verification, ikke på en funded konto.
+          {short(cap * 100)}% has no gap protection: if a stop is filled 1 R past the stop price, it costs {num(cap * 100 * STRESS_STOP_R, 1)}% and with it the account. In return it goes faster. Use it in Challenge and Verification, not on a funded account.
         </div>
       )}
       <div className="note">
-        Strategien holder handler over weekenden. Vælg Swing hos FTMO, hvis den normale konto ikke tillader det i den fase, du
-        handler — tjek reglerne på ftmo.com.
+        The strategy holds trades over the weekend. Choose Swing at FTMO if the normal account does not allow that in the phase you trade. Check the rules on ftmo.com.
       </div>
       {props.error && <div className="err">{props.error}</div>}
       <div className="modal-f">
         <button className="btn" onClick={props.onClose}>
-          ANNULLÉR
+          Cancel
         </button>
         <button className="btn pri" disabled={!preview || props.busy} onClick={submit}>
-          {props.busy ? "OPRETTER…" : "OPRET KONTO"}
+          {props.busy ? "Creating…" : "Create account"}
         </button>
       </div>
     </Modal>
@@ -733,89 +720,85 @@ export function NewAccountModal(props: {
 export function HelpModal({ snap, onClose }: { snap: Snapshot; onClose: () => void }) {
   const p = snap.params;
   return (
-    <Modal title="HJÆLP · DAGLIG RUTINE" wide onClose={onClose}>
+    <Modal title="Help · daily routine" wide onClose={onClose}>
       <div className="help">
-        <h4>DAGLIG RUTINE</h4>
+        <h4>Daily routine</h4>
         <ol>
           <li>
-            Åbn terminalen én gang om dagen: efter kl. 00:10 dansk tid eller næste morgen. Dagsbaren lukker 17:00 New York (normalt
-            23:00 dansk tid).
+            Open the terminal once a day: after 00:10 Copenhagen time or the next morning. The daily bar closes at 17:00 New York (normally 23:00 Copenhagen time).
           </li>
           <li>
-            Står der en ordre under <code>HANDLINGER</code>, åbner du den i MT5 med præcis de viste lots og stop loss. Tryk derefter{" "}
-            <code>REGISTRÉR</code> og ret entrykursen til din faktiske fyldning.
+            If the first step says <code>Buy</code> or <code>Sell</code>, place the order in MT5 with exactly the lots and stop loss shown. Then press{" "}
+            <code>Register</code> and correct the entry price to your actual fill.
           </li>
           <li>
-            Står der <code>✕ LUK</code>, lukker du positionen i MT5 og registrerer resultatet. Balancen og dermed lots på næste signal
-            opdateres automatisk.
+            If it says <code>Close</code>, close the position in MT5 and register the result. The balance, and so the lots on the next signal, is updated automatically.
           </li>
           <li>
-            Står der <code>AFVENT</code>, skal du ikke gøre noget.
+            If it says <code>Nothing to do today</code>, you do not have to do anything.
           </li>
         </ol>
-        <h4>FLERE KONTI</h4>
+        <h4>Several accounts</h4>
         <p>
-          Skift konto og opret nye under <code>KONTO ▾</code> øverst. Hvert signal viser lots for alle konti; registrér handlen på hver
-          konto, du åbner den på. Buffer, risiko og maks åbne handler regnes pr. konto. Arkivér en konto under <code>INDSTIL</code>, når
-          den er bestået eller tabt.
+          Change account and create new ones under the account name in the title block (bottom right, at the top on the phone). Each signal shows the lots for all accounts. Register the trade on each account you open it on. Buffer, risk and max open trades are calculated per account. Archive an account under <code>Settings</code> when it is passed or lost.
         </p>
-        <h4>UNDGÅ ROLLOVER</h4>
+        <h4>Avoid the rollover</h4>
         <p>
-          Mellem ca. 23:00 og 00:10 dansk tid er spreadet meget bredt. Vent til det er normalt igen, før du lægger en ordre.
+          Between about 23:00 and 00:10 Copenhagen time the spread is very wide. Wait until it is normal again before you place an order.
         </p>
-        <h4>STRATEGIEN</h4>
+        <h4>The strategy</h4>
         <ul>
           <li>
-            Trend: gennemsnit af tanh(vol-skaleret log-afkast) over {p.lb1}/{p.lb2}/{p.lb3} dage. Over +{p.regimeThr} = optrend, under −
-            {p.regimeThr} = nedtrend.
+            Trend: average of tanh(vol-scaled log return) over {p.lb1}/{p.lb2}/{p.lb3} days. Above +{p.regimeThr} = uptrend, below −
+            {p.regimeThr} = downtrend.
           </li>
           <li>
-            Pullback: z = (close − SMA{p.meanLen}) / ATR{p.atrLen}. Køb når z &lt; −{p.zIn} i optrend, sælg når z &gt; +{p.zIn} i
-            nedtrend.
+            Pullback: z = (close − SMA{p.meanLen}) / ATR{p.atrLen}. Buy when z &lt; −{p.zIn} in an uptrend, sell when z &gt; +{p.zIn} in a downtrend.
           </li>
           <li>
-            Exit: close krydser SMA{p.exitLen}, tidsstop efter {p.maxBars} bars, eller katastrofe-stop {p.stopAtr} × ATR fra signalets
-            close.
+            Exit: the close crosses SMA{p.exitLen}, time stop after {p.maxBars} bars, or a disaster stop {p.stopAtr} × ATR from the signal&apos;s close.
           </li>
-          <li>Der er ingen fast take profit. PASS-niveauet er kursen, hvor kontoen rammer target med de viste lots.</li>
+          <li>There is no fixed take profit. The PASS level is the price where the account reaches the target with the lots shown.</li>
         </ul>
-        <h4>RISIKO (CPPI)</h4>
+        <h4>Risk (CPPI)</h4>
         <p>
-          Buffer = balance − (gulv + sikkerhedsmargin) − risiko i åbne handler. Hver ny handel risikerer en fjerdedel af bufferen, dog
-          højst loftet (fx 2 % af kontoen). Risikoen skrumper automatisk, når du nærmer dig gulvet, og porteføljen overlever selv ekstreme
-          gaps uden FTMO-brud.
+          Buffer = balance − (floor + safety margin) − risk in open trades. Each new trade risks a quarter of the buffer, but at most the cap (e.g. 2% of the account). The risk shrinks automatically as you get closer to the floor, and the portfolio survives even extreme gaps without breaking an FTMO rule.
         </p>
-        <h4>FUNKTIONER (SKRIV KODEN + ENTER)</h4>
+        <h4>Functions (type the code + Enter)</h4>
         <p>
-          Som på en Bloomberg-terminal: skriv en kode i kommandolinjen og tryk Enter. Et par foran koden vælger parret, fx{" "}
-          <code>EURUSD HP</code>. Forslag vises, mens du skriver; pil ned og Enter vælger.
+          As on a Bloomberg terminal: type a code in the command line and press Enter. A pair before the code chooses the pair, for example{" "}
+          <code>EURUSD HP</code>. Suggestions are shown while you type. Arrow down and Enter chooses one.
         </p>
         <div className="fnhelp">
-          {(["MARKED", "AKTIER", "ANALYSE", "KONTO", "SYSTEM"] as const).map((g) => (
+          {FN_GROUPS.map(([g, name]) => (
             <div key={g}>
-              <div className="sub-h">{g}</div>
+              <div className="sub-h">{name}</div>
               {FUNCTIONS.filter((f) => f.group === g).map((f) => (
                 <div key={f.code} className="row">
-                  <code>{f.code}</code>
+                  <code>{codeText(f.code)}</code>
                   <span>{f.desc}</span>
                 </div>
               ))}
             </div>
           ))}
         </div>
-        <h4>TASTER</h4>
+        <h4>Key</h4>
+        <StrokeKey />
+        <h4>Keys</h4>
         <ul>
           <li>
-            <code>EURUSD</code> + Enter: vis parret i chartet. <code>[</code> og <code>]</code> bladrer mellem par.
+            <code>EURUSD</code> + Enter: show the pair in the chart. <code>[</code> and <code>]</code> step between pairs.
           </li>
           <li>
-            <code>/</code> fokuserer kommandolinjen, <code>1</code>–<code>8</code> hopper til panelerne, <code>ESC</code> lukker et vindue.
+            <code>/</code> puts the cursor in the command line, <code>1</code>–<code>5</code> changes sheet, <code>6</code> opens the sheet list, and <code>Esc</code> closes a window.
+          </li>
+          <li>
+            In the command line <code>1</code>–<code>20</code> choose a pair by its number.
           </li>
         </ul>
-        <h4>DATA</h4>
+        <h4>Data</h4>
         <p>
-          Timebars samles til dagsbars med close 17:00 New York, samme snit som OANDA på TradingView og FTMOs MT5-server. Fejlticks og
-          rollover-timens spread-spikes filtreres fra.
+          Hourly bars are combined into daily bars with the close at 17:00 New York, the same cut as OANDA on TradingView and FTMO&apos;s MT5 server. Bad ticks and the spread spikes of the rollover hour are filtered out.
         </p>
       </div>
     </Modal>
@@ -848,66 +831,62 @@ export function PhaseModal(props: {
   const ph = PHASES.find((p) => p.id === phase) ?? PHASES[0];
   const same = phase === a.phase && !isFresh && (!rules || (a.capPct === rec.capPct && Math.abs(a.kCush - rec.kCush) < 1e-9 && a.stressCap === rec.stressCap && a.maxOpen === rec.maxOpen));
   return (
-    <Modal title={`FASE · ${props.name}`} wide onClose={props.onClose}>
-      <div className="phase-steps big" role="group" aria-label="Fase">
+    <Modal title={`Phase · ${props.name}`} wide onClose={props.onClose}>
+      <div className="pick phase-steps" role="group" aria-label="Phase">
         {PHASES.map((p, i) => (
-          <button key={p.id} type="button" className={cls(phase === p.id && "on", p.id === a.phase && "cur")} aria-pressed={phase === p.id} onClick={() => setPhase(p.id)}>
-            <b>{i + 1}</b>
-            <span>
-              {p.id.toUpperCase()}
-              <small>{p.targetPct > 0 ? `mål +${p.targetPct} %` : "ingen mål · udbetaling"}</small>
-            </span>
-            {p.id === a.phase && <i>NU</i>}
+          <button key={p.id} type="button" className={cls(phase === p.id && "on")} aria-pressed={phase === p.id} onClick={() => setPhase(p.id)}>
+            {p.id}
+            {p.id === a.phase && <i> · now</i>}
+            <small>{p.targetPct > 0 ? `Phase ${i + 1}, target +${p.targetPct}%` : "No target, payout"}</small>
           </button>
         ))}
       </div>
       <label className="check">
         <input type="checkbox" checked={isFresh} onChange={(e) => setFresh(e.target.checked)} />
         <span>
-          Ny konto fra FTMO: start balancen forfra på {usd(a.acctSize, 0)}
-          <small>Slå til, når du har bestået en fase og fået en ny konto. Slå fra, hvis du bare retter fasen på den samme konto.</small>
+          New account from FTMO: start the balance again at {usd(a.acctSize, 0)}
+          <small>Turn on when you have passed a phase and got a new account. Turn off if you are only correcting the phase on the same account.</small>
         </span>
       </label>
       <label className="check">
         <input type="checkbox" checked={rules} onChange={(e) => setRules(e.target.checked)} />
         <span>
-          Brug de anbefalede risikoregler for fasen ({rec.label})
+          Use the recommended risk rules for the phase ({rec.label})
           <small>
-            Loft {short(rec.capPct * 100)} % · {num(rec.kCush * 100, 0)} % af bufferen · maks {rec.maxOpen} åben · gap-sikring {rec.stressCap ? "til" : "fra"}
+            Cap {short(rec.capPct * 100)}% · {num(rec.kCush * 100, 0)}% of the buffer · max {rec.maxOpen} open · gap protection {rec.stressCap ? "on" : "off"}
           </small>
         </span>
       </label>
       <div className="preview">
         <div className="rows">
-          <span className="k">Fase</span>
+          <span className="k">Phase</span>
           <span className="v white b">
             {a.phase} → {ph.id}
           </span>
           <span className="k">Balance</span>
           <span className="v">{usd(after.balance)}</span>
-          <span className="k">Gulv / target</span>
+          <span className="k">Floor / target</span>
           <span className="v">
-            {usd(budget.hardFloor, 0)} / {isNum(budget.passLevel) ? usd(budget.passLevel, 0) : "intet target"}
+            {usd(budget.hardFloor, 0)} / {isNum(budget.passLevel) ? usd(budget.passLevel, 0) : "no target"}
           </span>
-          <span className="k">Risiko pr. handel</span>
+          <span className="k">Risk per trade</span>
           <span className="v amber b">{usd(budget.riskUsd)}</span>
         </div>
       </div>
       {phase === "Funded" ? (
-        <div className="note">På en funded konto koster et brud kontoen og udbetalingerne. Derfor den lave risiko med gap-sikring.</div>
+        <div className="note">On a funded account a broken limit costs the account and the payouts. That is why the risk is low, with gap protection.</div>
       ) : (
         <div className="note">
-          I Challenge og Verification koster et brud kun gebyret, så reglerne er sat til at nå target hurtigere. Er der under en tredjedel af
-          bufferen tilbage, bruges 67 % af bufferen pr. handel, ellers kan kontoen ikke nå target.
+          In Challenge and Verification a broken limit only costs the fee, so the rules are set to reach the target faster. If less than a third of the buffer is left, 67% of the buffer is used per trade, otherwise the account cannot reach the target.
         </div>
       )}
       {props.error && <div className="err">{props.error}</div>}
       <div className="modal-f">
         <button className="btn" onClick={props.onClose}>
-          ANNULLÉR
+          Cancel
         </button>
         <button className="btn pri" disabled={props.busy || same} onClick={() => props.onSubmit(patch, ph.id)}>
-          {props.busy ? "GEMMER…" : same ? "INGEN ÆNDRING" : "GEM FASE"}
+          {props.busy ? "Saving…" : same ? "No change" : "Save phase"}
         </button>
       </div>
     </Modal>
@@ -936,15 +915,15 @@ export function PineModal(props: { input: import("@/lib/pine").PineInput; onCopi
       {
         id: "strategy",
         title: "FTMO-QS",
-        kind: "strategi · ét chart",
-        desc: "Signal, stop, lots til din konto og FTMO-simulator på det chart, du står på.",
+        kind: "strategy · one chart",
+        desc: "Signal, stop, lots for your account, FTMO simulator and model statistics with costs and swap for the pair on your Daily chart.",
         code: mod.strategyScript(props.input),
       },
       {
         id: "scanner",
         title: "FTMO-QS Scanner",
-        kind: `indikator · ${props.input.symbols.length} par`,
-        desc: "Én tabel med alle par, lots til din konto, backtest med omkostninger og swap, og én samlet alert.",
+        kind: `indicator · ${props.input.symbols.length} pairs`,
+        desc: "One table with all pairs, lots for your account, backtest with costs and swap, and one combined alert.",
         code: mod.scannerScript(props.input),
       },
     ];
@@ -956,54 +935,53 @@ export function PineModal(props: { input: import("@/lib/pine").PineInput; onCopi
       await navigator.clipboard.writeText(code);
       setCopied(id);
       setFailed(null);
-      props.onCopied(`${title} ${version} kopieret — sæt ind i TradingViews Pine Editor`);
+      props.onCopied(`${title} ${version} copied. Paste it into TradingView's Pine Editor`);
     } catch {
       setFailed(id);
     }
   };
 
   return (
-    <Modal title={`PINE-SCRIPTS · ${version}`} wide onClose={props.onClose}>
+    <Modal title={`Pine scripts · ${version}`} wide onClose={props.onClose}>
       <div className="note" style={{ marginTop: 0 }}>
-        Scriptene bygges i det øjeblik, du åbner dette vindue, ud fra terminalens aktuelle model, par, omkostninger og din konto (
-        {usd(props.input.account.balance)}). Kopiér igen, når modellen eller balancen ændres — versionen øverst i scriptet viser, hvilken du har.
+        The scripts are built the moment you open this window, from the terminal&apos;s current model, pairs, costs and your account (
+        {usd(props.input.account.balance)}). Copy again when the model or the balance changes. The version at the top of the script shows which one you have. The text inside the scripts is Danish.
       </div>
-      {!mod && <div className="dim" style={{ marginTop: 10 }}>Bygger scripts…</div>}
-      {scripts.map((s) => (
+      {!mod && <div className="dim" style={{ marginTop: 10 }}>Building scripts…</div>}
+      {scripts.map((s, i) => (
         <div key={s.id} className="pine-block">
           <div className="pine-head">
             <div>
               <div className="white b">{s.title}</div>
-              <div className="dim" style={{ fontSize: 10.5 }}>
-                {s.kind} · {s.code.split("\n").length} linjer
+              <div className="dim" style={{ fontSize: 12 }}>
+                {s.kind} · {s.code.split("\n").length} lines
               </div>
             </div>
-            <button className={cls("btn", copied === s.id ? "" : "pri")} onClick={() => copy(s.id, s.title, s.code)}>
-              {copied === s.id ? "✓ KOPIERET" : "KOPIÉR SCRIPT"}
+            <button className={cls("btn", copied !== s.id && !i && "pri")} onClick={() => copy(s.id, s.title, s.code)}>
+              {copied === s.id ? "Copied" : "Copy script"}
             </button>
           </div>
           <div className="note" style={{ marginTop: 4 }}>{s.desc}</div>
-          {failed === s.id && <div className="err">Kunne ikke kopiere automatisk. Markér teksten herunder og kopiér manuelt (⌘C).</div>}
-          <pre className="pine-code" tabIndex={0} aria-label={`${s.title} kildekode`}>
+          {failed === s.id && <div className="err">Could not copy automatically. Select the text below and copy it yourself (⌘C).</div>}
+          <pre className="pine-code" tabIndex={0} aria-label={`${s.title} source code`}>
             {s.code}
           </pre>
         </div>
       ))}
       <div className="help" style={{ marginTop: 12 }}>
-        <h4>SÅDAN SÆTTER DU DET IND I TRADINGVIEW</h4>
+        <h4>How to put it into TradingView</h4>
         <ol>
-          <li>Tryk KOPIÉR SCRIPT.</li>
+          <li>Press Copy script.</li>
           <li>
-            Åbn <code>Pine Editor</code> nederst i TradingView. Har du scriptet i forvejen, så åbn det; ellers vælg en ny tom indikator eller strategi.
+            Open a Daily chart (1D) of a currency pair, for example <code>OANDA:EURUSD</code>; the scripts stop with an error on other timeframes, and the scanner also on anything but currency pairs. Then open <code>Pine Editor</code> at the bottom of TradingView. If you already have the script, open it; otherwise choose a new empty indicator or strategy.
           </li>
           <li>
-            Markér alt (⌘A), sæt ind (⌘V) og tryk <code>Save</code>.
+            Select all (⌘A), paste (⌘V) and press <code>Save</code>.
           </li>
           <li>
-            Har du det gamle script på chartet, så fjern det og tilføj det igen (eller Indstillinger → Defaults → Reset settings), så de nye
-            standardværdier bruges.
+            If the old script is on the chart, remove it and add it again (or Settings → Defaults → Reset settings), so the new default values are used.
           </li>
-          <li>Opret alerts igen bagefter — en alert husker indstillingerne fra da den blev oprettet.</li>
+          <li>Create your alerts again afterwards. Existing alerts keep running the old version, with the settings from when they were made, until you delete them and create them again.</li>
         </ol>
       </div>
     </Modal>

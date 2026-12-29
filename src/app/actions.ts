@@ -31,15 +31,15 @@ function fail(e: unknown): ActionState {
   // Egne valideringsfejl vises som de er; database- og andre interne fejl logges og vises generisk.
   if (e instanceof DbError || !(e instanceof Error)) {
     console.error("action:", e);
-    return { ok: false, error: "Serverfejl — prøv igen om lidt" };
+    return { ok: false, error: "Server error. Try again shortly" };
   }
   return { ok: false, error: e.message };
 }
 
 async function findAccount(uid: string | null, id: unknown): Promise<Account> {
-  if (typeof id !== "string" || !ID_RE.test(id)) throw new Error("Ugyldig konto");
+  if (typeof id !== "string" || !ID_RE.test(id)) throw new Error("Invalid account");
   const acc = (await repo(uid).listAccounts()).find((a) => a.id === id);
-  if (!acc) throw new Error("Kontoen findes ikke");
+  if (!acc) throw new Error("The account does not exist");
   return acc;
 }
 
@@ -71,11 +71,11 @@ export async function updateAccountAction(
     for (const [k, lim] of Object.entries(LIMITS) as [keyof typeof LIMITS, [number, number]][]) {
       const v = patch[k];
       if (v === undefined) continue;
-      if (!fin(v) || v < lim[0] || v > lim[1]) throw new Error(`Ugyldig værdi for ${k}`);
+      if (!fin(v) || v < lim[0] || v > lim[1]) throw new Error(`Invalid value for ${k}`);
       next[k] = v;
     }
     if (typeof patch.phase === "string") {
-      if (!PHASES.some((p) => p.id === patch.phase)) throw new Error("Ugyldig fase");
+      if (!PHASES.some((p) => p.id === patch.phase)) throw new Error("Invalid phase");
       next.phase = patch.phase;
     }
     if (typeof patch.accType === "string") next.accType = patch.accType.slice(0, 20);
@@ -83,7 +83,7 @@ export async function updateAccountAction(
     next.balance = Math.round(next.balance * 100) / 100;
     const name = cleanName(opts.name) || acc.name;
     const others = (await repo(me.uid).listAccounts()).filter((a) => a.id !== acc.id);
-    if (others.some((a) => a.name.toLowerCase() === name.toLowerCase())) throw new Error("Der findes allerede en konto med det navn");
+    if (others.some((a) => a.name.toLowerCase() === name.toLowerCase())) throw new Error("An account with that name already exists");
     await repo(me.uid).saveAccount(acc.id, name, next, (opts.reason ?? "manuel").slice(0, 80));
     return state(me.uid);
   } catch (e) {
@@ -103,17 +103,17 @@ export interface NewAccountInput {
 export async function createAccountAction(inp: NewAccountInput): Promise<ActionState> {
   try {
     const me = await assertSession();
-    if (!fin(inp.acctSize) || inp.acctSize < 1000 || inp.acctSize > 2_000_000) throw new Error("Ugyldig kontostørrelse");
-    if (!PHASES.some((p) => p.id === inp.phase)) throw new Error("Ugyldig fase");
-    if (!fin(inp.capPct) || inp.capPct < 0.001 || inp.capPct > 0.05) throw new Error("Ugyldig risiko pr. handel");
+    if (!fin(inp.acctSize) || inp.acctSize < 1000 || inp.acctSize > 2_000_000) throw new Error("Invalid account size");
+    if (!PHASES.some((p) => p.id === inp.phase)) throw new Error("Invalid phase");
+    if (!fin(inp.capPct) || inp.capPct < 0.001 || inp.capPct > 0.05) throw new Error("Invalid risk per trade");
     if (!fin(inp.balance) || inp.balance <= inp.acctSize * 0.9 || inp.balance > inp.acctSize * 2) {
-      throw new Error("Startbalancen skal ligge over max loss-gulvet");
+      throw new Error("The starting balance must be above the max loss floor");
     }
     const name = cleanName(inp.name);
-    if (!name) throw new Error("Giv kontoen et navn");
+    if (!name) throw new Error("Give the account a name");
     const existing = await repo(me.uid).listAccounts();
-    if (existing.length >= 12) throw new Error("Højst 12 aktive konti");
-    if (existing.some((a) => a.name.toLowerCase() === name.toLowerCase())) throw new Error("Der findes allerede en konto med det navn");
+    if (existing.length >= 12) throw new Error("At most 12 active accounts");
+    if (existing.some((a) => a.name.toLowerCase() === name.toLowerCase())) throw new Error("An account with that name already exists");
     const settings = newAccountSettings({
       acctSize: Math.round(inp.acctSize),
       phase: inp.phase,
@@ -134,9 +134,9 @@ export async function archiveAccountAction(accountId: string): Promise<ActionSta
     const acc = await findAccount(me.uid, accountId);
     const r = repo(me.uid);
     const [accounts, trades] = await Promise.all([r.listAccounts(), r.listTrades()]);
-    if (accounts.length <= 1) throw new Error("Du skal have mindst én konto");
+    if (accounts.length <= 1) throw new Error("You must have at least one account");
     if (trades.some((t) => t.account_id === acc.id && t.status === "open")) {
-      throw new Error("Luk eller slet kontoens åbne handler først");
+      throw new Error("Close or delete the account's open trades first");
     }
     await r.archiveAccount(acc.id);
     return state(me.uid);
@@ -161,25 +161,25 @@ export async function openTradeAction(inp: OpenTradeInput): Promise<ActionState>
   try {
     const me = await assertSession();
     const spec = SYMBOL_MAP[inp.symbol];
-    if (!spec) throw new Error("Ukendt symbol");
-    if (inp.side !== 1 && inp.side !== -1) throw new Error("Ugyldig retning");
-    if (!fin(inp.lots) || inp.lots <= 0 || inp.lots > 100) throw new Error("Ugyldige lots");
-    if (!fin(inp.entryPx) || inp.entryPx <= 0) throw new Error("Ugyldig entrykurs");
-    if (!fin(inp.stopPx) || inp.stopPx <= 0) throw new Error("Ugyldigt stop");
+    if (!spec) throw new Error("Unknown symbol");
+    if (inp.side !== 1 && inp.side !== -1) throw new Error("Invalid direction");
+    if (!fin(inp.lots) || inp.lots <= 0 || inp.lots > 100) throw new Error("Invalid lots");
+    if (!fin(inp.entryPx) || inp.entryPx <= 0) throw new Error("Invalid entry price");
+    if (!fin(inp.stopPx) || inp.stopPx <= 0) throw new Error("Invalid stop");
     if (inp.side === 1 ? inp.stopPx >= inp.entryPx : inp.stopPx <= inp.entryPx) {
-      throw new Error("Stop ligger på den forkerte side af entry");
+      throw new Error("The stop is on the wrong side of the entry");
     }
-    if (inp.signalDate && !/^\d{4}-\d{2}-\d{2}$/.test(inp.signalDate)) throw new Error("Ugyldig signaldato");
+    if (inp.signalDate && !/^\d{4}-\d{2}-\d{2}$/.test(inp.signalDate)) throw new Error("Invalid signal date");
     const [acc, snap] = await Promise.all([findAccount(me.uid, inp.accountId), loadSnapshot()]);
     const usd = snap?.syms.find((s) => s.sym === inp.symbol)?.usdPerUnit ?? NaN;
-    if (!fin(usd)) throw new Error("Mangler kurs til USD-omregning");
+    if (!fin(usd)) throw new Error("A price for the USD conversion is missing");
     // MT5-synken kan have registreret handlen, før fanen har set det
     const twin = (await repo(me.uid).listTrades()).some(
       (t) =>
         t.account_id === acc.id && t.status === "open" && t.symbol === inp.symbol && t.side === inp.side &&
         Math.abs(t.lots - inp.lots) < 0.005 && Math.abs(t.entry_px / inp.entryPx - 1) < 0.002,
     );
-    if (twin) throw new Error("Handlen er allerede i journalen");
+    if (twin) throw new Error("The trade is already in the journal");
     const risk = inp.lots * Math.abs(inp.entryPx - inp.stopPx) * usd * acc.settings.lotUnits;
     await repo(me.uid).insertTrade({
       account_id: acc.id,
@@ -210,11 +210,11 @@ export interface CloseTradeInput {
 export async function closeTradeAction(inp: CloseTradeInput): Promise<ActionState> {
   try {
     const me = await assertSession();
-    if (!fin(inp.exitPx) || inp.exitPx <= 0) throw new Error("Ugyldig exitkurs");
-    if (!fin(inp.pnlUsd) || Math.abs(inp.pnlUsd) > 1_000_000) throw new Error("Ugyldigt resultat");
+    if (!fin(inp.exitPx) || inp.exitPx <= 0) throw new Error("Invalid exit price");
+    if (!fin(inp.pnlUsd) || Math.abs(inp.pnlUsd) > 1_000_000) throw new Error("Invalid result");
     const r = repo(me.uid);
     const open = (await r.listTrades()).find((t) => t.id === inp.id && t.status === "open");
-    if (!open) throw new Error("Handlen findes ikke eller er allerede lukket");
+    if (!open) throw new Error("The trade does not exist or is already closed");
     const pnl = Math.round(inp.pnlUsd * 100) / 100;
     const closed = await r.closeTrade(inp.id, {
       exit_px: inp.exitPx,
@@ -241,7 +241,7 @@ export async function closeTradeAction(inp: CloseTradeInput): Promise<ActionStat
 export async function deleteTradeAction(id: string): Promise<ActionState> {
   try {
     const me = await assertSession();
-    if (typeof id !== "string" || !ID_RE.test(id)) throw new Error("Ugyldigt id");
+    if (typeof id !== "string" || !ID_RE.test(id)) throw new Error("Invalid id");
     await repo(me.uid).deleteTrade(id);
     return state(me.uid);
   } catch (e) {
@@ -269,9 +269,9 @@ export interface ProfileState {
 export async function updateProfileAction(inp: { name: string; avatar: string | null }): Promise<ProfileState> {
   try {
     const me = await assertSession();
-    if (!me.uid) throw new Error("Ejeren har ingen profil");
+    if (!me.uid) throw new Error("The owner has no profile");
     const name = cleanDisplayName(inp.name);
-    if (!name) throw new Error("Skriv dit navn");
+    if (!name) throw new Error("Enter your name");
     return { ok: true, profile: await updateUser(me.uid, { name, avatar: cleanAvatar(inp.avatar) }) };
   } catch (e) {
     return fail(e);
@@ -281,7 +281,7 @@ export async function updateProfileAction(inp: { name: string; avatar: string | 
 export async function unlinkLinkedinAction(): Promise<ProfileState> {
   try {
     const me = await assertSession();
-    if (!me.uid) throw new Error("Ejeren har ingen profil");
+    if (!me.uid) throw new Error("The owner has no profile");
     return { ok: true, profile: await updateUser(me.uid, { linkedin_sub: null }) };
   } catch (e) {
     return fail(e);
@@ -301,10 +301,10 @@ export interface InviteState {
 export async function createInviteAction(note: string): Promise<InviteState> {
   try {
     const me = await assertSession();
-    if (me.role !== "owner") throw new Error("Kun ejeren kan invitere");
+    if (me.role !== "owner") throw new Error("Only the owner can invite");
     const stats = await inviteStats();
-    if (stats.open >= 10) throw new Error("Der er allerede 10 ubrugte invitationer");
-    if (stats.users >= 25) throw new Error("Højst 25 brugere");
+    if (stats.open >= 10) throw new Error("There are already 10 unused invitations");
+    if (stats.users >= 25) throw new Error("At most 25 users");
     const inv = await createInvite(cleanDisplayName(note) || null);
     return { ok: true, code: inv.code, expires: inv.expires, open: stats.open + 1, users: stats.users };
   } catch (e) {

@@ -4,6 +4,7 @@ import Foundation
 struct TodoItem: Identifiable, Equatable {
     enum Kind: Equatable {
         case close            // position der skal lukkes
+        case bare             // åben handel uden stop
         case limit            // en tabsgrænse er nået, eller de åbne stop ville bryde den
         case signal(side: Int)
         case mt5
@@ -22,10 +23,13 @@ struct TodoItem: Identifiable, Equatable {
     /// Grænsen er nået. Så er dommen "Stop".
     var reached = false
 
+    /// Rødt: en grænse er nået, eller en åben handel har intet stop
+    var alarm: Bool { reached || kind == .bare }
+
     /// Farvet: en grænse, et stop eller noget, der kræver dig nu
     var needsYou: Bool {
         switch kind {
-        case .close, .limit, .mt5, .unknown: true
+        case .close, .bare, .limit, .mt5, .unknown: true
         case .signal, .soon, .skip: false
         }
     }
@@ -41,20 +45,23 @@ enum Todo {
     static func items(_ d: Dashboard, mt5: Mt5Problem?, updated: Date?, now: Date) -> [TodoItem] {
         let accounts = d.accounts.value ?? []
         let many = accounts.count > 1
-        var close: [TodoItem] = [], limit: [TodoItem] = [], soon: [TodoItem] = [], unknown: [TodoItem] = []
+        var close: [TodoItem] = [], bare: [TodoItem] = [], limit: [TodoItem] = [], soon: [TodoItem] = [], unknown: [TodoItem] = []
 
         for a in accounts {
             let on = many ? " on \(a.name)" : ""
             for p in a.positions.value ?? [] {
-                if p.status != "hold" {
-                    let verb = p.status == "stop" ? "Check stop on" : "Close"
+                if p.bare {
+                    bare.append(.init(id: "stop-\(a.id)-\(p.id)", kind: .bare, title: "No stop on \(p.sym)", detail: "\(a.name): the trade of \(Fmt.lots(p.lots)) lots has no stop. Set one in MT5 now. It can lose more than planned.", screen: .overview))
+                }
+                if p.step != "hold" {
+                    let verb = p.step == "stop" ? "Check stop on" : "Close"
                     close.append(.init(id: "close-\(a.id)-\(p.id)", kind: .close, title: "\(verb) \(p.sym), \(Fmt.lots(p.lots)) lots \(p.side >= 0 ? "bought" : "sold")\(on)",
-                                       detail: sentence(ServerText.english(p.why)), screen: .overview, checksStop: p.status == "stop"))
+                                       detail: sentence(p.reason), screen: .overview, checksStop: p.step == "stop"))
                 } else if p.exitAtClose {
-                    soon.append(.init(id: "soon-\(a.id)-\(p.id)", kind: .soon, title: "\(p.sym) may exit at the close\(on)", detail: sentence(ServerText.english(p.why)), screen: .overview))
+                    soon.append(.init(id: "soon-\(a.id)-\(p.id)", kind: .soon, title: "\(p.sym) may exit at the daily close\(on)", detail: sentence(ServerText.english(p.why)), screen: .overview))
                 }
             }
-            if let l = a.limits.value, let i = limitItem(l, a, on) { limit.append(i) }
+            if let l = a.limits.value, let i = limitItem(l, a) { limit.append(i) }
             if a.positions.isError {
                 unknown.append(.init(id: "pos-\(a.id)", kind: .unknown, title: "Positions unavailable\(on)", detail: (a.positions.text ?? ""), screen: .accounts))
             }
@@ -98,17 +105,20 @@ enum Todo {
         }
 
         let trade = mt5.map { [TodoItem(id: "mt5", kind: .mt5, title: "MT5 is not trading", detail: "\($0.short). \($0.fix)")] } ?? []
-        return limit.filter(\.reached) + close + limit.filter { !$0.reached } + signals.map(\.item) + trade + soon + unknown + skip
+        // Samme rækkefølge som på nettet: først det, der er galt, så det, vi ikke ved, og til sidst dagens handler
+        return limit.filter(\.reached) + bare + unknown + trade + close + limit.filter { !$0.reached } + signals.map(\.item) + soon + skip
     }
 
     /// Kun serverens egne beløb afgør, om en grænse er nået
-    private static func limitItem(_ l: LossLimits, _ a: DashboardAccount, _ on: String) -> TodoItem? {
-        let daily = l.dailyLossRoomUsd <= l.maxLossRoomUsd, name = daily ? "daily loss limit" : "maximum loss limit"
+    private static func limitItem(_ l: LossLimits, _ a: DashboardAccount) -> TodoItem? {
+        // Den samlede grænse nævnes altid først. Er den brudt, er kontoen tabt, også når dagens grænse er brudt mere.
         if a.limitReached {
-            return .init(id: limitID(a), kind: .limit, title: "The \(name) is reached\(on)", detail: "The account is at \(Fmt.money(l.currentValueUsd)). The limit is \(Fmt.money(daily ? l.dailyLossFloorUsd : l.maxLossFloorUsd)).", screen: .accounts, reached: true)
+            let total = l.maxLossRoomUsd <= 0
+            return .init(id: limitID(a), kind: .limit, title: "The loss limit is broken", detail: "\(a.name): there is no room left \(total ? "to the account's total limit" : "today"). Do not open new trades. The account is at \(Fmt.money(l.currentValueUsd)). The limit is \(Fmt.money(total ? l.maxLossFloorUsd : l.dailyLossFloorUsd)).", screen: .accounts, reached: true)
         }
         if l.openRiskUsd > 0, min(l.dailyLossRoomAtStopsUsd, l.maxLossRoomAtStopsUsd) <= 0 {
-            return .init(id: limitID(a), kind: .limit, title: "The open stops would break the \(name)\(on)", detail: "There is \(Fmt.money(min(l.dailyLossRoomUsd, l.maxLossRoomUsd))) of room, and \(Fmt.money(l.openRiskUsd)) is at risk.", screen: .accounts)
+            let total = l.maxLossRoomAtStopsUsd <= 0
+            return .init(id: limitID(a), kind: .limit, title: "The open stops can break the loss limit", detail: "\(a.name): there is \(Fmt.money(total ? l.maxLossRoomUsd : l.dailyLossRoomUsd)) of room \(total ? "to the account's total limit" : "today"), and \(Fmt.money(l.openRiskUsd)) is lost if every stop is hit.", screen: .accounts)
         }
         return nil
     }
@@ -119,7 +129,7 @@ enum Todo {
     /// Hvad et signal betyder for én konto. Tallene er serverens.
     static func advice(_ s: AccountSignal, reached: Bool) -> String {
         if s.taken { return "Taken." }
-        if reached { return "The loss limit is reached." }
+        if reached { return "The loss limit is broken." }
         if !s.sizingOk { return "The buffer is too small for the smallest lot." }
         let size = "\(Fmt.lots(s.lots)) lots, risk \(Fmt.money(s.riskUsd))."
         if let c = s.clash { return "You already have a trade the same way in \(c)." }
@@ -127,7 +137,25 @@ enum Todo {
     }
 }
 
+extension Dashboard {
+    /// Det, der ikke kunne hentes om handler og signaler. Så må der ikke stå, at der ingen er.
+    var unseen: String? {
+        let trades = accounts.isError || (accounts.value ?? []).contains { $0.positions.isError }
+        return trades && signals.isError ? "Open trades and signals could not be loaded. Check MT5." : trades ? "Open trades could not be loaded. Check MT5." : signals.isError ? "Signals could not be loaded." : nil
+    }
+}
+
+extension PositionItem {
+    /// Handlen har intet stop, så tabet kendes ikke
+    var bare: Bool { stopPx <= 0 }
+    /// Et salg med stop 0 får status "stop" fra serveren, fordi kursen altid er over 0. Så er der intet stop at se efter, kun et, der mangler.
+    var step: String { bare && status == "stop" ? "hold" : status }
+    var reason: String { bare && status == "stop" ? "" : ServerText.english(why) }
+}
+
 extension DashboardAccount {
+    /// Hvorfor kontoen ikke skal tage signalet nu. nil = den er klar.
+    func waits(_ s: AccountSignal) -> String? { limitReached ? "limit broken" : !s.sizingOk ? "too small" : s.clash.map { "wait, \($0)" } }
     /// Dagens grænse eller gulvet er nået: ingen nye handler på kontoen
     var limitReached: Bool { limits.value.map { min($0.dailyLossRoomUsd, $0.maxLossRoomUsd) <= 0 } ?? false }
     /// Serveren har fundet en størrelse, og intet taler imod at tage signalet på kontoen

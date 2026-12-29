@@ -9,8 +9,8 @@ import { r2, rTone } from "./rtext";
 /** Skyderen: 0 = på hovedet, FLIP = som den var, END = handlen er slut */
 const FLIP = 400;
 const END = 1000;
-const WHY = { stop: "stoppet ud", mean: "lukket ved snittet", time: "lukket på tid" };
-const say = (yes: boolean) => (yes ? "TAG" : "SPRING OVER");
+const WHY = { stop: "stopped out", mean: "closed at the average", time: "closed on time" };
+const say = (yes: boolean) => (yes ? "Take the trade" : "Skip");
 
 /** Ét signal, vendt tilbage og spillet færdigt. Kører selv én gang; derefter styres det med fingeren. */
 export function Reveal({ s, a }: { s: Setup; a: Answer }) {
@@ -41,49 +41,48 @@ export function Reveal({ s, a }: { s: Setup; a: Answer }) {
   const f = t >= FLIP ? 1 : (t / FLIP) * 2 - 1;
   const shown = s.out && t > FLIP ? Math.ceil(((t - FLIP) / (END - FLIP)) * s.out.after.length) : 0;
   const done = !!s.out && shown >= s.out.after.length;
-  const phase = t < FLIP / 2 ? "PÅ HOVEDET" : shown > 0 ? (done ? "UDFALD" : `DAG ${shown}`) : "SOM DEN VAR";
-  const dir = (side: number) => (side > 0 ? "KØB" : "SÆLG");
+  const phase = t < FLIP / 2 ? "Upside down" : shown > 0 ? (done ? "Outcome" : `Day ${shown}`) : "As it was";
+  const dir = (side: number) => (side > 0 ? "Buy" : "Sell");
   return (
-    <section className="bl-rev" aria-label={`${s.sym} ${dayYear(s.day)}`}>
+    <section className="bt-rev" aria-label={`${s.sym} ${dayYear(s.day)}`}>
       <header>
         <b>{s.sym}</b>
         <span>{dayYear(s.day)}</span>
-        <span className="sp" />
-        <span className="ph">{phase}</span>
+        <span className="bt-no">{phase}</span>
       </header>
       <BlindChart q={s.q} f={f} out={s.out} shown={shown} />
       <input
-        className="bl-scrub"
+        className="scrub"
         type="range"
         min={0}
         max={end}
         value={Math.round(t)}
-        aria-label="Vend kurven og spil dagene"
+        aria-label="Turn the chart and play the days"
         aria-valuetext={phase}
         onChange={(e) => {
           setAuto(false);
           setT(Number(e.target.value));
         }}
       />
-      <div className="bl-marks" aria-hidden>
-        <span>PÅ HOVEDET</span>
+      <div className="bt-marks" aria-hidden>
+        <span>Upside down</span>
         <span style={{ left: `${(FLIP / end) * 100}%` }} className={cls(!s.out && "end")}>
-          SOM DEN VAR
+          As it was
         </span>
-        {s.out && <span className="end">UDFALD</span>}
+        {s.out && <span className="end">Outcome</span>}
       </div>
       <dl>
         <div className={cls(t < FLIP / 2 && "on")}>
-          <dt>På hovedet: {dir(-s.q.side)}</dt>
+          <dt>Upside down: {dir(-s.q.side)}</dt>
           <dd>{say(a.mirror)}</dd>
         </div>
         <div className={cls(t >= FLIP / 2 && "on")}>
-          <dt>Som den var: {dir(s.q.side)}</dt>
+          <dt>As it was: {dir(s.q.side)}</dt>
           <dd>{say(a.real)}</dd>
         </div>
         <div className={cls(done && "on")}>
-          <dt>{s.out ? (done ? `Modellen: ${WHY[s.out.reason]} efter ${s.out.days} ${s.out.days === 1 ? "dag" : "dage"}` : "Modellens resultat") : "Udfald"}</dt>
-          <dd className={done && s.out ? rTone(s.out.r) : undefined}>{s.out ? (done ? r2(s.out.r) : "…") : "findes ikke endnu"}</dd>
+          <dt>{s.out ? (done ? `The model: ${WHY[s.out.reason]} after ${s.out.days} ${s.out.days === 1 ? "day" : "days"}` : "The model's result") : "Outcome"}</dt>
+          <dd className={done && s.out ? rTone(s.out.r) : undefined}>{s.out ? (done ? r2(s.out.r) : "…") : "not known yet"}</dd>
         </div>
       </dl>
     </section>

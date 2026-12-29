@@ -1,5 +1,5 @@
-// Serveren sender danske tekster. Her oversættes de til engelsk; en ukendt tekst vises uændret.
-// apple/Tests/gen-server-texts.ts finder alle tekster i serverkoden, og testen kræver, at hver af dem er oversat.
+// Serveren sender nu engelske tekster, og de vises uændret. En ældre server sendte dansk: den tabel bliver her og oversætter stadig.
+// apple/Tests/gen-server-texts.ts finder alle tekster i serverkoden, og testen kræver, at hver er på engelsk eller oversat.
 import Foundation
 
 enum ServerText {
@@ -102,8 +102,8 @@ enum ServerText {
         (#"Exit når close ([<>]) ([\d.]+|–) — udløses ved dagens close, hvis kursen holder"#, "Exit when close $1 $2. Triggers at today's close if the price holds."),
         (#"Exit når close ([<>]) ([\d.]+|–)"#, "Exit when close $1 $2"),
         (#"For mange forsøg\. Prøv igen om (\d+) minutter\."#, "Too many attempts. Try again in $1 minutes."),
-        // Serverens klokkeslæt alene (dkClock, dayStartDk): "23.00"
-        (time, "$1:$2"),
+        // Serverens klokkeslæt alene (dkClock, dayStartDk): "23.00". Timen har altid to cifre, så "0.85" er et tal.
+        (#"([01]\d|2[0-3])\.([0-5]\d)"#, "$1:$2"),
     ].map { (try! NSRegularExpression(pattern: "^(?:\($0.0))$"), $0.1) }
 }
 

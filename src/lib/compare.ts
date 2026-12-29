@@ -21,6 +21,8 @@ export interface AccountCol {
   floorShare: number;
   /** Det, kontoen kan tabe i dag: det mindste af dagens grænse og pladsen til gulvet. null = serveren har ikke leveret dagens tal */
   dayRoom: number | null;
+  /** Pladsen til dagens grænse alene, kun til visning: så kan siden sige, at dagens grænse er brudt, også når gulvet er tættest på. null som dayRoom */
+  dayOnly: number | null;
   dayLimit: number | null;
   pass: { p: number; lo: number; hi: number; survive: boolean } | null;
   risk: number;
@@ -45,6 +47,7 @@ export function accountCols(views: AccountView[], dash: DashboardV1 | null, now:
     const floorRoom = s.balance - (s.acctSize - cap) + loss;
     // Serverens plads i dag gælder kun, hvis den er regnet på den balance, vi viser, og på den samme FTMO-dag
     const fresh = lim && lim.dayStartAt === dayStart && Math.abs(lim.currentValueUsd - s.balance) < 0.01;
+    const dayOnly = fresh ? lim.dailyLossRoomUsd + (lim.includesFloating ? 0 : loss) : null;
     const take = d.tickets.filter((t) => t.rank > 0).sort((a, b) => a.rank - b.rank);
     const free = Math.max(0, s.maxOpen - (d.slotsUsed - d.exits.length));
     const more = Math.min(take.length, free) - 1;
@@ -60,14 +63,15 @@ export function accountCols(views: AccountView[], dash: DashboardV1 | null, now:
       need: goal > 0 ? Math.max(0, s.acctSize + goal - s.balance) : null,
       floorRoom,
       floorShare: cap > 0 ? clamp(floorRoom / cap) : 0,
-      dayRoom: fresh ? Math.min(floorRoom, lim.dailyLossRoomUsd + (lim.includesFloating ? 0 : loss)) : null,
+      dayRoom: dayOnly == null ? null : Math.min(floorRoom, dayOnly),
+      dayOnly,
       dayLimit: lim?.dailyLossLimitUsd ?? null,
       pass: p ? { p: p.p, lo: p.lo, hi: p.hi, survive: p.metric === "survive" } : null,
       risk: d.budget.riskUsd,
       openRisk: d.openRisk,
       slots: d.slotsUsed,
       max: s.maxOpen,
-      todo: d.exits.length ? `Luk ${d.exits.map((e) => e.t.symbol).join(", ")}` : take.length && free ? `${take[0].side > 0 ? "Køb" : "Sælg"} ${take[0].s.sym}${more > 0 ? ` + ${more}` : ""}` : null,
+      todo: d.exits.length ? `Close ${d.exits.map((e) => e.t.symbol).join(", ")}` : take.length && free ? `${take[0].side > 0 ? "Buy" : "Sell"} ${take[0].s.sym}${more > 0 ? ` + ${more}` : ""}` : null,
     };
   });
 }

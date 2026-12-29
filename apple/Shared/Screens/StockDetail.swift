@@ -1,30 +1,33 @@
-// Én aktie: kursen med sigtekorn, nøgletal og serverens analyser. Alt er beskrivende, og usikkerheden står ved tallene.
-import Charts
+// Én aktie: kursen med gennemsnit og omsætning, nøgletal og serverens analyser. Alt er beskrivende, og usikkerheden står ved tallene.
 import SwiftUI
 
 struct StockDetail: View {
     let sym: String
     @Environment(AppModel.self) private var model
+    @State private var span = 126
 
     var body: some View {
         let file = model.desk.stock(sym), row = model.desk.snapshot.value??.row(sym)
-        Page { size in
-            VStack(alignment: .leading, spacing: 0) {
-                head(row)
+        LongSheet(sym, sentence: row.map { [$0.name, $0.sector].filter { !$0.isEmpty }.joined(separator: ", ") } ?? (sym == Desk.benchmark ? "S&P 500 fund, the benchmark" : "Not in the latest snapshot")) {
+            if sym != Desk.benchmark { Choice(name: "Range", options: [(63, "3M"), (126, "6M"), (252, "1Y"), (100_000, "All")], chosen: span) { span = $0 } }
+        } content: {
+            Page { size in
                 Deck {
                     if let row {
-                        KPIStrip(EqPeriod.allCases.map { p in KPI(p.title, ChangeBadge.text(row.chg[p]), tone: .sign(row.chg[p])) })
+                        let items = [KPI("Price, \(row.ccy)", Fmt.number(row.px))] + EqPeriod.allCases.map { p in KPI(p.title, QS.minus(ChangeBadge.text(row.chg[p]))) }
+                        if size.width < 620 { KPIStrip(items) } else { Moves(items: items) }
                     }
-                    if sym == Desk.benchmark {
-                        Note("The server has analyses for \(sym), but no daily prices, so there is no price chart.")
-                    } else {
-                        Feed(name: "The price history", remote: file.bars, retry: reload) { bars in
-                            if bars.count > 1 { PricePanel(sym: sym, bars: bars, height: size.width < 620 ? 220 : 300) } else { Blank(title: "No price history", text: "The server has no daily prices for \(sym).") }
+                    if size.width >= 960 {
+                        HStack(alignment: .top, spacing: 0) {
+                            price(file, 380)
+                            if let row { Hairline(vertical: true); VStack(spacing: 0) { fundamentals(row); Hairline(); technicals(row) }.frame(width: 330) }
                         }
+                        .containerValue(\.flush, true)
+                    } else {
+                        price(file, size.width < 620 ? 280 : 340)
+                        if let row { Columns { fundamentals(row); technicals(row) } }
                     }
-                    if let row { facts(row) }
                     Feed(name: "The analyses", remote: file.analysis, retry: reload) { a in
-                        Text("Analysis").qsLabel(11).foregroundStyle(QS.dim).padding(.top, 8).accessibilityAddTraits(.isHeader)
                         AnalysisGrid(panels: a.panels)
                         Note("Based on \(a.n) trading days up to \(Fmt.day(a.asof)). These describe the past. They are not signals or forecasts.")
                     }
@@ -33,7 +36,6 @@ struct StockDetail: View {
         }
         .refreshable { await model.desk.load(stock: sym, force: true) }
         .task(id: sym) { await model.desk.load(stock: sym) }
-        .qsScreen(sym)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
@@ -42,35 +44,28 @@ struct StockDetail: View {
 
     private func reload() { Task { await model.desk.load(stock: sym, force: true) } }
 
-    private func head(_ r: EqRow?) -> some View {
-        HStack(alignment: .lastTextBaseline, spacing: 14) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(sym).qsVoice(34)
-                Text(r.map { [$0.name, $0.sector].filter { !$0.isEmpty }.joined(separator: ", ") } ?? (sym == Desk.benchmark ? "S&P 500 fund, the benchmark" : "Not in the latest snapshot")).qsText(13).foregroundStyle(QS.dim).lineLimit(2)
-            }
-            Spacer(minLength: 0)
-            if let r {
-                VStack(alignment: .trailing, spacing: 5) {
-                    Text(Fmt.number(r.px)).qsMono(26, .semibold).lineLimit(1).fixedSize()
-                    HStack(spacing: 6) { Text(r.ccy).qsMono(11).foregroundStyle(QS.dim); ChangeBadge(value: r.chg.d1) }
-                }
+    @ViewBuilder private func price(_ file: StockFile, _ height: CGFloat) -> some View {
+        if sym == Desk.benchmark {
+            Note("The server has analyses for \(sym), but no daily prices, so there is no price chart.")
+        } else {
+            Feed(name: "The price history", remote: file.bars, retry: reload) { bars in
+                if bars.count > 1 { PricePanel(sym: sym, bars: bars, span: span, height: height) } else { Blank(title: "No price history", text: "The server has no daily prices for \(sym).") }
             }
         }
-        .padding(.top, 16)
-        .qsInset()
     }
 
-    private func facts(_ r: EqRow) -> some View {
-        Columns {
-            Panel("Fundamentals") {
-                Telemetry([TelemetryRow("Market cap", Self.big(r.mcapUsd)), TelemetryRow("P/E", Fmt.number(r.pe, digits: 1), tone: r.pe == nil ? .quiet : .plain), TelemetryRow("Dividend yield", Fmt.pct(r.divYieldPct, digits: 2), tone: r.divYieldPct == nil ? .quiet : .plain),
-                           TelemetryRow("Industry", r.industry.isEmpty ? Fmt.missing : r.industry), TelemetryRow("Exchange", r.exchange.isEmpty ? Fmt.missing : r.exchange)])
-                if r.pe == nil || r.divYieldPct == nil { Note("The server's price source does not include every fundamental yet.").padding(.top, 12) }
-            }
-            Panel("Technicals") {
-                Telemetry([TelemetryRow("RSI 14", Fmt.number(r.rsi14, digits: 0)), TelemetryRow("Against 50-day average", ChangeBadge.text(r.vsSma50, 1)), TelemetryRow("Against 200-day average", ChangeBadge.text(r.vsSma200, 1)),
-                           TelemetryRow("52-week low to high", "\(Fmt.number(r.lo52)) – \(Fmt.number(r.hi52))"), TelemetryRow("Volume against 20 days", r.relVol.map { Fmt.number($0, digits: 1) + "×" } ?? Fmt.missing)])
-            }
+    private func fundamentals(_ r: EqRow) -> some View {
+        Panel("Fundamentals") {
+            Telemetry([TelemetryRow("Market cap", Self.big(r.mcapUsd)), TelemetryRow("P/E", Fmt.number(r.pe, digits: 1), tone: r.pe == nil ? .quiet : .plain), TelemetryRow("Dividend yield", Fmt.pct(r.divYieldPct, digits: 2), tone: r.divYieldPct == nil ? .quiet : .plain),
+                       TelemetryRow("Industry", r.industry.isEmpty ? Fmt.missing : r.industry), TelemetryRow("Exchange", r.exchange.isEmpty ? Fmt.missing : r.exchange)])
+            if r.pe == nil || r.divYieldPct == nil { Note("The server's price source does not include every fundamental yet.").padding(.top, 8) }
+        }
+    }
+    private func technicals(_ r: EqRow) -> some View {
+        Panel("Technicals") {
+            Telemetry([TelemetryRow("RSI 14", Fmt.number(r.rsi14, digits: 0)), TelemetryRow("Against 50-day average", QS.minus(ChangeBadge.text(r.vsSma50, 1))), TelemetryRow("Against 200-day average", QS.minus(ChangeBadge.text(r.vsSma200, 1))),
+                       TelemetryRow("Volume against 20 days", r.relVol.map { Fmt.number($0, digits: 1) + "×" } ?? Fmt.missing), TelemetryRow("52-week low to high", "\(Fmt.number(r.lo52)) – \(Fmt.number(r.hi52))")])
+            RangeBar(at: r.pos52).padding(.top, 6)
         }
     }
 
@@ -81,96 +76,63 @@ struct StockDetail: View {
     }
 }
 
+/// Kursen og dens bevægelser på én linje
+private struct Moves: View {
+    let items: [KPI]
+    @Environment(\.sheet) private var sheet
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(items) { k in
+                if k.id != items.first?.id { Hairline(vertical: true) }
+                VStack(alignment: .leading, spacing: 1) { Text(k.name).qsLabel().foregroundStyle(QS.dim); Text(k.value).qsText(16).foregroundStyle(QS.bone) }
+                    .lineLimit(1).padding(.horizontal, sheet.pad).padding(.vertical, 7).frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityElement(children: .combine)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .surface()
+    }
+}
+
 // MARK: Kursen
 
 private struct PricePanel: View {
     let sym: String
-    @State private var span = 126
-    @State private var at: Date?
+    let bars: [EqBar]
+    let span: Int
     let height: CGFloat
-    private let all: [Bar]
-
-    struct Bar: Identifiable { let bar: EqBar; let date: Date; let s50, s200: Double?; var id: String { bar.d } }
-
-    init(sym: String, bars: [EqBar], height: CGFloat) {
-        self.sym = sym
-        self.height = height
-        // Løbende summer, så et snit ikke tælles forfra for hver dag
-        var sums = [0.0]
-        for b in bars { sums.append(sums[sums.count - 1] + b.c) }
-        func mean(_ n: Int, _ i: Int) -> Double? { i + 1 >= n ? (sums[i + 1] - sums[i + 1 - n]) / Double(n) : nil }
-        all = bars.enumerated().map { i, b in Bar(bar: b, date: Fmt.axisDate(b.d), s50: mean(50, i), s200: mean(200, i)) }
-    }
 
     var body: some View {
-        let shown = Array(all.suffix(span)), pick = shown.nearest(at) { $0.date }, on = pick ?? shown[shown.count - 1]
-        let values = shown.flatMap { [$0.bar.l, $0.bar.h, $0.s50, $0.s200].compactMap { $0 } }, lo = values.min() ?? 0, hi = values.max() ?? 1, pad = (hi - lo) * 0.04
+        // Løbende summer, så et snit ikke tælles forfra for hver dag
+        let sums = bars.reduce(into: [0.0]) { $0.append(($0.last ?? 0) + $1.c) }, from = max(0, bars.count - span), shown = Array(from..<bars.count)
+        let mean = { (n: Int) in shown.map { i in Profile.Point(x: Double(i), y: i + 1 >= n ? (sums[i + 1] - sums[i + 1 - n]) / Double(n) : nil) } }
+        let first = DayNo.parse(bars[from].d) ?? 0, last = DayNo.parse(bars[bars.count - 1].d) ?? 0, axis = Profile.days(Double(first), Double(last))
+        let day = { (x: Double) in bars.indices.contains(Int(x)) ? DayNo.parse(bars[Int(x)].d) : nil }
         Panel("Price", meta: "daily") {
-            Choice(name: "Range", options: [(63, "3M"), (126, "6M"), (252, "1Y"), (100_000, "All")], chosen: span) { span = $0 }
-        } content: {
-            VStack(alignment: .leading, spacing: 10) {
-                Readout(time: Fmt.day(on.bar.d), values: [("O", Fmt.number(on.bar.o)), ("H", Fmt.number(on.bar.h)), ("L", Fmt.number(on.bar.l)), ("C", Fmt.number(on.bar.c))])
-                Legend(items: [("Close", QS.series[0]), ("50-day average", QS.series[1]), ("200-day average", QS.series[2])])
-                Chart {
-                    // Dagens spænd bag lukkekursen, når der er plads til det
-                    if shown.count <= 130 {
-                        ForEach(shown) { b in
-                            RectangleMark(x: .value("Day", b.date), yStart: .value("Low", b.bar.l), yEnd: .value("High", b.bar.h), width: 2).foregroundStyle(QS.bone.opacity(0.16))
-                        }
-                    }
-                    ForEach(shown) { b in
-                        if let y = b.s200 { LineMark(x: .value("Day", b.date), y: .value("Price", y), series: .value("Line", "200")).foregroundStyle(QS.series[2]).lineStyle(StrokeStyle(lineWidth: 1.3, dash: QS.thirdDash)) }
-                        if let y = b.s50 { LineMark(x: .value("Day", b.date), y: .value("Price", y), series: .value("Line", "50")).foregroundStyle(QS.series[1]).lineStyle(StrokeStyle(lineWidth: 1.3)) }
-                        LineMark(x: .value("Day", b.date), y: .value("Price", b.bar.c), series: .value("Line", "Close")).foregroundStyle(QS.series[0]).lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-                    }
-                    if let pick {
-                        RuleMark(x: .value("Day", pick.date)).foregroundStyle(QS.dim.opacity(0.7)).lineStyle(StrokeStyle(lineWidth: 1))
-                        RuleMark(y: .value("Price", pick.bar.c)).foregroundStyle(QS.dim.opacity(0.4)).lineStyle(StrokeStyle(lineWidth: 1))
-                        PointMark(x: .value("Day", pick.date), y: .value("Price", pick.bar.c)).foregroundStyle(QS.panel).symbolSize(110)
-                        PointMark(x: .value("Day", pick.date), y: .value("Price", pick.bar.c)).foregroundStyle(QS.series[0]).symbolSize(50)
-                    }
-                }
-                .chartYScale(domain: (lo - pad)...(hi + pad))
-                .chartXScale(domain: shown[0].date...shown[shown.count - 1].date)
-                .chartXSelection(value: $at)
-                .qsAxes(ticks: height < 250 ? 4 : 6) { Fmt.number($0, digits: hi < 10 ? 2 : 0) }
-                .frame(height: height)
-                .accessibilityLabel("Price of \(sym)")
-                volume(shown, on)
-            }
-        }
-    }
-
-    private func volume(_ shown: [Bar], _ on: Bar) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Readout(time: "Volume", values: [("", on.bar.v.map { StockDetail.big($0).replacingOccurrences(of: "$", with: "") } ?? Fmt.missing)])
-            Chart(shown) { b in
-                BarMark(x: .value("Day", b.date), y: .value("Volume", b.bar.v ?? 0), width: .fixed(shown.count > 130 ? 1 : 2)).foregroundStyle(b.id == on.id && at != nil ? QS.bone : QS.dim.opacity(0.55))
-            }
-            .chartXScale(domain: shown[0].date...shown[shown.count - 1].date)
-            .chartXSelection(value: $at)
-            .chartXAxis(.hidden)
-            .chartYAxis(.hidden)
-            .frame(height: 44)
-            .accessibilityLabel("Volume")
+            Profile(label: "Price of \(sym), \(shown.count) trading days", series: [.init(name: "Close", points: shown.map { .init(x: Double($0), y: bars[$0].c) }, stroke: .main), .init(name: "50-day average", points: mean(50), stroke: .average), .init(name: "200-day average", points: mean(200), stroke: .average)],
+                    candles: shown.count <= 260 ? shown.map { .init(x: Double($0), open: bars[$0].o, high: bars[$0].h, low: bars[$0].l, close: bars[$0].c) } : [],
+                    foot: ("Volume", shown.map { .init(x: Double($0), y: bars[$0].v) }, { StockDetail.big($0).replacingOccurrences(of: "$", with: "") }),
+                    height: height, scaleRight: true, short: { day($0).map { axis(Double($0)) } ?? "" },
+                    long: { x in day(x).map { d in let b = bars[Int(x)]; return "\(DayNo.text(d)) open \(Fmt.number(b.o)) high \(Fmt.number(b.h)) low \(Fmt.number(b.l))" } ?? "" }, idle: "Last day, \(DayNo.text(last))", show: { Fmt.number($0) })
         }
     }
 }
 
 // MARK: Analyser
 
-/// To spalter, når der er plads. Hver anden i hver, så rækkefølgen kan følges på tværs.
+/// To eller tre spalter, når der er plads, med en streg imellem
 private struct AnalysisGrid: View {
     let panels: [AnalysisPanel]
     @Environment(\.qsRoom) private var room
     var body: some View {
-        if room == .narrow { ForEach(panels) { AnalysisCard(panel: $0) } } else {
-            HStack(alignment: .top, spacing: 12) {
-                ForEach(0..<2, id: \.self) { k in
-                    VStack(spacing: 12) { ForEach(panels.enumerated().filter { $0.offset % 2 == k }.map(\.element)) { AnalysisCard(panel: $0) } }.frame(maxWidth: .infinity)
-                }
+        let n = room == .wide ? 3 : room == .mid ? 2 : 1
+        HStack(alignment: .top, spacing: 0) {
+            ForEach(0..<n, id: \.self) { k in
+                if k > 0 { Hairline(vertical: true) }
+                VStack(spacing: 0) { ForEach(panels.enumerated().filter { $0.offset % n == k }.map(\.element)) { AnalysisCard(panel: $0); Hairline() } }.frame(maxWidth: .infinity)
             }
         }
+        .containerValue(\.flush, true)
     }
 }
 
@@ -178,7 +140,7 @@ struct AnalysisCard: View {
     let panel: AnalysisPanel
     var body: some View {
         Panel(ServerText.english(panel.title)) {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 12) {
                 if panel.ok { ForEach(Array(panel.views.enumerated()), id: \.offset) { AnalysisBody(view: $0.element) } }
                 if let n = panel.note { Note(ServerText.english(n), panel.ok ? .quiet : .warn) }
             }
@@ -188,12 +150,15 @@ struct AnalysisCard: View {
 
 private struct AnalysisBody: View {
     let view: AnalysisView
+    @Environment(\.sheet) private var sheet
 
     var body: some View {
         switch view {
         case .stats(let rows): stats(rows)
-        case .line(let d, let series, let unit, let refs): line(d, series, unit, refs)
-        case .bands(let d, let mid, let lo, let hi, let unit): bands(d, mid, lo, hi, unit)
+        case .line(let d, let series, let unit, let refs):
+            // Højst to kurver ud over hovedkurven kan kendes fra hinanden
+            lines(d, series.prefix(3).enumerated().map { i, s in .init(name: ServerText.english(s.name), points: points(d, s.v), stroke: i == 0 ? .main : .other) }, unit, refs)
+        case .bands(let d, let mid, let lo, let hi, let unit): lines(d, [.init(name: "Middle", points: points(d, mid), stroke: .main)], unit, [], band: ("Likely range", points(d, lo), points(d, hi)))
         case .hist(let bins, let unit): hist(bins, unit)
         case .scatter(let x, let y, let xl, let yl, let fit): scatter(x, y, xl, yl, fit)
         case .matrix(let labels, let m): Matrix(labels: labels, m: m)
@@ -206,127 +171,119 @@ private struct AnalysisBody: View {
                 if i > 0 { Hairline() }
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        Text(ServerText.english(r.label)).qsText(13).foregroundStyle(QS.dim).fixedSize(horizontal: false, vertical: true)
+                        Text(ServerText.english(r.label)).qsText(13).foregroundStyle(QS.text).fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 8)
-                        Text(ServerText.english(r.shown)).qsMono(13, .semibold).foregroundStyle(r.warn ? QS.amber : QS.bone).multilineTextAlignment(.trailing)
+                        if r.warn { Pip(tone: .warn) }
+                        num(r.text.map(ServerText.english) ?? r.shown).qsText(13).foregroundStyle(QS.bone).multilineTextAlignment(.trailing)
                     }
                     // Intervallet er en del af tallet, ikke en fodnote
-                    if let c = r.range { Text("95% range \(c)").qsMono(11).foregroundStyle(QS.dim).frame(maxWidth: .infinity, alignment: .trailing) }
-                    if let h = r.hint { Text(ServerText.english(h)).qsText(11).foregroundStyle(QS.dim).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .trailing).multilineTextAlignment(.trailing) }
+                    if let c = r.range { num("95% range \(c)").qsLabel().foregroundStyle(QS.text).frame(maxWidth: .infinity, alignment: .trailing) }
+                    if let h = r.hint { num(ServerText.english(h)).qsLabel().foregroundStyle(QS.dim).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .trailing).multilineTextAlignment(.trailing) }
                 }
-                .padding(.vertical, 6)
+                .padding(.vertical, 4)
                 .accessibilityElement(children: .combine)
             }
         }
-        .padding(.vertical, -6)
     }
 
-    private struct Dot<X>: Identifiable { let id: Int; let x: X; let v: Double; let color: Int; let run: Int }
-    /// Et hul i tallene bliver et hul i linjen
-    private static func dots<X>(_ x: [X], _ v: [Double?], _ k: Int) -> [Dot<X>] {
-        let step = max(1, x.count / 400)
-        var run = 0, out: [Dot<X>] = []
-        for i in stride(from: 0, to: min(x.count, v.count), by: step) {
-            guard let y = v[i] else { run += 1; continue }
-            out.append(Dot(id: k * 1_000_000 + i, x: x[i], v: y, color: k, run: run))
-        }
-        return out
+    /// Aksen er dage frem, ellers handelsdage i rækkefølge
+    private func points(_ d: [String], _ v: [Double?]) -> [Profile.Point] {
+        let x = AnalysisView.steps(d) ?? d.indices.map(Double.init), n = min(x.count, v.count), step = max(1, n / 500)
+        return stride(from: 0, to: n, by: step).map { .init(x: x[$0], y: v[$0]) }
     }
 
-    @ViewBuilder private func line(_ d: [String], _ series: [AnalysisView.Series], _ unit: String, _ refs: [AnalysisView.Ref]) -> some View {
-        let shown = Array(series.prefix(QS.series.count))
-        VStack(alignment: .leading, spacing: 10) {
-            Legend(items: shown.enumerated().map { (ServerText.english($1.name), QS.series[$0]) })
-            if let s = AnalysisView.steps(d) { lines(s, shown, unit, refs); days } else { lines(d.map(Fmt.axisDate), shown, unit, refs) }
+    private func lines(_ d: [String], _ series: [Profile.Series], _ unit: String, _ refs: [AnalysisView.Ref], band: (String, [Profile.Point], [Profile.Point])? = nil) -> some View {
+        let steps = AnalysisView.steps(d) != nil, ends = [d.first, d.last].compactMap { $0.flatMap { DayNo.parse($0) } }, axis = Profile.days(Double(ends.first ?? 0), Double(ends.last ?? 0))
+        let day = { (x: Double) in d.indices.contains(Int(x)) ? DayNo.parse(d[Int(x)]) : nil }, tail = unit == "%" ? "%" : ""
+        return VStack(alignment: .leading, spacing: 4) {
+            Profile(label: series.map(\.name).joined(separator: ", "), series: series, refs: refs.map { .init(y: $0.y, label: ServerText.english($0.label), kind: .mark) }, band: band.map { (name: $0.0, low: $0.1, high: $0.2) }, height: 160, ticks: steps ? .numbers : .changes,
+                    short: { steps ? Fmt.number($0, digits: 0) : day($0).map { axis(Double($0)) } ?? "" }, long: { x in steps ? "Day \(Fmt.number(x, digits: 0))" : day(x).map(DayNo.text) ?? "" },
+                    show: { Fmt.number($0, digits: abs($0) < 10 ? 2 : 1) + tail }, axis: { v, n in Fmt.number(v, digits: n) + tail }, named: false)
+            if steps { Text("Trading days").qsLabel().foregroundStyle(QS.dim) }
         }
     }
-    private var days: some View { Text("Trading days").qsText(11).foregroundStyle(QS.dim) }
 
-    private func lines<X: Plottable>(_ x: [X], _ series: [AnalysisView.Series], _ unit: String, _ refs: [AnalysisView.Ref]) -> some View {
-        Chart {
-            ForEach(Array(refs.enumerated()), id: \.offset) { _, r in
-                RuleMark(y: .value("Reference", r.y)).foregroundStyle(QS.dim).lineStyle(StrokeStyle(lineWidth: 1.2, dash: [6, 4]))
-                    .annotation(position: .top, alignment: .leading, spacing: 2) { Text(ServerText.english(r.label)).qsText(10).foregroundStyle(QS.dim) }
+    // MARK: Fordeling og punkter
+
+    /// Akserne til de to tegninger uden tid
+    private struct Axes {
+        let r: CGRect
+        let x, y: ClosedRange<Double>
+        init(_ s: CGSize, _ sheet: SheetSize, x: ClosedRange<Double>, y: ClosedRange<Double>) {
+            self.x = x; self.y = y
+            r = CGRect(x: 40, y: 8, width: max(20, s.width - 48), height: max(20, s.height - sheet.label - 20))
+        }
+        func px(_ v: Double) -> CGFloat { r.minX + (v - x.lowerBound) / max(1e-9, x.upperBound - x.lowerBound) * r.width }
+        func py(_ v: Double) -> CGFloat { r.maxY - (v - y.lowerBound) / max(1e-9, y.upperBound - y.lowerBound) * r.height }
+        func draw(_ pen: Pen) {
+            for (k, span, n) in [(true, x, r.width / 60), (false, y, r.height / 36)] {
+                let step = Profile.Plot.nice(span.upperBound - span.lowerBound, max(2, n)), digits = Draw.digits(step, max: 3)
+                for v in Profile.Plot.ticks(span.lowerBound, span.upperBound, step) {
+                    let s = v == 0 ? "0" : Fmt.number(v, digits: digits)
+                    if k { pen.v(px(v), r.maxY, r.maxY + 4); pen.text(s, px(v), r.maxY + 14, QS.dim, .middle) } else { pen.h(py(v), r.minX, r.maxX, Pen.grid); pen.text(s, r.minX - 6, py(v), QS.dim, .right) }
+                }
             }
-            ForEach(series.enumerated().flatMap { Self.dots(x, $1.v, $0) }) { p in
-                LineMark(x: .value("Day", p.x), y: .value("Value", p.v), series: .value("Series", "\(p.color).\(p.run)")).foregroundStyle(QS.series[p.color]).lineStyle(StrokeStyle(lineWidth: 1.6, lineJoin: .round, dash: p.color == 2 ? QS.thirdDash : []))
-            }
+            pen.h(r.maxY, r.minX, r.maxX)
         }
-        .chartYScale(domain: .automatic(includesZero: false))
-        .qsAxes(ticks: 4, numbers: X.self == Double.self) { Self.axis($0, unit) }
-        .frame(height: 150)
-    }
-
-    private func bands(_ d: [String], _ mid: [Double?], _ lo: [Double?], _ hi: [Double?], _ unit: String) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Legend(items: [("Middle", QS.series[0]), ("Likely range", QS.series[1])])
-            if let s = AnalysisView.steps(d) { band(s, mid, lo, hi, unit); days } else { band(d.map(Fmt.axisDate), mid, lo, hi, unit) }
-        }
-    }
-
-    private func band<X: Plottable>(_ x: [X], _ mid: [Double?], _ lo: [Double?], _ hi: [Double?], _ unit: String) -> some View {
-        Chart {
-            ForEach(x.indices.filter { $0 < lo.count && $0 < hi.count }, id: \.self) { i in
-                if let a = lo[i], let b = hi[i] { AreaMark(x: .value("Day", x[i]), yStart: .value("Low", a), yEnd: .value("High", b)).foregroundStyle(QS.series[1].opacity(0.25)) }
-            }
-            ForEach(Self.dots(x, mid, 0)) { p in LineMark(x: .value("Day", p.x), y: .value("Value", p.v)).foregroundStyle(QS.series[0]).lineStyle(StrokeStyle(lineWidth: 1.8)) }
-        }
-        .chartXScale(domain: .automatic(includesZero: false))
-        .chartYScale(domain: .automatic(includesZero: false))
-        .qsAxes(ticks: 4, numbers: X.self == Double.self) { Self.axis($0, unit) }
-        .frame(height: 150)
     }
 
     private func hist(_ bins: [AnalysisView.Bin], _ unit: String) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if bins.contains(where: { $0.ref != nil }) { Legend(items: [("Days", QS.series[1]), ("Normal distribution", QS.series[0])]) }
-            Chart {
-                ForEach(Array(bins.enumerated()), id: \.offset) { _, b in
-                    RectangleMark(xStart: .value("From", b.x0), xEnd: .value("To", b.x1), yStart: .value("Zero", 0), yEnd: .value("Days", b.n)).foregroundStyle(QS.series[1].opacity(0.75))
-                    if let r = b.ref { LineMark(x: .value("Middle", (b.x0 + b.x1) / 2), y: .value("Normal", r)).foregroundStyle(QS.series[0]).lineStyle(StrokeStyle(lineWidth: 1.8)) }
-                }
+        let normal = bins.contains { $0.ref != nil }
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 14) {
+                Text("Days, by daily move in \(unit.isEmpty ? "%" : unit)").foregroundStyle(QS.text)
+                if normal { HStack(spacing: 6) { Rectangle().fill(QS.bone).frame(width: 24, height: 2); Text("Normal distribution").foregroundStyle(QS.text) }.fixedSize() }
             }
-            .qsAxes(numbers: true) { Fmt.number($0, digits: 0) }
-            .frame(height: 150)
-            Text("Daily move in \(unit.isEmpty ? "%" : unit)").qsText(11).foregroundStyle(QS.dim)
+            .qsLabel()
+            Canvas { c, s in
+                let pen = Pen(c: c, sheet: sheet), a = Axes(s, sheet, x: (bins.first?.x0 ?? 0)...max(bins.first?.x0 ?? 0, bins.last?.x1 ?? 1), y: 0...max(1, bins.map { max($0.n, $0.ref ?? 0) }.max() ?? 1))
+                a.draw(pen)
+                for b in bins where b.n > 0 { pen.box(CGRect(x: a.px(b.x0) + 0.5, y: a.py(b.n), width: max(1, a.px(b.x1) - a.px(b.x0) - 1), height: a.r.maxY - a.py(b.n)), nil, fill: QS.edge) }
+                pen.poly(bins.compactMap { b in b.ref.map { CGPoint(x: a.px((b.x0 + b.x1) / 2), y: a.py($0)) } }, QS.bone, 2)
+            }
+            .frame(height: 170)
+            .accessibilityElement()
+            .accessibilityLabel(bins.max { $0.n < $1.n }.map { "Distribution of daily moves. Most days, \(Fmt.number($0.n, digits: 0)), were between \(Fmt.number($0.x0)) and \(Fmt.number($0.x1))." } ?? "Distribution of daily moves")
         }
     }
 
     private func scatter(_ x: [Double], _ y: [Double], _ xl: String, _ yl: String, _ fit: AnalysisView.Fit?) -> some View {
-        let n = min(x.count, y.count), step = max(1, n / 500), lo = x.min() ?? 0, hi = x.max() ?? 1
-        return VStack(alignment: .leading, spacing: 8) {
-            Text(ServerText.english(yl)).qsText(11).foregroundStyle(QS.dim)
-            Chart {
-                ForEach(Array(stride(from: 0, to: n, by: step)), id: \.self) { i in PointMark(x: .value("X", x[i]), y: .value("Y", y[i])).foregroundStyle(QS.series[1].opacity(0.45)).symbolSize(12) }
-                if let fit { ForEach([lo, hi], id: \.self) { v in LineMark(x: .value("X", v), y: .value("Y", fit.intercept + fit.slope * v)).foregroundStyle(QS.series[0]).lineStyle(StrokeStyle(lineWidth: 1.8)) } }
+        let n = min(x.count, y.count), step = max(1, n / 500), lo = x.min() ?? 0, hi = max(lo + 1e-6, x.max() ?? 1), low = y.min() ?? 0, high = max(low + 1e-6, y.max() ?? 1)
+        return VStack(alignment: .leading, spacing: 4) {
+            Text("Up: \(ServerText.english(yl)). Across: \(ServerText.english(xl)).").qsLabel().foregroundStyle(QS.text).fixedSize(horizontal: false, vertical: true)
+            Canvas { c, s in
+                let pen = Pen(c: c, sheet: sheet), a = Axes(s, sheet, x: lo...hi, y: low...high)
+                a.draw(pen)
+                if x.contains(where: { $0 < 0 }) { pen.v(a.px(0), a.r.minY, a.r.maxY, QS.edge, dash: QS.centre) }
+                for i in stride(from: 0, to: n, by: step) { pen.dot(CGPoint(x: a.px(x[i]), y: a.py(y[i])), 1.4, QS.dim) }
+                if let fit { var inside = pen; inside.c.clip(to: Path(a.r)); inside.line(CGPoint(x: a.px(lo), y: a.py(fit.intercept + fit.slope * lo)), CGPoint(x: a.px(hi), y: a.py(fit.intercept + fit.slope * hi)), QS.bone, 2) }
             }
-            .qsAxes(numbers: true) { Fmt.number($0, digits: 0) }
-            .frame(height: 170)
-            Text(ServerText.english(xl)).qsText(11).foregroundStyle(QS.dim).frame(maxWidth: .infinity, alignment: .trailing)
+            .frame(height: 190)
+            .accessibilityElement()
+            .accessibilityLabel("\(n) days as points" + (fit.map { ". The line rises \(Fmt.number($0.slope)) for each 1 across" } ?? ""))
         }
     }
-
-    private static func axis(_ x: Double, _ unit: String) -> String { Fmt.number(x, digits: abs(x) < 10 && x != x.rounded() ? 1 : 0) + (unit == "%" ? "%" : "") }
 }
 
-/// Samvariation: tallet står i feltet, og tonen følger det. 0 er neutral, også hvor to aktier går modsat.
+/// Samvariation: tallet står i feltet, og tonen følger styrken. Går to aktier modsat, er feltet et omrids.
 private struct Matrix: View {
     let labels: [String]
     let m: [[Double]]
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            Grid(horizontalSpacing: 2, verticalSpacing: 2) {
+            Grid(horizontalSpacing: 0, verticalSpacing: 0) {
                 GridRow {
                     Color.clear.frame(width: 1, height: 1)
-                    ForEach(labels, id: \.self) { Text($0).qsMono(10, .semibold).foregroundStyle(QS.dim) }
+                    ForEach(labels, id: \.self) { Text($0).qsLabel().foregroundStyle(QS.dim).frame(minHeight: 22) }
                 }
                 ForEach(Array(labels.enumerated()), id: \.offset) { i, name in
                     GridRow {
-                        Text(name).qsMono(10, .semibold).foregroundStyle(QS.dim).gridColumnAlignment(.trailing).padding(.trailing, 4)
+                        Text(name).qsLabel().foregroundStyle(QS.dim).gridColumnAlignment(.trailing).padding(.trailing, 6)
                         ForEach(labels.indices, id: \.self) { j in
                             let v = i < m.count && j < m[i].count ? m[i][j] : .nan
-                            Text(v.isFinite ? Fmt.fixed(v, 2) : Fmt.missing).qsMono(11).foregroundStyle(QS.bone).frame(width: 46, height: 26)
-                                .background((v < 0 ? QS.loss : QS.series[1]).opacity(v.isFinite ? min(1, abs(v)) * 0.55 : 0))
+                            num(v.isFinite ? Fmt.fixed(v, 2) : Fmt.missing).qsText(12).foregroundStyle(QS.bone).frame(width: 52, height: 24)
+                                .background(QS.bone.opacity(v.isFinite && v > 0 ? min(1, v) * 0.3 : 0))
+                                .overlay { Rectangle().strokeBorder(v < 0 ? QS.dim : QS.rule, lineWidth: v < 0 ? 1 : 0.5) }
                         }
                     }
                 }

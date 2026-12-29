@@ -32,11 +32,11 @@ test("akserne dækker kurven, også når den er flad", () => {
 });
 
 test("fortegn vælges efter afrunding, og beløb skrives som i appen", () => {
-  assert.deepEqual([sgnR(-0.004), sgnR(0.388), sgnR(-0.6), f(-0.3, 0)], ["+0.00R", "+0.39R", "-0.60R", "0"]);
-  assert.deepEqual([signed(0.3, 0), signed(-0.3, 0), signed(5, 0), signed(-0.12, 2)], ["0", "0", "+5", "-0.12"]);
-  assert.deepEqual([money(0.001, true), money(-0.004), money(-0.49), money(1106.09, true), money(-256.99), money(-50000), money(25000)], ["$0", "$0", "-$0.49", "+$1,106.09", "-$256.99", "-$50,000", "$25,000"]);
+  assert.deepEqual([sgnR(-0.004), sgnR(0.388), sgnR(-0.6), f(-0.3, 0)], ["+0.00 R", "+0.39 R", "−0.60 R", "0"]);
+  assert.deepEqual([signed(0.3, 0), signed(-0.3, 0), signed(5, 0), signed(-0.12, 2)], ["0", "0", "+5", "−0.12"]);
+  assert.deepEqual([money(0.001, true), money(-0.004), money(-0.49), money(1106.09, true), money(-256.99), money(-50000), money(25000)], ["$0", "$0", "−$0.49", "+$1,106.09", "−$256.99", "−$50,000", "$25,000"]);
   assert.equal(period(null, null), null);
-  assert.match(period("2025-11-28T23:30:00Z", "2026-02-09T12:00:00Z")!, /^29\..*2025 – 9\..*2026$/, "dansk tid");
+  assert.match(period("2025-11-28T23:30:00Z", "2026-02-09T12:00:00Z")!, /^29 Nov 2025 – 9 Feb 2026$/, "dansk tid");
 });
 
 test("fixturen: samme tal som appen", () => {
@@ -45,8 +45,8 @@ test("fixturen: samme tal som appen", () => {
   assert.equal(defaultAccount(accounts)?.id, "a");
   assert.equal(defaultAccount([accounts[2], accounts[1]])?.id, "b", "tomme konti springes over");
   assert.equal(money(a.summary.netUsd - old.summary.netUsd, true), "+$607.13");
-  assert.equal(sgnR(a.diff.expR!.value), "+0.02R");
-  assert.deepEqual([old.trades, a.trades].map((x) => money(-drawdown(curve(x, "$"))!)), ["-$256.99", "-$244.95"]);
+  assert.equal(sgnR(a.diff.expR!.value), "+0.02 R");
+  assert.deepEqual([old.trades, a.trades].map((x) => money(-drawdown(curve(x, "$"))!)), ["−$256.99", "−$244.95"]);
   for (const x of accounts) {
     const usd = curve(x.trades, "$"), r = curve(x.trades, "R"), pairs = byPair(old.trades, x.trades);
     assert.ok(Math.abs((usd.at(-1) ?? 0) - x.summary.netUsd) < 1e-6);

@@ -13,8 +13,8 @@ const limiter = createLimiter({ capacity: 60, refillPerSec: 1 });
 /** null = må gerne; ellers svaret, der skal sendes */
 export async function ownerOnly(): Promise<NextResponse | null> {
   const me = await getSession();
-  if (!me) return NextResponse.json({ ok: false, error: "Ikke logget ind" }, { status: 401, headers: NO_STORE });
-  if (me.role !== "owner") return NextResponse.json({ ok: false, error: "Kun ejeren" }, { status: 403, headers: NO_STORE });
+  if (!me) return NextResponse.json({ ok: false, error: "Not signed in" }, { status: 401, headers: NO_STORE });
+  if (me.role !== "owner") return NextResponse.json({ ok: false, error: "Only the owner can see this" }, { status: 403, headers: NO_STORE });
   const lim = limiter.take(limitKey(me.uid));
   return lim.ok ? null : tooMany(lim.retryAfter);
 }

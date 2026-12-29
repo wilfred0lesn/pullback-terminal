@@ -16,16 +16,16 @@ const fail = (error: string, status: number) => NextResponse.json({ ok: false, e
  */
 export async function POST(req: NextRequest) {
   const me = await getSession();
-  if (!me) return fail("Ikke logget ind", 401);
+  if (!me) return fail("Not signed in", 401);
   const lim = limits.personalImport.take(limitKey(me.uid));
   if (!lim.ok) return tooMany(lim.retryAfter);
   const type = (req.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
-  if (type !== "text/csv" && type !== "text/plain" && type !== "application/vnd.ms-excel") return fail("Send filen som CSV (text/csv)", 415);
+  if (type !== "text/csv" && type !== "text/plain" && type !== "application/vnd.ms-excel") return fail("Send the file as CSV (text/csv)", 415);
   const declared = Number(req.headers.get("content-length") ?? "0");
-  if (declared > CSV_MAX_BYTES) return fail("Filen er større end 1 MB", 413);
+  if (declared > CSV_MAX_BYTES) return fail("The file is larger than 1 MB", 413);
   // Tæl bytes undervejs: stopper ved 1 MB, også hvis content-length mangler eller lyver
   const text = await readCapped(req.body, CSV_MAX_BYTES);
-  if (text === null) return fail("Filen er større end 1 MB", 413);
+  if (text === null) return fail("The file is larger than 1 MB", 413);
   try {
     const cur = await getPersonal(me.uid);
     const r = importCsv(text, cur.trades, csvZone(cur.account));
@@ -36,6 +36,6 @@ export async function POST(req: NextRequest) {
       { headers: NO_STORE },
     );
   } catch {
-    return fail("Kunne ikke gemme handlerne", 500);
+    return fail("The trades could not be saved", 500);
   }
 }

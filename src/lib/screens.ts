@@ -10,11 +10,11 @@ import type { TradeRow } from "./store";
 // ── Perioder ───────────────────────────────────────────────────────────────
 export type Period = "1D" | "1U" | "1M" | "3M" | "1Å";
 export const PERIODS: { id: Period; bars: number; label: string }[] = [
-  { id: "1D", bars: 1, label: "1 dag" },
-  { id: "1U", bars: 5, label: "1 uge" },
-  { id: "1M", bars: 21, label: "1 måned" },
-  { id: "3M", bars: 63, label: "3 måneder" },
-  { id: "1Å", bars: 252, label: "1 år" },
+  { id: "1D", bars: 1, label: "1 day" },
+  { id: "1U", bars: 5, label: "1 week" },
+  { id: "1M", bars: 21, label: "1 month" },
+  { id: "3M", bars: 63, label: "3 months" },
+  { id: "1Å", bars: 252, label: "1 year" },
 ];
 export const barsOf = (p: Period) => PERIODS.find((x) => x.id === p)?.bars ?? 1;
 

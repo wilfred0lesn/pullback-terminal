@@ -86,6 +86,10 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/en.lproj"
 cp "$PLIST" "$APP/Contents/Info.plist"
 cp "$WORK/$BIN" "$APP/Contents/MacOS/$BIN"
 cp "$WORK/icon/Assets.car" "$WORK/icon/AppIcon.icns" "$APP/Contents/Resources/"
+# Skriften læses fra Resources (QSFont). Uden den ville appen falde tilbage til systemets, så bygget stopper hellere.
+FONTS=("$ROOT"/Shared/Fonts/*.woff2)
+[ -s "${FONTS[0]}" ] || { echo "Missing fonts in Shared/Fonts" >&2; exit 1; }
+cp "${FONTS[@]}" "$APP/Contents/Resources/"
 printf '"CFBundleDisplayName" = "%s";\n' "$NAME" > "$APP/Contents/Resources/en.lproj/InfoPlist.strings"
 xattr -cr "$APP"
 codesign --force --sign - --options runtime --entitlements "$ROOT/macOS/App.entitlements" "$APP"

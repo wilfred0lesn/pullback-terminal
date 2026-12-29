@@ -21,7 +21,7 @@ async function hl<T>(body: object, signal?: AbortSignal): Promise<T> {
   for (let i = 0; ; i++) {
     const r = await fetch(HL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
     if (r.ok) return (await r.json()) as T;
-    if (r.status !== 429 || i >= 3) throw new Error(`Hyperliquid svarede ${r.status}`);
+    if (r.status !== 429 || i >= 3) throw new Error(`Hyperliquid answered ${r.status}`);
     await wait(5000 * (i + 1));
   }
 }
@@ -34,7 +34,7 @@ async function own<T>(path: string, signal?: AbortSignal): Promise<T> {
       await wait(1000 * Math.min(60, Number(r.headers.get("Retry-After")) || 20));
       continue;
     }
-    throw new Error(j?.error ?? `Serveren svarede ${r.status}`);
+    throw new Error(j?.error ?? `The server answered ${r.status}`);
   }
 }
 
@@ -49,7 +49,7 @@ async function syncHl(s: TaxState, addr: string, h: SyncHooks): Promise<TaxState
   let pairs: Record<string, [string, string]> | null = null;
   let total = 0;
   for (let page = 0; page < 20; page++) {
-    h.step(`Hyperliquid: henter handler (${fresh.length})`);
+    h.step(`Hyperliquid: loading trades (${fresh.length})`);
     const fills = await hl<HlFill[]>({ type: "userFillsByTime", user: addr, startTime: start, aggregateByTime: false }, h.signal);
     if (!Array.isArray(fills) || !fills.length) break;
     total += fills.length;
@@ -75,7 +75,7 @@ async function syncHl(s: TaxState, addr: string, h: SyncHooks): Promise<TaxState
   const cut = fromScratch && total >= HL_FILL_CAP;
   let fstart = last("funding") + 1;
   for (let page = 0; page < 200; page++) {
-    h.step(`Hyperliquid: henter funding (${page * 500})`);
+    h.step(`Hyperliquid: loading funding (${page * 500})`);
     const rows = await hl<HlFunding[]>({ type: "userFunding", user: addr, startTime: fstart }, h.signal);
     if (!Array.isArray(rows) || !rows.length) break;
     for (const r of rows) {
@@ -98,7 +98,7 @@ async function syncSol(s: TaxState, addr: string, h: SyncHooks): Promise<TaxStat
     const q = new URLSearchParams({ address: addr });
     if (scan.before) q.set("before", scan.before);
     if (scan.done) q.set("until", scan.done);
-    h.step(`Solana: læser transaktioner (${n})`);
+    h.step(`Solana: reading transactions (${n})`);
     const r = await own<{ entries: Chain[]; top: string | null; next: string | null }>(`/api/crypto/solana?${q}`, h.signal);
     n += r.entries.length;
     if (!scan.top && r.top) scan.top = r.top;
@@ -116,7 +116,7 @@ async function solPrices(s: TaxState, h: SyncHooks): Promise<TaxState> {
   const days = [...new Set(need.map((e) => new Date(e.t).toISOString().slice(0, 10)))].sort();
   const got = new Map<string, number>();
   for (let i = 0; i < days.length && i < 400; i += 4) {
-    h.step(`SOL-priser: ${Math.min(days.length, i + 4)} af ${days.length} dage`);
+    h.step(`SOL prices: ${Math.min(days.length, i + 4)} of ${days.length} days`);
     const r = await own<{ prices: Record<string, [number, number][]> }>(`/api/crypto/sol-price?days=${days.slice(i, i + 4).join(",")}`, h.signal);
     for (const e of need) {
       const list = r.prices[new Date(e.t).toISOString().slice(0, 10)];
@@ -135,7 +135,7 @@ async function yearMarks(s: TaxState, now: number, h: SyncHooks): Promise<TaxSta
   const marks = { ...s.marks };
   for (const { year, coin } of buildReport(s, now).needMarks) {
     const t = yearStart(year + 1) - 1;
-    h.step(`Kurs 31/12 ${year}: ${coin}`);
+    h.step(`Price on 31 Dec ${year}: ${coin}`);
     const c = await hl<{ t: number; c: string }[]>({ type: "candleSnapshot", req: { coin, interval: "1d", startTime: Date.UTC(year, 11, 31), endTime: Date.UTC(year, 11, 31) + 1 } }, h.signal).catch(() => []);
     const px = Number(c.find((x) => x.t <= t)?.c);
     if (px > 0) marks[`${year}:${coin}`] = px;
@@ -151,13 +151,13 @@ export async function syncAll(start: TaxState, h: SyncHooks): Promise<TaxState> 
     s = k === "evm" ? await syncHl(s, a, h) : await syncSol(s, a, h);
     h.save(s);
   }
-  h.step("Valutakurser fra Nationalbanken");
+  h.step("Exchange rates from the Danish central bank");
   const r = await own<{ rates: [string, number][] }>("/api/crypto/rates", h.signal);
   s = { ...s, rates: mergeRates(s.rates, r.rates.filter(([d]) => d >= "2015-01-01")) };
   s = await solPrices(s, h);
   s = await yearMarks(s, now(), h);
   s = { ...s, syncedAt: now() };
   h.save(s);
-  h.step(`Færdig ${dkTime(now()).slice(11, 16)}`);
+  h.step(`Done ${dkTime(now()).slice(11, 16)}`);
   return s;
 }

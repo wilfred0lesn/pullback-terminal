@@ -13,7 +13,7 @@ const NO_STORE = { "Cache-Control": "no-store" };
  */
 export async function GET() {
   const me = await getSession();
-  if (!me) return NextResponse.json({ ok: false, error: "Ikke logget ind" }, { status: 401, headers: NO_STORE });
+  if (!me) return NextResponse.json({ ok: false, error: "Not signed in" }, { status: 401, headers: NO_STORE });
   const lim = limits.labSurface.take(limitKey(me.uid));
   if (!lim.ok) return tooMany(lim.retryAfter);
   const { body } = await labSurfaceSource.get();

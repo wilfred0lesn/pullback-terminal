@@ -9,6 +9,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { DEFAULT_ACCOUNT } from "./config";
 import type { DashSources } from "./dashboard-calc";
 import { localDataPath } from "./localdir";
+import { withLive } from "./mt5watch";
 import type { Bar } from "./quant/engine";
 import { buildSnapshot, type Snapshot } from "./snapshot";
 import * as store from "./store";
@@ -26,7 +27,11 @@ export function dbSources(uid: string | null): DashSources {
     snapshot: () => store.getSnapshot(),
     system: () => store.getSystemState(),
     accounts,
-    trades: async (ids) => store.listTrades(await mine(ids)),
+    trades: async (ids) => {
+      // MT5-vagten hører til ejeren (uid = null). Fejler den, vises handlerne med sidens egen kurs.
+      const [trades, watch] = await Promise.all([mine(ids).then(store.listTrades), uid === null ? store.getMt5Watch().catch(() => null) : null]);
+      return withLive(trades, watch, Date.now());
+    },
     balances: async (ids) => store.getBalanceHistory(await mine(ids)),
   };
 }
@@ -41,7 +46,7 @@ function localSnapshotReadOnly(): Snapshot | null {
   const raw = JSON.parse(readFileSync(file, "utf8")) as Record<string, Bar[]>;
   const series: Record<string, Bar[]> = {};
   for (const [s, rows] of Object.entries(raw)) series[s] = rows.map((r) => ({ d: r.d, o: r.o, h: r.h, l: r.l, c: r.c }));
-  const snap = buildSnapshot({ series, forming: {}, nowMs: Date.now(), source: "lokal fil (.data/bars.json)" });
+  const snap = buildSnapshot({ series, forming: {}, nowMs: Date.now(), source: "local file (.data/bars.json)" });
   localSnap = { mtime, snap };
   return snap;
 }

@@ -25,7 +25,8 @@ export type ViewColor = "amber" | "blue" | "up" | "dn" | "dim";
 export interface StatRow {
   label: string;
   value: number | string | null;
-  unit?: "%" | "x" | "dage" | "";
+  /** "R" vises med fortegn: +0.039 R */
+  unit?: "%" | "x" | "dage" | "R" | "";
   digits?: number;
   tone?: "up" | "dn" | "amber" | null;
   hint?: string;

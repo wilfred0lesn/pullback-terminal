@@ -11,6 +11,7 @@ enum DemoData {
         case old        // serveren svarer ikke, og tallene er 23 minutter gamle
         case funded     // funded konto uden mål
         case sell, wait, close
+        case bare       // en åben handel uden stop
         case empty      // intet importeret eller bygget endnu på de nye skærme
         case server, login
     }
@@ -114,7 +115,7 @@ enum DemoData {
         let pass = PassProbability(metric: "pass", p: 0.24, lo: 0.09, hi: 0.46, edgeR: EdgeR(mean: 0.0386, lo: -0.0426, hi: 0.1197, n: 294), horizonTrades: 49,
                                    captions: ["Horizon: the next 49 trades.", "Demo: made-up numbers, not a simulation of a real account."])
         let leave = state == .close
-        let pos = PositionItem(tradeId: "demo-t1", sym: "USDJPY", side: -1, lots: 0.2, entryPx: 154.32, stopPx: 155.246, riskUsd: 120, openedAt: Fmt.isoDay(now.addingTimeInterval(-48 * hour)),
+        let pos = PositionItem(tradeId: "demo-t1", sym: "USDJPY", side: -1, lots: 0.2, entryPx: 154.32, stopPx: state == .bare ? 0 : 155.246, riskUsd: 120, openedAt: Fmt.isoDay(now.addingTimeInterval(-48 * hour)),
                                nowPx: 153.996, pnlUsd: 42, r: 0.35, status: leave ? "exit" : "hold", why: leave ? "The time stop is reached." : "", exitAtClose: false, pendingReason: nil)
         let short = AccountSignal(sym: "GBPUSD", side: -1, lots: 0.14, riskUsd: 120.4, sizingOk: true, taken: false, clash: nil, gapAdjusted: false, rank: 1)
         let sig = AccountSignal(sym: "EURUSD", side: 1, lots: 0.16, riskUsd: 124.8, sizingOk: true, taken: false, clash: "USD", gapAdjusted: false, rank: 0)

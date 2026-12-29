@@ -3,6 +3,7 @@
 //  B) Beslutningstids-overflade: år til en SPRT-afgørelse som funktion af sand edge og handler pr. år
 //     (Walds tilnærmelse med de forseglede parametre fra C1's forward-monitor).
 
+import { labEnglish } from "@/lib/lab/english";
 import { BUSY_TEXT } from "@/lib/politeFetch";
 import { MONITOR } from "@/lib/quant/forward/monitor";
 import { surfaceResponse, type SurfaceResponse } from "@/lib/lab/surface";
@@ -21,11 +22,11 @@ export type SurfaceLoad =
 export function surfaceLoadFrom(status: number, body: unknown): SurfaceLoad {
   const b = (body && typeof body === "object" ? body : null) as { ok?: unknown; error?: unknown } | null;
   if (status === 429) return { state: "error", error: BUSY_TEXT };
-  if (status === 401) return { state: "error", error: "Sessionen er udløbet. Log ind igen." };
+  if (status === 401) return { state: "error", error: "Your session has expired. Sign in again." };
   if (!b || b.ok !== true)
-    return { state: "error", error: typeof b?.error === "string" ? b.error : `Kunne ikke hente overfladen (${status}).` };
+    return { state: "error", error: typeof b?.error === "string" ? b.error : `The surface could not be loaded (${status}).` };
   const r = surfaceResponse(b);
-  const data: SurfaceData = { asOf: r.asOf, months: r.months, streams: r.streams, sharpe12: r.sharpe12 };
+  const data: SurfaceData = { asOf: r.asOf, months: r.months, streams: r.streams.map((s) => ({ ...s, label: labEnglish(s.label) })), sharpe12: r.sharpe12 };
   const bad = r.bad ?? 0;
   const serverBad = typeof (b as { bad?: unknown }).bad === "number" ? Math.max(0, (b as { bad: number }).bad) : 0;
   const total = Math.max(bad, serverBad);
@@ -97,11 +98,12 @@ export function candidateRates(list: LabCandidate[]): { id: string; perYear: num
     .map((c) => ({ id: c.id, perYear: c.progress.perYear as number }));
 }
 
-/** Årstal pænt: "0.8 år", "6.6 år", "41 år", "1 800 år". */
+/** Antal år: "0.8 years", "6.6 years", "41 years", "1,800 years". */
 export function yearsText(y: number): string {
   if (!Number.isFinite(y)) return "–";
-  if (y < 10) return `${y.toFixed(1)} år`;
-  return `${Math.round(y).toLocaleString("en-US").replace(/,/g, " ")} år`;
+  if (y.toFixed(1) === "1.0") return "1 year";
+  if (y < 10) return `${y.toFixed(1)} years`;
+  return `${Math.round(y).toLocaleString("en-US")} years`;
 }
 
 // ── Forløb: strømmens historik før forseglingen ──────────────────────────────
@@ -114,8 +116,8 @@ export function sealedStreamOf(id: string, streams: { id: string }[]): number {
 /** Forklaringen i Forløb, når en kandidat ikke har en strøm på overfladen. */
 export function noStreamText(id: string): string {
   return isC1Change(id)
-    ? `${id} har ingen egen strøm på Sharpe-overfladen (den er en ændring af C1), så der er ingen historik før forseglingen at vise her.`
-    : `${id} har ingen strøm på Sharpe-overfladen, så der er ingen historik før forseglingen at vise her.`;
+    ? `${id} has no stream of its own on the Sharpe surface (it is a change to C1), so there is no history before the seal to show here.`
+    : `${id} has no stream on the Sharpe surface, so there is no history before the seal to show here.`;
 }
 
 /** "2026-10" + k måneder → "YYYY-MM". */

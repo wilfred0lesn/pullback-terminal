@@ -14,7 +14,18 @@ const KNOWN: Record<string, string> = {
   "6p6xgHyF7AeE6TZkSmFsko444wqoP15icUSqi2jfGiPN": "TRUMP",
 };
 export const isStable = (a: string) => a === "USDC" || a === "USDT";
-export const symbol = (a: string) => KNOWN[a] ?? (a.length > 30 ? `${a.slice(0, 4)}…${a.slice(-4)}` : a);
+// "-modpart" er en gemt nøgle for en ukendt modpart; kun visningen er på engelsk
+export const symbol = (a: string) => KNOWN[a] ?? (a.length > 30 ? `${a.slice(0, 4)}…${a.slice(-4)}` : a.replace(/-modpart$/, "-counterpart"));
+
+/** Noter gemt på dansk i ældre logge og backupper. Loggen selv ændres ikke; kun visningen er på engelsk. */
+const OLD_NOTES: Record<string, string> = {
+  "Transaktionen kunne ikke læses. Slå den op selv": "The transaction could not be read. Look it up yourself",
+  "Transaktionen mislykkedes, men kostede gebyr": "The transaction failed but still cost a fee",
+  "Token ind og et meget lille SOL-beløb ud: køb eller gratis uddeling. Gennemgå selv": "Token in and a very small SOL amount out: a buy or a free airdrop. Review it yourself",
+  "Bytte, som walletten ikke selv har underskrevet. Gennemgå selv": "A swap the wallet did not sign itself. Review it yourself",
+  "Flere tokens på én gang, fx likviditet. Gennemgå selv": "Several tokens at once, for example liquidity. Review it yourself",
+};
+const noteText = (n: string | undefined) => (n === undefined ? undefined : (OLD_NOTES[n] ?? n));
 
 // ── Adresser ───────────────────────────────────────────────────────────────
 const B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
@@ -427,13 +438,13 @@ export function buildReport(s: Pick<TaxState, "entries" | "rates" | "marks">, no
       if (gain === null) {
         y.unknown++;
         y.unknownProceeds += part ?? 0;
-        flag(row, p.cost === null ? `Købspris mangler for ${symbol(a)}` : "Værdi i kroner mangler");
+        flag(row, p.cost === null ? `Cost price (købspris) is missing for ${symbol(a)}` : "Value in DKK is missing");
       } else if (isStable(a)) y.stable += gain;
       else if (gain > 0) y.gains += gain;
       else y.losses -= gain;
       if (!isStable(a)) matches.push({ sell: row.id, buy: p.id, asset: a, q: p.q, tBuy: p.t, tSell: row.t, cost: p.cost, proceeds: part, gain });
     }
-    if (left.has(a) && !isStable(a)) flag(row, `${symbol(a)} er før sendt ud af walletten. Gik det til din egen wallet, kan FIFO-rækkefølgen være en anden`);
+    if (left.has(a) && !isStable(a)) flag(row, `${symbol(a)} has earlier been sent out of the wallet. If it went to your own wallet, the FIFO order may be different`);
     return total;
   };
 
@@ -452,7 +463,7 @@ export function buildReport(s: Pick<TaxState, "entries" | "rates" | "marks">, no
       row.dkk = fx ? q * fx.r : null;
       const known = l.every((x) => x.cost !== null);
       row.pnlDkk = row.dkk !== null && known ? row.dkk - l.reduce((n, x) => n + x.cost!, 0) : null;
-      if (row.pnlDkk === null) flag(row, "Beholdningen kan ikke gøres op til værdien 31/12");
+      if (row.pnlDkk === null) flag(row, "The holdings cannot be valued at 31 Dec");
       else sumOf(y).stable += row.pnlDkk;
       lots.set(a, [{ id: row.id, t, q, cost: row.dkk }]);
       rows.push(row);
@@ -465,7 +476,7 @@ export function buildReport(s: Pick<TaxState, "entries" | "rates" | "marks">, no
       row.usd = mark === null || p.entry === null ? null : p.q * (mark - p.entry);
       row.pnlDkk = row.usd !== null && fx ? row.usd * fx.r : null;
       if (row.pnlDkk === null) {
-        flag(row, "Åben position ved årsskiftet kan ikke gøres op");
+        flag(row, "An open position at year end cannot be valued");
         carried.add(y + 1);
       } else {
         sumOf(y).openEnd += row.pnlDkk;
@@ -490,7 +501,7 @@ export function buildReport(s: Pick<TaxState, "entries" | "rates" | "marks">, no
     const row: Row = { id: e.id, t: e.t, year: y, type: "OTHER", pool: "", e, usd: null, dkk: null, fx, feeDkk: null, entry: null, pnlDkk: null, notes: [], review: false };
     rows.push(row);
     const toDkk = (usd: number | null) => (usd === null || !fx ? null : usd * fx.r);
-    if (!fx) flag(row, "Valutakurs mangler");
+    if (!fx) flag(row, "Exchange rate is missing");
 
     if (e.kind === "funding") {
       Object.assign(row, { type: "FUNDING", pool: "FC", usd: e.usd, dkk: toDkk(e.usd), pnlDkk: toDkk(e.usd) });
@@ -513,8 +524,8 @@ export function buildReport(s: Pick<TaxState, "entries" | "rates" | "marks">, no
       const stable = isStable(e.feeA);
       row.feeDkk = stable ? toDkk(e.fee) : null;
       row.pnlDkk = stable ? toDkk(e.pnl) : null;
-      if (!stable) flag(row, `Afregnet i ${e.feeA}, som ikke er prissat`);
-      if (!same) flag(row, "Positionen begyndte, før loggen gør");
+      if (!stable) flag(row, `Settled in ${e.feeA}, which has no price`);
+      if (!same) flag(row, "The position began before the log does");
       if (Math.abs(q) <= 1e-9 * e.sz) pos.delete(k);
       else {
         const flips = !grows && Math.sign(q) === Math.sign(d);
@@ -533,7 +544,7 @@ export function buildReport(s: Pick<TaxState, "entries" | "rates" | "marks">, no
       if (f.net) continue;
       const v = toDkk(usdOf(f));
       if (v !== null) row.feeDkk = (row.feeDkk ?? 0) + v;
-      else flag(row, "Gebyrets værdi i kroner mangler");
+      else flag(row, "The fee's value in DKK is missing");
     }
     const payFees = () => {
       for (const f of e.fees) if (!f.net && f.q > 0) take(f.a, f.q);
@@ -547,7 +558,7 @@ export function buildReport(s: Pick<TaxState, "entries" | "rates" | "marks">, no
       // Samme værdi på begge sider: stablecoin-siden først, derefter SOL
       row.usd = isStable(o.a) ? o.q : isStable(i.a) ? i.q : (usdOf(o) ?? usdOf(i));
       row.dkk = toDkk(row.usd);
-      if (row.usd === null) flag(row, "Værdien af byttet mangler");
+      if (row.usd === null) flag(row, "The value of the swap is missing");
       const fee = row.feeDkk ?? 0;
       // Gebyret tæller én gang: på salget, hvis der sælges en token, ellers på købet
       const onSale = !isStable(o.a);
@@ -557,11 +568,11 @@ export function buildReport(s: Pick<TaxState, "entries" | "rates" | "marks">, no
       ys.trades++;
     } else if ((e.kind === "in" || e.kind === "out") && internal(e)) {
       row.type = "INTERNAL_TRANSFER";
-      row.notes.push("Mellem dine egne wallets");
+      row.notes.push("Between your own wallets");
       payFees();
     } else if (e.kind === "fee") {
       row.type = "FEE";
-      row.notes.push(e.note ?? "Kun netværksgebyr");
+      row.notes.push(noteText(e.note) ?? "Network fee only");
       payFees();
     } else {
       row.type = e.kind === "in" ? "DEPOSIT" : e.kind === "out" ? "WITHDRAW" : "OTHER";
@@ -577,9 +588,9 @@ export function buildReport(s: Pick<TaxState, "entries" | "rates" | "marks">, no
       }
       for (const l of e.in) add(l.a, { id: e.id, t: e.t, q: l.q, cost: isStable(l.a) ? toDkk(l.q) : null });
       payFees();
-      if (e.kind === "in") flag(row, e.in.every((l) => isStable(l.a)) ? "Overførsel ind. Sat til værdien på dagen" : "Overførsel ind. Købsprisen kendes ikke: find den selv");
-      else if (e.kind === "out") flag(row, "Overførsel ud. Var det en betaling eller gave, er det et salg");
-      else flag(row, e.note ?? "Kunne ikke tydes. Gennemgå selv");
+      if (e.kind === "in") flag(row, e.in.every((l) => isStable(l.a)) ? "Transfer in. Set to the value on the day" : "Transfer in. The cost price (købspris) is not known: find it yourself");
+      else if (e.kind === "out") flag(row, "Transfer out. If it was a payment or a gift, it is a sale");
+      else flag(row, noteText(e.note) ?? "Could not be interpreted. Review it yourself");
     }
   }
   upTo(dkYear(now));
@@ -617,7 +628,7 @@ export function csvCell(v: CsvValue): string {
 }
 export const toCsv = (rows: CsvValue[][]) => `\uFEFF${rows.map((r) => r.map(csvCell).join(";")).join("\r\n")}\r\n`;
 const kr = (x: number | null) => (x === null ? null : Math.round(x * 100) / 100 + 0);
-export const DRAFT = "Beregnet udkast. Valget mellem rubrik 346 og 434 skal bekræftes hos Skattestyrelsen.";
+export const DRAFT = "Calculated draft. The choice between box 346 and 434 (rubrik 346 and 434) must be confirmed with the Danish Tax Agency (Skattestyrelsen).";
 
 const LOG_HEAD = "event_id,timestamp_utc,timestamp_dk,income_year,venue,wallet_address,tx_hash,fill_id,event_type,pool,asset_out,mint_out,qty_out,asset_in,mint_in,qty_in,price_usd,valuation_asset,value_usd,fx_usd_dkk,fx_date,value_dkk,fee_asset,fee_qty,fee_dkk,perp_market,perp_side,perp_size,leverage,perp_entry_price,perp_exit_price,closed_pnl_usdc,funding_usdc,pnl_dkk,source,note,needs_review".split(",");
 
@@ -638,6 +649,7 @@ export function logCsv(r: Report, year: number): string {
       const val = perp ? "USDC" : chain?.kind === "swap" && x.usd !== null ? ([...chain.out, ...chain.in].find((l) => isStable(l.a))?.a ?? "SOL") : null;
       const markPerp = x.type === "YEAR_END_MARK" && x.mark !== undefined;
       const size = perp ? perp.sz : x.size !== undefined ? Math.abs(x.size) : null;
+      // Faste værdier i filen, som i tidligere hentede logge. De oversættes ikke
       const side = perp ? (perp.side > 0 ? "KØB" : "SALG") : markPerp ? (x.size! > 0 ? "LONG" : "SHORT") : null;
       return [
         x.id, new Date(x.t).toISOString(), dkTime(x.t), x.year,
@@ -647,7 +659,7 @@ export function logCsv(r: Report, year: number): string {
         coinLeg ? (x.usd === null || !coinLeg.q ? null : x.usd / coinLeg.q) : (perp?.px ?? x.mark), val, x.usd, x.fx?.r, x.fx?.day, kr(x.dkk),
         chain ? (chain.fees.length ? join(chain.fees, (f) => symbol(f.a)) : null) : perp?.feeA, chain ? (chain.fees.length ? qty(chain.fees) : null) : perp?.fee, kr(x.feeDkk),
         perp?.coin ?? (e?.kind === "funding" ? e.coin : x.coin && symbol(x.coin)), side, size, null, x.entry, closes ? perp.px : null, perp?.pnl, e?.kind === "funding" ? e.usd : null, kr(x.pnlDkk),
-        sol ? "Solana RPC; SOL-pris Coinbase; valuta Nationalbanken" : x.type === "YEAR_END_MARK" ? "Beregnet; valuta Nationalbanken" : "Hyperliquid API; valuta Nationalbanken",
+        sol ? "Solana RPC; SOL price Coinbase; exchange rate Nationalbanken" : x.type === "YEAR_END_MARK" ? "Calculated; exchange rate Nationalbanken" : "Hyperliquid API; exchange rate Nationalbanken",
         x.notes.join(". "), x.review,
       ];
     });
@@ -667,32 +679,32 @@ export function fifoCsv(r: Report, year: number): string {
   return toCsv([head, ...rows, head.map((h, i) => (i === 0 ? DRAFT : null))]);
 }
 
-/** Årsopgørelsen som felt;beløb;forklaring, så den kan læses direkte i Excel */
+/** Årsopgørelsen som felt;beløb;forklaring, så den kan læses direkte i Excel. Nøglerne er på dansk og må ikke ændres: gamle og nye filer skal passe sammen række for række. */
 export function yearCsv(r: Report, year: number, now: number, cut = false): string {
   const s = r.sum(year);
-  const warn = [s.unknown > 0 && `${s.unknown} salg mangler købspris eller værdi og er IKKE med i rubrik 20/58`, s.running && "Året er ikke slut, så åbne perps er ikke gjort op endnu", cut && "Kilden kan mangle ældre handler"].filter(Boolean).join(". ");
+  const warn = [s.unknown > 0 && `${s.unknown} ${s.unknown === 1 ? "sale has" : "sales have"} no cost price or value and ${s.unknown === 1 ? "is" : "are"} NOT included in box 20/58 (rubrik 20/58)`, s.running && "The year is not over, so open perps are not valued yet", cut && "The source may be missing older trades"].filter(Boolean).join(". ");
   return toCsv([
     ["felt", "beloeb_dkk", "forklaring"],
     ["income_year", year, DRAFT],
-    ["status", s.review || warn ? "SKAL GENNEMGÅS" : "Udkast", warn || "Grundlag for indberetning, ikke skatterådgivning"],
-    ["rubrik_20_spot_gevinst", Math.round(s.gains), "Sum af alle gevinster på tokens. Må ikke trækkes fra tabene"],
-    ["rubrik_58_spot_tab", Math.round(s.losses), "Sum af alle tab på tokens, som positivt tal"],
-    ["salg_uden_koebspris_antal", s.unknown, "Delsalg, hvor købspris eller værdi mangler. Uden dokumentation kan købsprisen blive sat til 0"],
-    ["salg_uden_koebspris_salgssum", kr(s.unknownProceeds), "Den del af salgssummen, der kendes"],
-    ["fc_stable_netto", kr(s.stable), "USDC og USDT efter lagerprincippet"],
-    ["fc_perp_realiseret", kr(s.realised), "Lukkede perps, før gebyr"],
-    ["fc_perp_funding", kr(s.funding), "Funding modtaget minus betalt"],
-    ["fc_perp_fees", kr(s.perpFees), "Handelsgebyrer på perps. Trækkes fra"],
-    ["fc_perp_urealiseret_primo", kr(s.openStart), "Åbne perps ved årets start. Trækkes fra"],
-    ["fc_perp_urealiseret_ultimo", s.running ? null : kr(s.openEnd), "Åbne perps ved årets slutning"],
-    ["fc_andre_kontrakter_manuel", null, "Udfyld selv: andre finansielle kontrakter, fx CFD"],
-    ["fc_netto", kr(s.fc), "Perps og stablecoins samlet, før tab fra tidligere år"],
-    ["fc_tidligere_nettogevinster_rest_manuel", null, "Udfyld selv"],
-    ["fc_tab_primo_manuel", null, "Udfyld selv: tab fra tidligere år"],
-    ["rubrik_346_eller_434", s.fc >= 0 ? Math.round(s.fc) : null, s.fc >= 0 ? "Kun hvis du ikke har tab fra tidligere år eller andre kontrakter. Beløbet må kun stå ét sted" : "Tab: afhænger af tidligere års gevinster. Udfyld selv"],
-    ["rubrik_85_tab_ultimo", null, "Udfyld selv: tab til fremførsel"],
-    ["netvaerksgebyrer_spot", kr(s.netFees), "Til orientering. Er allerede regnet med i købs- og salgssummer"],
-    ["antal_needs_review", s.review, "Rækker i handelsloggen, du selv skal se på"],
-    ["beregnet_at", dkTime(now), "Dansk tid"],
+    ["status", s.review || warn ? "NEEDS REVIEW" : "Draft", warn || "Basis for the tax return, not tax advice"],
+    ["rubrik_20_spot_gevinst", Math.round(s.gains), "Sum of all gains on tokens (gevinst). May not be offset against the losses"],
+    ["rubrik_58_spot_tab", Math.round(s.losses), "Sum of all losses on tokens (tab), as a positive number"],
+    ["salg_uden_koebspris_antal", s.unknown, "Partial sales where the cost price or value is missing. Without documentation the cost price (købspris) can be set to 0"],
+    ["salg_uden_koebspris_salgssum", kr(s.unknownProceeds), "The part of the sales proceeds (salgssum) that is known"],
+    ["fc_stable_netto", kr(s.stable), "USDC and USDT, marked to market (lagerprincippet)"],
+    ["fc_perp_realiseret", kr(s.realised), "Closed perps, before fees"],
+    ["fc_perp_funding", kr(s.funding), "Funding received minus paid"],
+    ["fc_perp_fees", kr(s.perpFees), "Trading fees on perps. Deducted"],
+    ["fc_perp_urealiseret_primo", kr(s.openStart), "Open perps at the start of the year. Deducted"],
+    ["fc_perp_urealiseret_ultimo", s.running ? null : kr(s.openEnd), "Open perps at the end of the year"],
+    ["fc_andre_kontrakter_manuel", null, "Fill in yourself: other financial contracts (finansielle kontrakter), for example CFDs"],
+    ["fc_netto", kr(s.fc), "Perps and stablecoins together, before losses from earlier years"],
+    ["fc_tidligere_nettogevinster_rest_manuel", null, "Fill in yourself: what is left of net gains from earlier years"],
+    ["fc_tab_primo_manuel", null, "Fill in yourself: losses from earlier years"],
+    ["rubrik_346_eller_434", s.fc >= 0 ? Math.round(s.fc) : null, s.fc >= 0 ? "Only if you have no losses from earlier years or other contracts. The amount may only be entered in one place" : "Loss: depends on gains in earlier years. Fill in yourself"],
+    ["rubrik_85_tab_ultimo", null, "Fill in yourself: losses to carry forward (tab til fremførsel)"],
+    ["netvaerksgebyrer_spot", kr(s.netFees), "For information. Already included in cost prices and sales proceeds"],
+    ["antal_needs_review", s.review, "Rows in the trade log you need to look at yourself"],
+    ["beregnet_at", dkTime(now), "Copenhagen time"],
   ]);
 }

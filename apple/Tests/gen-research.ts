@@ -123,9 +123,10 @@ for (const t of templates) {
   texts.add(t.replace(/\$\{st\.reason\}/, "Venter på første kig ved 60 par.").replace(/\$\{asOf\}/g, "2026-12-02").replace(/\$\{(looks\.length|at|n|rule\.minPairs|rule\.maxLooks)\}/g, "60").replace(/\$\{[^}]+\}/g, () => samples[2 + (k++ % 4)]));
 }
 
-// Webvisningen skjuler bjælken på dens klasse. Hedder den noget andet, skal WebRules.hideHeader rettes.
-for (const f of ["Terminal", "lab/LabTerminal", "blind/BlindTerminal", "stocks/StocksTerminal", "timeluck/bits"])
-  if (!readFileSync(join(root, `src/components/${f}.tsx`), "utf8").includes('<header className="topbar">')) throw new Error(`${f}: bjælken hedder ikke topbar`);
+// Webvisningen skjuler den gamle bjælke på dens klasse (WebRules.hideHeader). Alle sider ligger nu på det fælles ark, som ikke har den.
+// En side skal have enten arket eller en bjælke, der hedder topbar.
+for (const f of ["Terminal", "lab/LabTerminal", "blind/BlindTerminal", "stocks/StocksTerminal", "timeluck/TimeTerminal", "timeluck/LuckTerminal"])
+  if (!/<Sheet\b|<header className="topbar">/.test(readFileSync(join(root, `src/components/${f}.tsx`), "utf8"))) throw new Error(`${f}: hverken arket (Sheet) eller en bjælke, der hedder topbar`);
 
 const out = {
   "research-snapshot.json": { ok: true, snapshot: sent },

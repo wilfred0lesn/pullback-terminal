@@ -5,7 +5,7 @@
 // 1. Alle tal beregnes på serveren. Klienten viser dem kun og regner ALDRIG buffer, tabsgrænser eller
 //    sandsynligheder selv (heller ikke via derive()).
 // 2. Hver sektion er en discriminated union: ok | empty | error. Én fejlet sektion vælter ikke resten.
-// 3. Tidspunkter: Instant = epoch ms + dansk visningstekst fra serveren (dkClock "HH.MM", dkStamp "DD/MM HH:MM").
+// 3. Tidspunkter: Instant = epoch ms + dansk visningstekst fra serveren (dkClock "HH:MM", dkStamp "13 Nov 22:14").
 // 4. Kun type-imports, ingen "server-only": filen kan importeres i klientkode.
 //
 // Endpoint: GET /api/dashboard
@@ -24,7 +24,7 @@ export type DashErrorCode =
   | "no_snapshot" // intet gemt snapshot
   | "snapshot_outdated" // gemt snapshot har et andet format (v ≠ SNAPSHOT_VERSION); endpointet genopbygger ikke
   | "db_unavailable" // databasen kunne ikke læses
-  | "not_computable" // kan ikke beregnes sikkert (fx dagsstart-balance ukendt) → "Afventer serverens måling"
+  | "not_computable" // kan ikke beregnes sikkert (fx dagsstart-balance ukendt) → "Waiting for the server's measurement"
   | "internal";
 
 export type DashEmptyReason =
@@ -42,7 +42,7 @@ export type Section<T> =
 /** Epoch ms + samme tidspunkt formateret i Europe/Copenhagen. */
 export interface Instant {
   ms: number;
-  /** dkClock(): "HH.MM", fx "23.00" */
+  /** dkClock(): "HH:MM", fx "23:00" */
   dkClock: string;
   /** stamp(): "DD/MM HH:MM", fx "08/12 23:00" – til tidspunkter der kan ligge en anden dag */
   dkStamp: string;
@@ -66,9 +66,9 @@ export interface PairFreshness {
 export interface DataFreshness {
   /** system_state.refresh_ok_at: seneste VELLYKKEDE refresh (ms). null hvis ukendt (fx lokal tilstand) */
   lastRefreshOkAt: number | null;
-  /** dkClock(lastRefreshOkAt), altid formatet "HH.MM" (fx "23.07"); null når lastRefreshOkAt er null */
+  /** dkClock(lastRefreshOkAt), altid formatet "HH:MM" (fx "23:07"); null når lastRefreshOkAt er null */
   lastRefreshOkDk: string | null;
-  /** Samme tidspunkt som Instant (inkl. dkStamp "DD/MM HH:MM"); null når ukendt */
+  /** Samme tidspunkt som Instant (inkl. dkStamp "13 Nov 22:14"); null når ukendt */
   lastRefreshOk: Instant | null;
   /** Snapshot.asof (ms): hvornår snapshot blev bygget */
   snapshotAsof: number;
@@ -210,7 +210,7 @@ export interface AccountBuffer {
 /**
  * Dagligt tab måles fra den lukkede balance kl. 00:00 servertid = 17:00 New York.
  * Kan dagsstart-balancen ikke bestemmes sikkert, er HELE sektionen
- * { state: "error", code: "not_computable", message: "Afventer serverens måling" }. Der gættes aldrig.
+ * { state: "error", code: "not_computable", message: "Waiting for the server's measurement" }. Der gættes aldrig.
  */
 export interface LossLimits {
   /** Lukket balance ved seneste 17:00 NY (00:00 servertid), UDEN floating.
@@ -226,7 +226,7 @@ export interface LossLimits {
   dayStartSource: "balance_history" | "derived_trades";
   /** Seneste 17:00 NY ≤ nu (ms) */
   dayStartAt: number;
-  /** dkClock(dayStartAt), "HH.MM" */
+  /** dkClock(dayStartAt), "HH:MM" */
   dayStartDk: string;
   /** Kontoens nuværende (lukkede) balance; + floating hvis includesFloating */
   currentValueUsd: number;

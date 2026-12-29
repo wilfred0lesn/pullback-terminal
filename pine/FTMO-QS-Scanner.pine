@@ -1,7 +1,7 @@
 //@version=6
 // ════════════════════════════════════════════════════════════════════════════════
 //  FTMO-QS Scanner · samme signal som FTMO-QS, for 20 par på én gang
-//  Version v2.5-xpgw5 · genereret af FTMO-QS Terminal 2026-11-16 22:04 UTC
+//  Version v2.6-xpgw5 · genereret af FTMO-QS Terminal 2026-12-28 22:33 UTC
 // ────────────────────────────────────────────────────────────────────────────────
 //  MODEL   Trend-pullback: z-grænse 1.5 × ATR20, stop 2.0 × ATR, exit når close krydser SMA7,
 //          tidsstop 10 dage, trendtærskel 0.3 (TSMOM 20/60/120 dage).
@@ -9,7 +9,7 @@
 //          og højst én åben handel pr. valuta i samme retning.
 //  KONTO   Standardkonto: $10,000 · Verification · balance $10,000 (eksempel).
 //  · Én tabel med alle par (signal fra seneste LUKKEDE dag)
-//  · Backtest pr. par + portefølje med omkostning pr. par, swap pr. nat (onsdag ×3) og stop-slippage
+//  · Backtest pr. par + alle signaler samlet, med omkostning pr. par, swap pr. nat (onsdag ×3) og stop-slippage
 //  · Én alert dækker alle par: opret med "Any alert() function call"
 //  Læg den på et Daily-chart (fx OANDA:EURUSD, D). Tabellen vises i sit eget panel under chartet.
 //  Hent altid den seneste version med PINE-knappen i terminalen, når modellen eller kontoen ændres.
@@ -66,15 +66,21 @@ liveOpen   = input.float(0.0, "Risiko i åbne handler ($)", minval = 0, group = 
 acctSize   = input.float(10000.0, "Kontostørrelse ($)", minval = 100, group = G_RK)
 maxLossPct = input.float(10.0, "Max loss (%)", minval = 1, group = G_RK)
 safetyUsd  = input.float(15.0, "Sikkerhedsmargin over gulvet ($)", minval = 0, group = G_RK)
-dayLossPct = input.float(5.0, "Dagligt tabsloft (%)", minval = 1, group = G_RK, tooltip = "Samlet risiko holdes så lav, at alle åbne handler kan stoppe samme dag med 1R ekstra gap uden brud.")
+dayLossPct = input.float(5.0, "Dagligt tabsloft (%)", minval = 1, group = G_RK, tooltip = "Bruges kun når gap-sikringen er slået til: samlet risiko holdes så lav, at alle åbne handler kan stoppe samme dag med 1R ekstra gap uden at ramme det DAGLIGE tabsloft. Den beskytter ikke max loss-gulvet.")
 kCush      = input.float(25.0, "Risiko pr. handel (% af buffer)", minval = 1, maxval = 95, step = 1, group = G_RK) / 100.0
 capPct     = input.float(2.2, "Loft: maks risiko pr. handel (% af konto)", minval = 0.1, maxval = 5, step = 0.05, group = G_RK) / 100.0
-useStress  = input.bool(true, "Gap-sikring: tål 1R gap ud over stop", group = G_RK)
+useStress  = input.bool(true, "Gap-sikring: tål 1R gap ud over stop (kun dagligt tabsloft)", group = G_RK)
 fxLotUnits = input.float(100000.0, "Enheder pr. lot", minval = 1, group = G_RK)
 lotStep    = input.float(0.01, "Lot-step", minval = 0.0001, group = G_RK)
 dashPos    = input.string("Øverst højre", "Tabel-placering", options = ["Øverst højre", "Øverst venstre", "Nederst højre", "Nederst venstre"], group = G_RK)
 txtPick    = input.string("Lille", "Tekststørrelse", options = ["Normal", "Lille"], group = G_RK, tooltip = "Vælg Lille, hvis tabellen ikke kan være i panelet.")
 txtSize    = txtPick == "Lille" ? size.tiny : size.small
+
+// ─── Værn: scanneren giver kun de testede signaler på et Daily-chart af et valutapar ────
+if not (timeframe.isdaily and timeframe.multiplier == 1)
+    runtime.error("FTMO-QS Scanner skal ligge på et Daily-chart (1D).")
+if syminfo.type != "forex"
+    runtime.error("FTMO-QS Scanner skal ligge på et valutapar (fx OANDA:EURUSD), så chartets dage følger parrenes.")
 
 // ─── Farver ─────────────────────────────────────────────────────────────────────
 C_BG     = color.new(#0B1220, 0)
@@ -93,7 +99,8 @@ f_tanh(float x) =>
     float e2 = math.exp(2.0 * xc)
     (e2 - 1.0) / (e2 + 1.0)
 
-// sig: 1 = køb, -1 = sælg, 2 = luk long, -2 = luk short, 0 = intet
+// sig: 1 = køb, -1 = sælg, 2 = luk long, -2 = luk short, 0 = intet. Plus 10, hvis en long blev stoppet ud
+// på denne bar, plus 20 for en short (kan ske på samme bar som et nyt signal). Afkodes i f_msg og f_row.
 f_engine(float pip, float costP) =>
     float cost  = costP * pip
     float swapC = swapPips * pip
@@ -128,6 +135,7 @@ f_engine(float pip, float costP) =>
     var float gW     = 0.0
     var float gL     = 0.0
     int   sig    = 0
+    int   stc    = 0
     bool  exited = false
     float rDone  = na
     // 1) Exit fra i går fyldes på dagens åbning
@@ -145,6 +153,7 @@ f_engine(float pip, float costP) =>
         if hit
             float px = pos > 0 ? math.min(open, stp) - slip : math.max(open, stp) + slip
             rDone := ((px - entPx) * pos - 2.0 * cost - swapC * nights) / dist
+            stc   := pos > 0 ? 1 : 2
             pos   := 0
         else
             // Positionen holdes over dagens close: swap (onsdag tæller tre nætter)
@@ -179,7 +188,7 @@ f_engine(float pip, float costP) =>
             gW += rDone
         else
             gL -= rDone
-    [sig, pos, stp, zz, reg, close, nT, nW, sR, gW, gL, vp]
+    [sig + 10 * stc, pos, stp, zz, reg, close, nT, nW, sR, gW, gL, vp]
 
 f_pip(string sym) => str.contains(sym, "JPY") ? 0.01 : 0.0001
 
@@ -286,24 +295,30 @@ f_lots(float stp, float c, float usd) =>
     rpl > 0 ? math.floor(liveRisk / rpl / lotStep) * lotStep : na
 
 // ─── Alert: én besked med alle signaler ved daglig close ────────────────────────
-f_msg(string sym, int sg, float stp, float c, float usd) =>
+f_msg(string sym, int sgRaw, float stp, float c, float usd) =>
+    int    stc     = int(math.round(sgRaw / 10.0))
+    int    sg      = sgRaw - 10 * stc
     string nm      = f_name(sym)
     float  lots    = f_lots(stp, c, usd)
-    string lotsTxt = not na(lots) and lots >= lotStep ? str.tostring(lots, "0.00") + " lot (risiko $" + str.tostring(lots * math.abs(c - stp) * usd * fxLotUnits, "0.00") + ")" : "buffer for lille: spring over"
+    float  rMin    = math.abs(c - stp) * usd * fxLotUnits * lotStep
+    float  costR   = 2.0 * f_costOf(sym) * f_pip(sym) / math.abs(c - stp)
+    string lotsTxt = (not na(lots) and lots >= lotStep ? str.tostring(lots, "0.00") + " lot (risiko $" + str.tostring(lots * math.abs(c - stp) * usd * fxLotUnits, "0.00") + ")" : "buffer for lille: spring over") + " · " + str.tostring(lotStep) + " lot = $" + str.tostring(rMin, "0.00") + " · omk. " + str.tostring(costR, "0.000") + "R"
     string out     = ""
+    if stc != 0
+        out := "■ STOP ramt på model-" + (stc == 1 ? "LONG " : "SHORT ") + nm + " · havde du handlen: opdatér balancen, og opret alerten igen\n"
     if sg == 1
-        out := "▲ KØB " + nm + " · entry ≈ " + str.tostring(c, "#.#####") + " · STOP " + str.tostring(stp, "#.#####") + " · " + lotsTxt + "\n"
+        out := out + "▲ KØB " + nm + " · entry ≈ " + str.tostring(c, "#.#####") + " · STOP " + str.tostring(stp, "#.#####") + " · " + lotsTxt + "\n"
     else if sg == -1
-        out := "▼ SÆLG " + nm + " · entry ≈ " + str.tostring(c, "#.#####") + " · STOP " + str.tostring(stp, "#.#####") + " · " + lotsTxt + "\n"
+        out := out + "▼ SÆLG " + nm + " · entry ≈ " + str.tostring(c, "#.#####") + " · STOP " + str.tostring(stp, "#.#####") + " · " + lotsTxt + "\n"
     else if sg == 2
-        out := "✕ LUK LONG " + nm + "\n"
+        out := out + "✕ LUK LONG " + nm + "\n"
     else if sg == -2
-        out := "✕ LUK SHORT " + nm + "\n"
+        out := out + "✕ LUK SHORT " + nm + "\n"
     out
 
 string msg = f_msg(sym1, sg1, st1, c1, u1) + f_msg(sym2, sg2, st2, c2, u2) + f_msg(sym3, sg3, st3, c3, u3) + f_msg(sym4, sg4, st4, c4, u4) + f_msg(sym5, sg5, st5, c5, u5) + f_msg(sym6, sg6, st6, c6, u6) + f_msg(sym7, sg7, st7, c7, u7) + f_msg(sym8, sg8, st8, c8, u8) + f_msg(sym9, sg9, st9, c9, u9) + f_msg(sym10, sg10, st10, c10, u10) + f_msg(sym11, sg11, st11, c11, u11) + f_msg(sym12, sg12, st12, c12, u12) + f_msg(sym13, sg13, st13, c13, u13) + f_msg(sym14, sg14, st14, c14, u14) + f_msg(sym15, sg15, st15, c15, u15) + f_msg(sym16, sg16, st16, c16, u16) + f_msg(sym17, sg17, st17, c17, u17) + f_msg(sym18, sg18, st18, c18, u18) + f_msg(sym19, sg19, st19, c19, u19) + f_msg(sym20, sg20, st20, c20, u20)
 if str.length(msg) > 0
-    alert("FTMO-QS Scanner · balance $" + str.tostring(liveBal, "0.00") + " · maks 1 åbne, én pr. valuta i samme retning\n" + msg, alert.freq_once_per_bar_close)
+    alert("FTMO-QS Scanner · close " + str.format_time(time_close, "dd-MM-yyyy", "America/New_York") + " · lots regnet ved balance $" + str.tostring(liveBal, "0.00") + " (budget $" + str.tostring(liveRisk, "0.00") + ")\nTag højst ÉN ny handel (maks 1 åben, én pr. valuta i samme retning): lavest omk. i R først, som terminalen. Handl ikke i rollover-timen (17–18 New York).\n" + msg, alert.freq_once_per_bar_close)
 
 plot(close, "Close", display = display.none)
 
@@ -328,11 +343,13 @@ f_stats(int row, int n, int w, float sr, float gw, float gl, color bg) =>
     f_cell(8, row, na(er) ? "–" : (er >= 0 ? "+" : "") + str.tostring(er, "0.000") + "R", na(er) ? C_MUTED : er > 0 ? C_UP : C_DN, bg)
     f_cell(9, row, na(pf) ? "–" : str.tostring(pf, "0.00"), na(pf) ? C_MUTED : pf > 1 ? C_UP : C_DN, bg)
 
-f_row(int row, string sym, int sg, int ps, float stp, float zz, float rg, float c, float usd, int n, int w, float sr, float gw, float gl, float vp) =>
+f_row(int row, string sym, int sgRaw, int ps, float stp, float zz, float rg, float c, float usd, int n, int w, float sr, float gw, float gl, float vp) =>
+    int    stc   = int(math.round(sgRaw / 10.0))
+    int    sg    = sgRaw - 10 * stc
     string trTxt = na(rg) ? "n/a" : rg > regimeThr ? "OP" : rg < -regimeThr ? "NED" : "neutral"
     color  trCol = na(rg) ? C_MUTED : rg > regimeThr ? C_UP : rg < -regimeThr ? C_DN : C_MUTED
-    string sTxt  = sg == 1 ? "▲ KØB" : sg == -1 ? "▼ SÆLG" : sg == 2 ? "✕ LUK long" : sg == -2 ? "✕ LUK short" : ps > 0 ? "i long" : ps < 0 ? "i short" : "afvent"
-    color  sCol  = sg == 1 ? C_UP : sg == -1 ? C_DN : sg == 2 or sg == -2 ? C_WARN : ps != 0 ? C_ACC : C_MUTED
+    string sTxt  = sg == 1 ? "▲ KØB" : sg == -1 ? "▼ SÆLG" : sg == 2 ? "✕ LUK long" : sg == -2 ? "✕ LUK short" : stc != 0 ? "■ STOP ramt" : ps > 0 ? "i long" : ps < 0 ? "i short" : "afvent"
+    color  sCol  = sg == 1 ? C_UP : sg == -1 ? C_DN : sg == 2 or sg == -2 ? C_WARN : stc != 0 ? C_DN : ps != 0 ? C_ACC : C_MUTED
     bool   isNew = sg == 1 or sg == -1
     float  lots  = isNew ? f_lots(stp, c, usd) : na
     float  rUsd  = isNew ? nz(lots) * math.abs(c - stp) * usd * fxLotUnits : na
@@ -391,10 +408,10 @@ if barstate.islast
         float rAll  = r1[k] + r2[k] + r3[k] + r4[k] + r5[k] + r6[k] + r7[k] + r8[k] + r9[k] + r10[k] + r11[k] + r12[k] + r13[k] + r14[k] + r15[k] + r16[k] + r17[k] + r18[k] + r19[k] + r20[k]
         float gwAll = gw1[k] + gw2[k] + gw3[k] + gw4[k] + gw5[k] + gw6[k] + gw7[k] + gw8[k] + gw9[k] + gw10[k] + gw11[k] + gw12[k] + gw13[k] + gw14[k] + gw15[k] + gw16[k] + gw17[k] + gw18[k] + gw19[k] + gw20[k]
         float glAll = gl1[k] + gl2[k] + gl3[k] + gl4[k] + gl5[k] + gl6[k] + gl7[k] + gl8[k] + gl9[k] + gl10[k] + gl11[k] + gl12[k] + gl13[k] + gl14[k] + gl15[k] + gl16[k] + gl17[k] + gl18[k] + gl19[k] + gl20[k]
-        f_cell(0, 21, "PORTEFØLJE", C_ACC, C_HEAD)
+        f_cell(0, 21, "ALLE SIGNALER", C_ACC, C_HEAD)
         f_cell(1, 21, "", C_TXT, C_HEAD)
         f_cell(2, 21, "", C_TXT, C_HEAD)
-        f_cell(3, 21, "", C_TXT, C_HEAD)
+        f_cell(3, 21, "ikke 1 åben ad gangen", C_MUTED, C_HEAD)
         f_cell(4, 21, "", C_TXT, C_HEAD)
         f_cell(5, 21, "", C_TXT, C_HEAD)
         f_stats(21, nAll, wAll, rAll, gwAll, glAll, C_HEAD)
@@ -405,4 +422,4 @@ if barstate.islast
     f_cell(4, 22, "Balance", C_MUTED, C_HEAD)
     f_cell(5, 22, "$" + str.tostring(liveBal, "#,##0"), C_TXT, C_HEAD)
     f_cell(6, 22, "Version", C_MUTED, C_HEAD)
-    f_cell(7, 22, "v2.5-xpgw5", C_MUTED, C_HEAD)
+    f_cell(7, 22, "v2.6-xpgw5", C_MUTED, C_HEAD)

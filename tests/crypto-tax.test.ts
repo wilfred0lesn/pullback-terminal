@@ -1,7 +1,7 @@
 // CRYPTO · skattelog: FIFO, perps, manglende priser, fletning, CSV og afvisning af hemmeligheder (ren logik).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildReport, classifyInput, csvCell, DRAFT, dkTime, fifoCsv, fromFill, logCsv, merge, parseNbRates, rateOn, readState, toCsv, USDC, yearCsv, type Chain, type Entry, type HlFill, type Perp, type TaxState } from "../src/lib/crypto/tax";
+import { buildReport, classifyInput, csvCell, DRAFT, dkTime, fifoCsv, fromFill, logCsv, merge, parseNbRates, rateOn, readState, symbol, toCsv, USDC, yearCsv, type Chain, type Entry, type HlFill, type Perp, type TaxState } from "../src/lib/crypto/tax";
 import { parseSolanaTx, type SolTx } from "../src/lib/crypto/tax-solana";
 
 const A = "WaLLet1111111111111111111111111111111111111";
@@ -103,7 +103,7 @@ test("manglende priser: bliver markeret, aldrig gættet eller sat til nul", () =
   // Ingen valutakurs: hele rækken mangler kroner
   const nofx = buildReport({ entries, rates: [], marks: {} }, NOW);
   assert.equal(nofx.rows.find((x) => x.id === "s")?.dkk, null);
-  assert.ok(nofx.rows.find((x) => x.id === "s")?.notes.includes("Valutakurs mangler"));
+  assert.ok(nofx.rows.find((x) => x.id === "s")?.notes.includes("Exchange rate is missing"));
 });
 
 test("overførsler: ind uden købspris, intern mellem egne wallets", () => {
@@ -167,6 +167,12 @@ test("CSV: dansk Excel, BOM, komma og værn mod formler", () => {
   assert.ok(y.includes("rubrik_346_eller_434") && y.includes(DRAFT));
 });
 
+test("årsoversigtens nøgler ligger fast, så gamle og nye filer passer sammen", () => {
+  const r = buildReport({ entries: [], rates, marks: {} }, NOW);
+  const keys = yearCsv(r, 2026, NOW).replace("\uFEFF", "").trim().split("\r\n").map((l) => l.split(";")[0]);
+  assert.deepEqual(keys, "felt income_year status rubrik_20_spot_gevinst rubrik_58_spot_tab salg_uden_koebspris_antal salg_uden_koebspris_salgssum fc_stable_netto fc_perp_realiseret fc_perp_funding fc_perp_fees fc_perp_urealiseret_primo fc_perp_urealiseret_ultimo fc_andre_kontrakter_manuel fc_netto fc_tidligere_nettogevinster_rest_manuel fc_tab_primo_manuel rubrik_346_eller_434 rubrik_85_tab_ultimo netvaerksgebyrer_spot antal_needs_review beregnet_at".split(" "));
+});
+
 test("hemmeligheder afvises, offentlige adresser godtages", () => {
   assert.deepEqual(classifyInput(` ${USDC} `), { kind: "sol", address: USDC });
   assert.deepEqual(classifyInput("0x000000000000000000000000000000000000dEaD"), { kind: "evm", address: "0x000000000000000000000000000000000000dead" });
@@ -220,4 +226,15 @@ test("valuta: Nationalbanken pr. 100 USD, seneste bankdag før", () => {
   assert.equal(rateOn(r, "2026-12-16"), null);
   assert.equal(rateOn(r, "2027-01-30"), null);
   assert.equal(parseNbRates(null).length, 0);
+});
+
+test("gamle danske noter: vises på engelsk i rapport og CSV, men loggen selv er uændret", () => {
+  const old = "Transaktionen mislykkedes, men kostede gebyr";
+  const entries = [chain("f", "2025-03-01T10:00:00", "fee", [], [], { note: old })];
+  const r = buildReport({ entries, rates, marks: {} }, NOW);
+  assert.deepEqual(r.rows.find((x) => x.id === "f")?.notes, ["The transaction failed but still cost a fee"]);
+  assert.ok(!logCsv(r, 2025).includes(old));
+  assert.equal((entries[0] as Chain).note, old);
+  // Ukendt modpart er en gemt nøgle; kun navnet på skærmen er på engelsk
+  assert.equal(symbol("HL:@107-modpart"), "HL:@107-counterpart");
 });

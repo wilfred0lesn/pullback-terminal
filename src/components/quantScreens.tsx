@@ -7,7 +7,7 @@
 // Alt regnes dovent, når skærmen åbnes, ud fra det snapshot og den journal terminalen allerede har.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { day } from "@/lib/format";
+import { day, num, rMult } from "@/lib/format";
 import type { AnalysisPanel } from "@/lib/quant/equity/types";
 import {
   monitorPanels,
@@ -30,18 +30,31 @@ import { runPassSensitivity, type PassSensEvent } from "@/lib/quant/passSensClie
 import type { Snapshot } from "@/lib/snapshot";
 import type { TradeRow } from "@/lib/store";
 import { Modal } from "./modals";
-import { AnalysisCard, type LineView } from "./stocks/AnalysisViews";
+import { AnalysisCard, analysisCsv, download, type LineView } from "./stocks/AnalysisViews";
+import { toCsv } from "@/lib/screens";
+import { Drawing, Line, Span } from "./drawing";
 
 /** Out-of-sample-referencen (hold-out + friske par), samme tal som FWD-panelets benchmark */
 const OOS_MEAN =
   OOS_BENCHMARK.reduce((a, x) => a + x[2], 0) / OOS_BENCHMARK.length;
-const signedR = (x: number) => `${x >= 0 ? "+" : ""}${x.toFixed(3)}R`;
+const signedR = (x: number) => rMult(x, 3);
+
+/** Teksterne fra src/lib er skrevet til regnearket. Her får de samme minus, R og procent som resten af siden; tallene er de samme. */
+const tidy = (t: string) => t.replace(/(\d)R\b/g, "$1 R").replace(/(\d) %/g, "$1%").replace(/(^|[\s(/])-(?=\d)/g, "$1−");
+function tidied(a: AnalysisPanel): AnalysisPanel {
+  return {
+    ...a,
+    title: tidy(a.title),
+    note: a.note && tidy(a.note),
+    views: a.views.map((v) => (v.kind === "stats" ? { ...v, rows: v.rows.map((r) => ({ ...r, label: tidy(r.label), hint: r.hint && tidy(r.hint) })) } : v)),
+  };
+}
 
 function Grid({ panels, file }: { panels: AnalysisPanel[]; file: string }) {
   return (
     <div className="st-grid qs-grid">
       {panels.map((a) => (
-        <AnalysisCard key={a.id} a={a} file={file} />
+        <AnalysisCard key={a.id} a={tidied(a)} file={file} />
       ))}
     </div>
   );
@@ -84,23 +97,23 @@ export function FwdScreen(props: {
   }, [snap, trades, accountId]);
   return (
     <Modal
-      title={`FWD · FORWARD-MONITOR · ${props.accountName}`}
+      title={`FWD · does the model still work? · ${props.accountName}`}
       size="xl"
       onClose={props.onClose}
     >
       <p className="note">
-        Følger modellens handler efter start og sammenligner dem med backtesten.
-        Kun information: monitoren ændrer aldrig signal, parametre eller sizing.
+        Follows the model&apos;s trades after the start and compares them with the backtest. Information only: the monitor never changes signals, parameters or sizing.
       </p>
       <Grid panels={panels} file="fwd" />
     </Modal>
   );
 }
 
-/** Visning: noter fra src/lib skriver horisonten i år ("Horisont 2.0 år."). Den erstattes af serverens horisont i handler, eller fjernes. */
+const HORIZON = /Hori[sz]ont?\s+[\d.,]+\s+(år|years?)\./;
+/** Visning: noter fra src/lib skriver horisonten i år ("Horizon 2.0 years.", før "Horisont 2.0 år."). Den erstattes af serverens horisont i handler, eller fjernes. */
 function tradesHorizon(panel: AnalysisPanel, n: number | null): AnalysisPanel {
-  if (!panel.note || !/Horisont\s+[\d.,]+\s+år\./.test(panel.note)) return panel;
-  return { ...panel, note: panel.note.replace(/Horisont\s+[\d.,]+\s+år\./, n != null ? `Horisont: de næste ${n} handler.` : "").replace(/\s{2,}/g, " ").trim() };
+  if (!panel.note || !HORIZON.test(panel.note)) return panel;
+  return { ...panel, note: panel.note.replace(HORIZON, n != null ? `Horizon: the next ${n} trades.` : "").replace(/\s{2,}/g, " ").trim() };
 }
 
 // ── PASS (+ KELLY) ─────────────────────────────────────────────────────────
@@ -120,7 +133,7 @@ function withOos(panel: AnalysisPanel, points: { expR: number; pPass: number }[]
     ...panel,
     views: panel.views.map((v) =>
       v.kind === "stats"
-        ? { ...v, rows: [...v.rows, { label: `P(pass) ved OOS-edge ${signedR(OOS_MEAN)}`, value: +(p * 100).toFixed(1), unit: "%" as const, digits: 0, hint: "mest ærlige bud" }] }
+        ? { ...v, rows: [...v.rows, { label: `P(pass) at OOS edge ${signedR(OOS_MEAN)}`, value: +(p * 100).toFixed(1), unit: "%" as const, digits: 0, hint: "most honest estimate" }] }
         : v.kind === "line"
           ? ({ ...v, xMarks: [{ i, label: `OOS ${signedR(OOS_MEAN)}`, color: "blue" }] } satisfies LineView)
           : v,
@@ -153,7 +166,7 @@ export function PassScreen(props: {
       ...p,
       views: p.views.map((v) =>
         v.kind === "stats"
-          ? { ...v, rows: [...v.rows, { label: `Kelly f* ved OOS-edge ${signedR(OOS_MEAN)}`, value: +(fOos * 100).toFixed(2), unit: "%" as const, digits: 2, tone: "amber" as const, hint: "mest ærlige bud" }] }
+          ? { ...v, rows: [...v.rows, { label: `Kelly f* at OOS edge ${signedR(OOS_MEAN)}`, value: +(fOos * 100).toFixed(2), unit: "%" as const, digits: 2, tone: "amber" as const, hint: "most honest estimate" }] }
           : v,
       ),
     };
@@ -203,77 +216,71 @@ export function PassScreen(props: {
   const shown = sens.state === "ok" ? sens.panel : sens.state === "busy" ? (sens.prelim?.panel ?? null) : null;
   return (
     <Modal
-      title={`PASS · PASS-CHANCE OG KELLY · ${props.accountName}`}
+      title={`PASS · chance to pass · ${props.accountName}`}
       size="xl"
       onClose={props.onClose}
     >
       <p className="note">
-        Hvor meget afhænger pass-chancen af, at edge er usikker? Samme simulator
-        og konto som Monte Carlo-panelet. Kun information, ikke en anbefaling om
-        sizing.
+        How much does the chance to pass depend on the edge being uncertain? Same simulator and account as the Monte Carlo panel. Information only, not a recommendation on sizing.
       </p>
       <p className="note">
-        Simulering ud fra historiske handler – usikker. Pass-chancen afhænger mere af den ukendte sande edge end af sizing. Se
-        intervallet. Kelly er en teoretisk reference – ikke en anbefalet risiko.
+        A simulation from historical trades, and it is uncertain. The chance to pass depends more on the unknown true edge than on sizing. See the range. Kelly is a theoretical reference, not a recommended risk.
       </p>
       <p className="note warn">
-        To bud på edge: <b>{signedR(center)}</b> er Monte Carlo-panelets tal ({props.edgeLabel}) og indeholder handler fra de
-        data, modellen blev udviklet på, så det er for optimistisk. <b>{signedR(OOS_MEAN)}</b> kommer kun fra{" "}
-        {OOS_BENCHMARK.length} handler på par, modellen aldrig har set, og er det mest ærlige bud. Kurven er centreret om det
-        første; den blå lodrette linje og de gule rækker viser det ærlige.
+        Two estimates of the edge: <b>{signedR(center)}</b> is the Monte Carlo panel&apos;s number ({props.edgeLabel}) and includes trades from the data the model was developed on, so it is too optimistic. <b>{signedR(OOS_MEAN)}</b> comes only from{" "}
+        {OOS_BENCHMARK.length} trades on pairs the model has never seen, and is the most honest estimate. The curve is centred on the first one. The vertical line marked OOS and the rows with the OOS edge show the honest one.
       </p>
       <div className="st-grid qs-grid">
         {shown ? (
           <div className="pass-wrap">
             {sens.state === "busy" && sens.prelim && (
               <div className="pass-prelim" role="status">
-                <span className="chip solid-amber">FORELØBIGT</span>
+                <span className="chip solid-amber">Preliminary</span>
                 <span>
-                  Foreløbigt ({sens.prelim.paths.toLocaleString("en-US")} stier) – forfines…
-                  {prog && prog.paths > sens.prelim.paths && ` ${prog.done}/${prog.total} punkter med ${prog.paths.toLocaleString("en-US")} stier`}
+                  Preliminary ({sens.prelim.paths.toLocaleString("en-US")} paths), refining…
+                  {prog && prog.paths > sens.prelim.paths && ` ${prog.done}/${prog.total} points with ${prog.paths.toLocaleString("en-US")} paths`}
                 </span>
                 <span className="pass-bar" aria-hidden>
                   <i style={{ width: `${prog && prog.paths > sens.prelim.paths ? progPct : 0}%` }} />
                 </span>
               </div>
             )}
-            <AnalysisCard a={shown} file="pass" />
+            <AnalysisCard a={tidied(shown)} file="pass" />
           </div>
         ) : (
           <div className="panel st-a">
             <header className="panel-h">
-              <span className="t">PASS-CHANCE MOD USIKKERHEDEN I EDGE</span>
+              <span className="t">Chance to pass against the uncertainty in the edge</span>
             </header>
             <div className="panel-b">
               {sens.state === "busy" ? (
                 <div className="pass-busy" role="status">
-                  <Busy text={prog ? `Groft første trin: ${prog.done}/${prog.total} punkter (${prog.paths.toLocaleString("en-US")} stier)…` : "Starter beregningen…"} />
+                  <Busy text={prog ? `Rough first step: ${prog.done}/${prog.total} points (${prog.paths.toLocaleString("en-US")} paths)…` : "Starting the calculation…"} />
                   <span className="pass-bar" aria-hidden>
                     <i style={{ width: `${progPct}%` }} />
                   </span>
                 </div>
               ) : sens.state === "error" ? (
                 <div className="empty st-fill">
-                  <div className="dn">Beregningen fejlede: {sens.message}</div>
+                  <div className="white">The calculation failed: {sens.message}</div>
                   <button className="btn pri" onClick={run}>
-                    PRØV IGEN
+                    Try again
                   </button>
                 </div>
               ) : (
                 <div className="empty st-fill">
                   <div className="dim">
-                    {props.horizonTrades != null ? `Horisont: de næste ${props.horizonTrades} handler. ` : ""}13 punkter × 2000
-                    stier. Tager typisk et par sekunder.
+                    {props.horizonTrades != null ? `Horizon: the next ${props.horizonTrades} trades. ` : ""}13 points × 2000 paths. Usually takes a few seconds.
                   </div>
                   <button className="btn pri" onClick={run}>
-                    BEREGN
+                    Calculate
                   </button>
                 </div>
               )}
             </div>
           </div>
         )}
-        <AnalysisCard a={kelly} file="kelly" />
+        <AnalysisCard a={tidied(kelly)} file="kelly" />
       </div>
     </Modal>
   );
@@ -286,6 +293,64 @@ interface VolResp {
   syms?: string[];
   rows?: (FxVolCtx | null)[];
   error?: string;
+}
+
+/** Hvert par på den samme akse: prognosen som streg og det sandsynlige spænd bag den */
+function VolRows({ a }: { a: AnalysisPanel }) {
+  const rows = a.views.flatMap((v) => (v.kind === "stats" ? v.rows : [])).filter((r) => typeof r.value === "number" && r.ci);
+  if (a.status !== "ok" || !rows.length) return <Grid panels={[a]} file="vol" />;
+  const max = Math.max(...rows.map((r) => r.ci![1])) * 1.05;
+  const csv = () => {
+    const { header, rows: out } = analysisCsv(a);
+    download("vol-" + a.id + ".csv", toCsv(header, out));
+  };
+  return (
+    <>
+      <div className="scr-bar">
+        <span className="dim">Volatility per year. The line is the forecast, the field is 95% of the simulated outcomes.</span>
+        <span className="sp" />
+        <button type="button" className="btn sm" onClick={csv}>
+          Save CSV
+        </button>
+      </div>
+      <div className="scr-scroll">
+        <table className="tbl static qs-vol">
+          <thead>
+            <tr>
+              <th>Pair</th>
+              <th>Forecast</th>
+              <th className="l">0 to {num(max, 0)}%</th>
+              <th>Range</th>
+              <th className="l">Now</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.label}>
+                <td className="white">{r.label}</td>
+                <td className="white">{num(r.value as number, r.digits ?? 1)}%</td>
+                <td className="l">
+                  <Drawing height={20} label={`${num(r.ci![0], 1)} to ${num(r.ci![1], 1)} percent`}>
+                    {({ w }) => (
+                      <>
+                        <Line x1={0} x2={w} y1={10} y2={10} kind="hair" />
+                        <Span x0={0} x1={w} y={10} h={8} min={0} max={max} lo={r.ci![0]} hi={r.ci![1]} marks={[{ v: r.value as number, kind: "value" }]} />
+                      </>
+                    )}
+                  </Drawing>
+                </td>
+                <td>
+                  {num(r.ci![0], 1)} to {num(r.ci![1], 1)}%
+                </td>
+                <td className="l">{r.hint && tidy(r.hint)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {a.note && <p className="note">{tidy(a.note)}</p>}
+    </>
+  );
 }
 
 export function VolScreen(props: { onClose: () => void }) {
@@ -313,7 +378,7 @@ export function VolScreen(props: { onClose: () => void }) {
             key: tries,
             load: {
               state: "error",
-              error: "Sessionen er udløbet. Log ind igen.",
+              error: "Your session has expired. Sign in again.",
             },
           });
         if (!body?.ok || !body.rows || !body.syms)
@@ -322,7 +387,7 @@ export function VolScreen(props: { onClose: () => void }) {
             load: {
               state: "error",
               error:
-                body?.error ?? `Kunne ikke hente volatilitet (${r.status}).`,
+                body?.error ?? `Could not load volatility (${r.status}).`,
             },
           });
         setRes({
@@ -340,7 +405,7 @@ export function VolScreen(props: { onClose: () => void }) {
           !isAbort(e) &&
           setRes({
             key: tries,
-            load: { state: "error", error: "Ingen forbindelse til serveren." },
+            load: { state: "error", error: "No connection to the server." },
           }),
       );
     return () => {
@@ -352,28 +417,27 @@ export function VolScreen(props: { onClose: () => void }) {
   const busy = load?.state === "error" && load.error === BUSY_TEXT;
   return (
     <Modal
-      title="VOL · VOLATILITETSKONTEKST PR. PAR"
+      title="VOL · volatility per pair"
       size="xl"
       onClose={props.onClose}
     >
       <p className="note">
-        Kun information: vol-filtre blev testet og forkastet i runde 3, så intet
-        her påvirker signaler eller sizing.
+        Information only: volatility filters were tested and rejected in round 3, so nothing here affects signals or sizing.
         {load?.state === "ok" && load.asof
-          ? ` Beregnet på dagsbarer pr. ${day(load.asof)}.`
+          ? ` Calculated on daily bars as of ${day(load.asof)}.`
           : ""}
       </p>
       {!load ? (
-        <Busy text={waitKey === tries ? "Serveren har travlt. Vent et øjeblik…" : "Henter volatilitet…"} />
+        <Busy text={waitKey === tries ? "The server is busy. Wait a moment…" : "Loading volatility…"} />
       ) : load.state === "error" ? (
         <div className="empty st-fill" role={busy ? "status" : "alert"}>
           <div className={busy ? "dim" : "dn"}>{load.error}</div>
           <button className="btn sm" onClick={() => setTries((n) => n + 1)}>
-            PRØV IGEN
+            Try again
           </button>
         </div>
       ) : (
-        <Grid panels={[load.panel]} file="vol" />
+        <VolRows a={load.panel} />
       )}
     </Modal>
   );

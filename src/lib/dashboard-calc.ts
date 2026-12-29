@@ -32,15 +32,15 @@ import type { Account, BalancePoint, SystemState, TradeRow } from "./store";
 import { closeTimeMs, dkClock, execAdvice, execWindow, sessionClock } from "./time";
 
 // ── Konstanter: tekster fra research/ui-labels-HM-UI1.md (Quant) ───────────
-export const LABEL_MC = "Simulering ud fra historiske handler – usikker";
-export const CAVEAT_EDGE = "C1's edge efter omkostninger er lille: ca. +0.04R pr. handel out-of-sample, t≈0.9. Positiv, ikke bevist.";
-export const CAVEAT_FUTURE = "Simuleringen antager, at fremtidige handler ligner de historiske. Det er ikke sikkert.";
-export const CAVEAT_COSTS = "Swap, spread og slippage er medregnet som estimater; faktiske fills kan afvige, især i rollover-timen.";
-export const CAVEAT_DAYLOSS = "Daglig tabsgrænse måles fra saldoen ved midnat serverstid (23:00 dansk tid det meste af året).";
-export const CAVEAT_SENS = "Pass-chancen afhænger mere af den ukendte sande edge end af sizing. Se intervallet.";
+export const LABEL_MC = "Simulation based on historical trades – uncertain";
+export const CAVEAT_EDGE = "C1's edge after costs is small: about +0.04R per trade out-of-sample, t≈0.9. Positive, not proven.";
+export const CAVEAT_FUTURE = "The simulation assumes that future trades will resemble the historical ones. That is not certain.";
+export const CAVEAT_COSTS = "Swap, spread and slippage are included as estimates; actual fills may differ, especially during the rollover hour.";
+export const CAVEAT_DAYLOSS = "The daily loss limit is measured from the balance at midnight server time (23:00 Copenhagen time for most of the year).";
+export const CAVEAT_SENS = "The chance of passing depends more on the unknown true edge than on sizing. See the interval.";
 /** Head-master/Quant (HM-UI1): ordret caption, når floating ikke indgår */
-export const CAPTION_NO_FLOATING = "Beregnet på lukket balance uden flydende P/L. FTMO måler på equity – tjek equity i MT5, før du handler.";
-export const MSG_AWAIT = "Afventer serverens måling";
+export const CAPTION_NO_FLOATING = "Calculated on closed balance, without floating P/L. FTMO measures equity – check equity in MT5 before you trade.";
+export const MSG_AWAIT = "Waiting for the server's measurement";
 
 // ── Båndets edge: pooled OOS for C1 (låst) ─────────────────────────────────
 // Kilde: research/results-benchmark.json → oos.rows[name="C1"] (genereret 2026-11-17T14:03:45Z,
@@ -58,17 +58,17 @@ export function edgeBand(e: { mean: number; se: number; n: number } = OOS_EDGE, 
 }
 
 /** Dashboard-captions (ordret fra Head-master/Quant, HM-UI1) */
-export const CAPTION_SURVIVE = "Sandsynlighed for ikke at ramme max-loss-gulvet inden for horisonten. Ikke en garanti.";
-export const CAPTION_ONE_SLOT = "Regnet med én åben handel ad gangen.";
-export const captionHorizon = (n: number) => `Horisont: de næste ${n} handler.`;
+export const CAPTION_SURVIVE = "Probability of not hitting the max loss floor within the horizon. Not a guarantee.";
+export const CAPTION_ONE_SLOT = "Calculated with one open trade at a time.";
+export const captionHorizon = (n: number) => `Horizon: the next ${n} trades.`;
 /**
  * Båndets caption (Quant/Head-master, 16:57):
- * "95 %-interval for edge pr. handel: −0.04…+0.12R (centrum +0.04R, n=294, out-of-sample). Positiv, ikke bevist."
+ * "95% interval for edge per trade: −0.04…+0.12R (centre +0.04R, n=294, out-of-sample). Positive, not proven."
  * Tallene kommer fra OOS_EDGE og båndets lo/hi, afrundet til 2 decimaler. Minus er U+2212 og prikkerne U+2026.
  */
 const signedR2 = (x: number) => (x < 0 ? "\u2212" : "+") + Math.abs(x).toFixed(2);
 export const captionEdgeBand = (e: { mean: number; lo: number; hi: number; n: number }) =>
-  `95 %-interval for edge pr. handel: ${signedR2(e.lo)}\u2026${signedR2(e.hi)}R (centrum ${signedR2(e.mean)}R, n=${e.n}, out-of-sample). Positiv, ikke bevist.`;
+  `95% interval for edge per trade: ${signedR2(e.lo)}\u2026${signedR2(e.hi)}R (centre ${signedR2(e.mean)}R, n=${e.n}, out-of-sample). Positive, not proven.`;
 
 // ── Beregningsbudget (Quant: 3 punkter à 2000 stier pr. konto) ──────────────
 export const PASS_PATHS = 2000;
@@ -445,7 +445,7 @@ const isFunded = (a: AccountSettings) => !(a.targetPct > 0);
 export function computePass(snap: Snapshot, account: Account): Section<PassProbability> {
   const a = account.settings;
   const { samples, tradesPerYear, oneSlot } = mcPool(snap, a);
-  if (samples.length < 20) return fail("not_computable", "For få historiske handler til simulering");
+  if (samples.length < 20) return fail("not_computable", "Too few historical trades to simulate");
   const horizonTrades = horizonTradesOf(snap, a);
   const funded = isFunded(a);
   const metric: PassProbability["metric"] = funded ? "survive" : "pass";
@@ -474,7 +474,7 @@ export function computePass(snap: Snapshot, account: Account): Section<PassProba
   const pts = [e.lo, e.mean, e.hi].map((x) => passSensitivityPoint(base, m0, x));
   const val = (p: { pPass: number; pDead: number }) => (funded ? 1 - p.pDead : p.pPass);
   const vals = pts.map(val);
-  if (vals.some((v) => !fin(v))) return fail("not_computable", "Simuleringen kunne ikke køres for kontoen");
+  if (vals.some((v) => !fin(v))) return fail("not_computable", "The simulation could not be run for this account");
   const p = vals[1];
   const w = wilson(Math.round(p * PASS_PATHS), PASS_PATHS);
   return ok({
@@ -543,8 +543,8 @@ async function load<T>(f: () => Promise<T>): Promise<Loaded<T>> {
   }
 }
 
-const DB_MSG = "Databasen kunne ikke læses. Prøv igen om lidt.";
-const INTERNAL_MSG = "Beregningen fejlede på serveren.";
+const DB_MSG = "The database could not be read. Try again shortly.";
+const INTERNAL_MSG = "The calculation failed on the server.";
 
 /** Kør én sektion; en uventet fejl bliver til error/internal i stedet for at vælte svaret */
 function guard<T>(f: () => Section<T>, onError?: (e: unknown) => void): Section<T> {
@@ -573,13 +573,13 @@ export async function buildDashboard(
   let snapErr: Section<never> | null = null;
   let snap: Snapshot | null = null;
   if (!snapL.ok) snapErr = fail("db_unavailable", DB_MSG);
-  else if (!snapL.v) snapErr = fail("no_snapshot", "Der er endnu ingen markedsdata. Afventer første opdatering.");
-  else if (snapL.v.v !== SNAPSHOT_VERSION) snapErr = fail("snapshot_outdated", "Markedsdata har et gammelt format og opdateres ved næste kørsel.");
+  else if (!snapL.v) snapErr = fail("no_snapshot", "There is no market data yet. Waiting for the first update.");
+  else if (snapL.v.v !== SNAPSHOT_VERSION) snapErr = fail("snapshot_outdated", "Market data is in an old format and will be updated at the next run.");
   else snap = snapL.v;
 
   // Den rå fejltekst kun til ejeren; alle andre får en generisk status (som /api/state). Standard er "ikke ejer".
   const sysRaw = sysL.ok ? sysL.v : null;
-  const sys = opts.owner === true || !sysRaw?.last_error ? sysRaw : { ...sysRaw, last_error: "Seneste opdatering fejlede" };
+  const sys = opts.owner === true || !sysRaw?.last_error ? sysRaw : { ...sysRaw, last_error: "The latest update failed" };
   const freshness: Section<DataFreshness> = snap
     ? guard(() => ok(buildFreshness(snap, sys, nowMs)), log("freshness"))
     : (snapErr as Section<DataFreshness>);
@@ -587,13 +587,13 @@ export async function buildDashboard(
   const signals: Section<SignalToday[]> = snap
     ? guard(() => {
         const list = buildSignals(snap);
-        return list.length ? ok(list) : empty("no_signals", "Ingen nye signaler ved seneste close.");
+        return list.length ? ok(list) : empty("no_signals", "No new signals at the latest close.");
       }, log("signals"))
     : (snapErr as Section<SignalToday[]>);
 
   let accounts: Section<DashboardAccount[]>;
   if (!accL.ok) accounts = fail("db_unavailable", DB_MSG);
-  else if (!accL.v.length) accounts = empty("no_accounts", "Ingen aktive konti. Opret en konto under KONTO.");
+  else if (!accL.v.length) accounts = empty("no_accounts", "No active accounts. Create one in the account menu.");
   else {
     const ids = accL.v.map((a) => a.id);
     const [trL, bhL] = await Promise.all([load(() => src.trades(ids)), load(() => src.balances(ids))]);
@@ -632,11 +632,11 @@ export async function buildDashboard(
           pass,
           positions: fromD((x) => {
             const p = positionsOf(x);
-            return p.length ? ok(p) : empty("no_open_positions", "Ingen åbne positioner.");
+            return p.length ? ok(p) : empty("no_open_positions", "No open positions.");
           }),
           signals: fromD((x) => {
             const s = accountSignalsOf(x);
-            return s.length ? ok(s) : empty("no_signals", "Ingen nye signaler ved seneste close.");
+            return s.length ? ok(s) : empty("no_signals", "No new signals at the latest close.");
           }),
         };
       }),

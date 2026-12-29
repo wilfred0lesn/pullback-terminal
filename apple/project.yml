@@ -27,6 +27,7 @@ targets:
     productName: Pullback Terminal
     sources:
       - path: Shared
+        excludes: ["Fonts/NOTE.md"]
       - path: iOS
         excludes: ["Config.xcconfig", "*.entitlements"]
       - path: icon/AppIcon.icon
@@ -78,6 +79,7 @@ targets:
     productName: Pullback Terminal
     sources:
       - path: Shared
+        excludes: ["Fonts/NOTE.md"]
       - path: macOS
         excludes: ["*.entitlements", "*.plist"]
       - path: icon/AppIcon.icon
@@ -143,6 +145,9 @@ targets:
       - path: Shared/Theme/Lights.swift
       - path: Shared/Theme/RoomTape.swift
       - path: Shared/System/SessionActivity.swift
+      - path: Shared/Fonts
+        excludes: ["NOTE.md"]
+        buildPhase: resources
     dependencies:
       - sdk: WidgetKit.framework
       - sdk: SwiftUI.framework
@@ -162,6 +167,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(QS_BUNDLE_ID).widgets
         PRODUCT_NAME: PullbackWidgets
+        # Theme.swift: i widgets bruges farven for tab kun til en brudt grænse
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) WIDGETS
         PRODUCT_MODULE_NAME: PullbackWidgets
         CODE_SIGN_ENTITLEMENTS: iOS/App.entitlements
         QS_APP_GROUP: group.$(QS_BUNDLE_ID)
@@ -183,6 +190,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dk.pullback.terminal.mac.widgets
         PRODUCT_NAME: PullbackWidgets
+        # Theme.swift: i widgets bruges farven for tab kun til en brudt grænse
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) WIDGETS
         PRODUCT_MODULE_NAME: PullbackWidgets
         CODE_SIGN_ENTITLEMENTS: Widgets/Widgets-macOS.entitlements
         QS_APP_GROUP: $(DEVELOPMENT_TEAM).dk.pullback.terminal

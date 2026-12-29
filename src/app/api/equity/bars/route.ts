@@ -11,7 +11,7 @@ export async function GET(req: NextRequest) {
   if (!(await hasSession())) return NextResponse.json({ ok: false } satisfies EqBarsResponse, { status: 401 });
   // Kun symboler fra universet: brugerens input sendes aldrig videre som det er
   const u = eqLookup(req.nextUrl.searchParams.get("sym"));
-  if (!u) return NextResponse.json({ ok: false, error: "Ukendt symbol" } satisfies EqBarsResponse, { status: 400 });
+  if (!u) return NextResponse.json({ ok: false, error: "Unknown symbol" } satisfies EqBarsResponse, { status: 400 });
   try {
     const since = new Date(Date.now() - 2 * 366 * 86400000).toISOString().slice(0, 10);
     const bars = hasDb() ? await getEqBars(u.sym, since) : localEqBars(u.sym).filter((b) => b.d >= since);
@@ -19,6 +19,6 @@ export async function GET(req: NextRequest) {
       headers: { "Cache-Control": "private, max-age=300" },
     });
   } catch {
-    return NextResponse.json({ ok: false, error: "Kunne ikke hente kurser" } satisfies EqBarsResponse, { status: 500 });
+    return NextResponse.json({ ok: false, error: "Prices could not be loaded" } satisfies EqBarsResponse, { status: 500 });
   }
 }

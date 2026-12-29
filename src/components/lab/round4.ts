@@ -4,41 +4,41 @@
 
 export const FAMILY_LABEL: Record<string, string> = {
   F0: "C1",
-  F1: "TSMOM",
+  F1: "Time-series momentum",
   F2: "Carry",
   F3: "Carry + trend",
-  F4: "Tværsnits-momentum",
-  F5: "Vol-styret",
-  F6: "Ensembler",
-  F7: "Egne",
+  F4: "Cross-section momentum",
+  F5: "Volatility scaled",
+  F6: "Ensembles",
+  F7: "Own ideas",
 };
 
 /** Strømmene i protokollens rækkefølge (research/protocol-round4.json → strategies). CTRL er "C1 som i dag", uden for N. */
 export const STREAM_META: { id: string; family: string; label: string }[] = [
-  { id: "CTRL", family: "F0", label: "C1 som i dag (kontrol)" },
-  { id: "T01", family: "F0", label: "C1-20 med lag" },
-  { id: "T02", family: "F1", label: "TSMOM 1 md" },
-  { id: "T03", family: "F1", label: "TSMOM 3 mdr" },
-  { id: "T04", family: "F1", label: "TSMOM 12 mdr" },
+  { id: "CTRL", family: "F0", label: "C1 as traded today (control)" },
+  { id: "T01", family: "F0", label: "C1-20 with lag" },
+  { id: "T02", family: "F1", label: "TSMOM 1 month" },
+  { id: "T03", family: "F1", label: "TSMOM 3 months" },
+  { id: "T04", family: "F1", label: "TSMOM 12 months" },
   { id: "T05", family: "F1", label: "TSMOM blend" },
   { id: "T06", family: "F2", label: "Carry HML3" },
   { id: "T07", family: "F2", label: "Carry HML2" },
-  { id: "T08", family: "F2", label: "Dollar-carry" },
+  { id: "T08", family: "F2", label: "Dollar carry" },
   { id: "T09", family: "F3", label: "Carry + trend 12" },
   { id: "T10", family: "F3", label: "Carry + trend 3" },
   { id: "T11", family: "F3", label: "Carry/TSMOM blend" },
-  { id: "T12", family: "F4", label: "XS-momentum 1 md" },
-  { id: "T13", family: "F4", label: "XS-momentum 3 mdr" },
-  { id: "T14", family: "F4", label: "XS-momentum 12 mdr" },
-  { id: "T15", family: "F5", label: "Vol-styret C1" },
-  { id: "T16", family: "F5", label: "Vol-styret TSMOM 12" },
-  { id: "T17", family: "F5", label: "Vol-styret carry HML3" },
-  { id: "T18", family: "F5", label: "Vol-styret carry + trend" },
-  { id: "T19", family: "F5", label: "Vol-styret XS-mom 1" },
-  { id: "T20", family: "F6", label: "Ensemble lige-risiko (4)" },
-  { id: "T21", family: "F6", label: "50/50 C1 + bedste partner" },
-  { id: "T22", family: "F7", label: "C1 på 28 par" },
-  { id: "T23", family: "F7", label: "Vol-filtreret carry" },
+  { id: "T12", family: "F4", label: "XS-momentum 1 month" },
+  { id: "T13", family: "F4", label: "XS-momentum 3 months" },
+  { id: "T14", family: "F4", label: "XS-momentum 12 months" },
+  { id: "T15", family: "F5", label: "C1, vol scaled" },
+  { id: "T16", family: "F5", label: "TSMOM 12, vol scaled" },
+  { id: "T17", family: "F5", label: "Carry HML3, vol scaled" },
+  { id: "T18", family: "F5", label: "Carry + trend, vol scaled" },
+  { id: "T19", family: "F5", label: "XS-mom 1, vol scaled" },
+  { id: "T20", family: "F6", label: "Equal-risk ensemble (4)" },
+  { id: "T21", family: "F6", label: "50/50 C1 + best partner" },
+  { id: "T22", family: "F7", label: "C1 on 28 pairs" },
+  { id: "T23", family: "F7", label: "Vol-filtered carry" },
 ];
 
 export const streamLabel = (id: string) => STREAM_META.find((s) => s.id === id)?.label ?? id;
@@ -132,6 +132,8 @@ export interface ProtocolText {
   title: string;
   file: string;
   text: string;
+  /** Teksten er en oversættelse af den forseglede danske tekst */
+  translated?: boolean;
 }
 
 /** Reglerne i klartekst fra den forseglede protokol (kun de felter, siden viser). */
@@ -148,11 +150,11 @@ export function protocolTexts(raw: unknown): ProtocolText[] {
     if (text) out.push({ key, title, file: `research/protocol-round4.json → ${path}`, text });
   };
   if (!p || typeof p !== "object") return out;
-  add("statement", "Erklæring", "statement", p.statement);
-  add("eligibility", "Hvornår er en strøm adopterbar?", "selection.eligibility", p.selection?.eligibility);
-  add("frozen", "Frysning af kandidater", "selection.frozen", p.selection?.frozen);
-  add("holdout", "Hold-out-dom", "holdoutVerdict", p.holdoutVerdict);
+  add("statement", "Statement", "statement", p.statement);
+  add("eligibility", "When is a stream adoptable?", "selection.eligibility", p.selection?.eligibility);
+  add("frozen", "Freezing the candidates", "selection.frozen", p.selection?.frozen);
+  add("holdout", "Hold-out verdict", "holdoutVerdict", p.holdoutVerdict);
   add("adoption", "Adoption", "adoption.rule", p.adoption?.rule);
-  add("forward", "Forward-monitor", "adoption.forwardMonitor", p.adoption?.forwardMonitor);
+  add("forward", "Forward monitor", "adoption.forwardMonitor", p.adoption?.forwardMonitor);
   return out;
 }

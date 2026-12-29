@@ -1,0 +1,266 @@
+[
+ {
+  "text": "For få historiske handler til simulering",
+  "from": "src/lib/dashboard-calc.ts"
+ },
+ {
+  "text": "Simuleringen kunne ikke køres for kontoen",
+  "from": "src/lib/dashboard-calc.ts"
+ },
+ {
+  "text": "Der er endnu ingen markedsdata. Afventer første opdatering.",
+  "from": "src/lib/dashboard-calc.ts"
+ },
+ {
+  "text": "Markedsdata har et gammelt format og opdateres ved næste kørsel.",
+  "from": "src/lib/dashboard-calc.ts"
+ },
+ {
+  "text": "Ingen nye signaler ved seneste close.",
+  "from": "src/lib/dashboard-calc.ts"
+ },
+ {
+  "text": "Ingen aktive konti. Opret en konto under KONTO.",
+  "from": "src/lib/dashboard-calc.ts"
+ },
+ {
+  "text": "Ingen åbne positioner.",
+  "from": "src/lib/dashboard-calc.ts"
+ },
+ {
+  "text": "Simulering ud fra historiske handler – usikker",
+  "from": "src/lib/dashboard-calc.ts"
+ },
+ {
+  "text": "C1's edge efter omkostninger er lille: ca. +0.04R pr. handel out-of-sample, t≈0.9. Positiv, ikke bevist.",
+  "from": "src/lib/dashboard-calc.ts"
+ },
+ {
+  "text": "Simuleringen antager, at fremtidige handler ligner de historiske. Det er ikke sikkert.",
+  "from": "src/lib/dashboard-calc.ts"
+ },
+ {
+  "text": "Swap, spread og slippage er medregnet som estimater; faktiske fills kan afvige, især i rollover-timen.",
+  "from": "src/lib/dashboard-calc.ts"
+ },
+ {
+  "text": "Daglig tabsgrænse måles fra saldoen ved midnat serverstid (23:00 dansk tid det meste af året).",
+  "from": "src/lib/dashboard-calc.ts"
+ },
+ {
+  "text": "Pass-chancen afhænger mere af den ukendte sande edge end af sizing. Se intervallet.",
+  "from": "src/lib/dashboard-calc.ts"
+ },
+ {
+  "text": "Beregnet på lukket balance uden flydende P/L. FTMO måler på equity – tjek equity i MT5, før du handler.",
+  "from": "src/lib/dashboard-calc.ts"
+ },
+ {
+  "text": "Afventer serverens måling",
+  "from": "src/lib/dashboard-calc.ts"
+ },
+ {
+  "text": "Sandsynlighed for ikke at ramme max-loss-gulvet inden for horisonten. Ikke en garanti.",
+  "from": "src/lib/dashboard-calc.ts"
+ },
+ {
+  "text": "Regnet med én åben handel ad gangen.",
+  "from": "src/lib/dashboard-calc.ts"
+ },
+ {
+  "text": "Databasen kunne ikke læses. Prøv igen om lidt.",
+  "from": "src/lib/dashboard-calc.ts"
+ },
+ {
+  "text": "Beregningen fejlede på serveren.",
+  "from": "src/lib/dashboard-calc.ts"
+ },
+ {
+  "text": "Seneste opdatering fejlede",
+  "from": "src/lib/dashboard-calc.ts"
+ },
+ {
+  "text": "For mange forsøg. Prøv igen om 15 minutter.",
+  "from": "src/lib/loginGuard.ts"
+ },
+ {
+  "text": "Login er midlertidigt utilgængeligt. Prøv igen om lidt.",
+  "from": "src/lib/loginGuard.ts"
+ },
+ {
+  "text": "For mange forespørgsler. Vent et øjeblik.",
+  "from": "src/lib/tooMany.ts"
+ },
+ {
+  "text": "Ikke logget ind",
+  "from": "src/proxy.ts"
+ },
+ {
+  "text": "Adgangskode er ikke konfigureret",
+  "from": "src/app/api/login/route.ts"
+ },
+ {
+  "text": "Ugyldig forespørgsel",
+  "from": "src/app/api/login/route.ts"
+ },
+ {
+  "text": "Forkert brugernavn eller adgangskode",
+  "from": "src/app/api/login/route.ts"
+ },
+ {
+  "text": "Forkert adgangskode",
+  "from": "src/app/api/login/route.ts"
+ },
+ {
+  "text": "TWELVEDATA_API_KEY mangler",
+  "from": "src/lib/refresh.ts"
+ },
+ {
+  "text": "SUPABASE_URL / SUPABASE_SECRET_KEY mangler",
+  "from": "src/lib/store.ts"
+ },
+ {
+  "text": "fejl",
+  "from": "src/lib/data/twelvedata.ts"
+ },
+ {
+  "text": "mangler i svar",
+  "from": "src/lib/data/twelvedata.ts"
+ },
+ {
+  "text": "ingen data",
+  "from": "src/lib/derive.ts"
+ },
+ {
+  "text": "Stop ser ud til at være ramt — tjek MT5",
+  "from": "src/lib/derive.ts"
+ },
+ {
+  "text": "Tidsstop (10 bars)",
+  "from": "src/lib/derive.ts"
+ },
+ {
+  "text": "Close krydsede SMA7",
+  "from": "src/lib/derive.ts"
+ },
+ {
+  "text": "Exit når close > 1.08350",
+  "from": "src/lib/derive.ts"
+ },
+ {
+  "text": "Exit når close > 154.320",
+  "from": "src/lib/derive.ts"
+ },
+ {
+  "text": "Exit når close > –",
+  "from": "src/lib/derive.ts"
+ },
+ {
+  "text": "Exit når close < 1.08350",
+  "from": "src/lib/derive.ts"
+ },
+ {
+  "text": "Exit når close < 154.320",
+  "from": "src/lib/derive.ts"
+ },
+ {
+  "text": "Exit når close < –",
+  "from": "src/lib/derive.ts"
+ },
+ {
+  "text": "Modellen er ude af handlen — luk",
+  "from": "src/lib/derive.ts"
+ },
+ {
+  "text": "Exit når close > 1.08350 — udløses ved dagens close, hvis kursen holder",
+  "from": "src/lib/derive.ts"
+ },
+ {
+  "text": "Exit når close > 154.320 — udløses ved dagens close, hvis kursen holder",
+  "from": "src/lib/derive.ts"
+ },
+ {
+  "text": "Exit når close > – — udløses ved dagens close, hvis kursen holder",
+  "from": "src/lib/derive.ts"
+ },
+ {
+  "text": "Exit når close < 1.08350 — udløses ved dagens close, hvis kursen holder",
+  "from": "src/lib/derive.ts"
+ },
+ {
+  "text": "Exit når close < 154.320 — udløses ved dagens close, hvis kursen holder",
+  "from": "src/lib/derive.ts"
+ },
+ {
+  "text": "Exit når close < – — udløses ved dagens close, hvis kursen holder",
+  "from": "src/lib/derive.ts"
+ },
+ {
+  "text": "Dagen lukker kl. 23.00 dansk tid. Handl før da, ellers efter kl. 00.00 — ikke i rollover-timen.",
+  "from": "src/lib/time.ts"
+ },
+ {
+  "text": "Rollover-timen (kl. 23.00–00.00 dansk tid): spreadet er bredt. Vent til efter kl. 00.00.",
+  "from": "src/lib/time.ts"
+ },
+ {
+  "text": "Dagen lukker kl. 22.00 dansk tid. Handl før da, ellers efter kl. 23.00 — ikke i rollover-timen.",
+  "from": "src/lib/time.ts"
+ },
+ {
+  "text": "Rollover-timen (kl. 22.00–23.00 dansk tid): spreadet er bredt. Vent til efter kl. 23.00.",
+  "from": "src/lib/time.ts"
+ },
+ {
+  "text": "Horisont: de næste 10 handler.",
+  "from": "src/lib/dashboard-calc.ts"
+ },
+ {
+  "text": "Horisont: de næste 49 handler.",
+  "from": "src/lib/dashboard-calc.ts"
+ },
+ {
+  "text": "Horisont: de næste 120 handler.",
+  "from": "src/lib/dashboard-calc.ts"
+ },
+ {
+  "text": "95 %-interval for edge pr. handel: −0.04…+0.12R (centrum +0.04R, n=294, out-of-sample). Positiv, ikke bevist.",
+  "from": "src/lib/dashboard-calc.ts"
+ },
+ {
+  "text": "95 %-interval for edge pr. handel: −0.12…+0.10R (centrum −0.01R, n=1294, out-of-sample). Positiv, ikke bevist.",
+  "from": "src/lib/dashboard-calc.ts"
+ },
+ {
+  "text": "Mac'en har ikke meldt ind",
+  "from": "src/lib/mt5watch.ts"
+ },
+ {
+  "text": "Tænd Mac'en, åbn MT5, og tjek at Algo Trading er grøn.",
+  "from": "src/lib/mt5watch.ts"
+ },
+ {
+  "text": "MT5 kører ikke",
+  "from": "src/lib/mt5watch.ts"
+ },
+ {
+  "text": "Åbn MT5 på Mac'en, og tjek at Algo Trading er grøn.",
+  "from": "src/lib/mt5watch.ts"
+ },
+ {
+  "text": "Algo Trading er slået fra",
+  "from": "src/lib/mt5watch.ts"
+ },
+ {
+  "text": "Tryk på Algo Trading i MT5, så knappen bliver grøn.",
+  "from": "src/lib/mt5watch.ts"
+ },
+ {
+  "text": "EA'en er ikke på et chart",
+  "from": "src/lib/mt5watch.ts"
+ },
+ {
+  "text": "Træk FTMO-QS ind på et chart i MT5.",
+  "from": "src/lib/mt5watch.ts"
+ }
+]

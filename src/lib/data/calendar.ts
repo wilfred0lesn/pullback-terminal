@@ -64,9 +64,9 @@ export async function fetchCalendar(nowMs = Date.now()): Promise<EcoData> {
     headers: { accept: "application/json", "user-agent": "calendar-client/1.0" },
     signal: AbortSignal.timeout(8000),
   });
-  if (!res.ok) throw new Error(`kalender: HTTP ${res.status}`);
+  if (!res.ok) throw new Error(`calendar: HTTP ${res.status}`);
   const events = parseCalendar(await res.json());
-  if (!events.length) throw new Error("kalender: tomt svar");
+  if (!events.length) throw new Error("calendar: empty answer");
   return { asof: nowMs, events };
 }
 

@@ -72,10 +72,10 @@ const structure = pcaPanel([aapl, series("MSFT", 1300, true), series("JPM", 1300
 [structure, pcaPanel([aapl])].forEach(panelTexts);
 scan("src/lib/quant/equity/index.ts", /note: "([^"]+)"/g, 3);
 for (const f of ["equity/snapshot", "equity/analysis", "equity/bars", "equity/watchlist", "crypto/rates", "crypto/sol-price"]) scan(`src/app/api/${f}/route.ts`, /error: "([^"]+)"/g, 1);
-scan("src/app/api/crypto/solana/route.ts", /"(Solana[^"]+)"/g, 2);
-scan("src/app/api/personal/route.ts", /fail\("(Kunne ikke hente[^"]+)"/g, 1);
+scan("src/app/api/crypto/solana/route.ts", /"((?:The )?Solana [^"]+)"/g, 2);
+scan("src/app/api/personal/route.ts", /fail\("([^"]+ could not be loaded)"/g, 1);
 scan("src/lib/crypto/tax-server.ts", /error: "([^"]+)"/g, 1);
-scan("src/lib/crypto/tax-solana.ts", /"(Transaktionen[^"]+)"/g, 2);
+scan("src/lib/crypto/tax-solana.ts", /"((?:Transaktionen|The transaction) [^"]+)"/g, 2);
 
 const account = { size: 10000, phase: 1 as const, dailyLossPct: 5, maxLossPct: 10 };
 const list = trades(44), report = personalReport(list, account);

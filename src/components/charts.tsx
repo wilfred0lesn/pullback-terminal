@@ -1,24 +1,12 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { memo, useEffect, useLayoutEffect, useState, type RefObject } from "react";
+import { clamp, linePath, niceStep, scale, spread, ticks } from "@/lib/drawing";
+import { cls, num, pct, rMult, signed, usd } from "@/lib/format";
 import type { McResult } from "@/lib/quant/montecarlo";
 import type { HistBin, YearRow } from "@/lib/quant/stats";
-
-// Farver læses fra sidens CSS-tokens (HM-UI1 v2: .term.fx2 sætter den monokrome palet; andre sider beholder :root).
-// Grøn/rød kun for P/L og retning; amber ikke brugt som pynt. Ingen logik eller data ændres.
-const C = {
-  bg: "var(--panel)",
-  grid: "var(--line)",
-  line: "var(--line-2)",
-  dim: "var(--dim)",
-  faint: "var(--faint)",
-  amber: "var(--white)",
-  up: "var(--up)",
-  dn: "var(--dn)",
-  cyan: "var(--dim)",
-  violet: "var(--faint)",
-  white: "var(--white)",
-};
+import { DimV, Drawing, Line, Path, Text } from "./drawing";
+import { Curve, deepest } from "./drawing/curve";
 
 /** Token-værdi som rigtig farve (til canvas og lightweight-charts, der ikke forstår var()). */
 export function tokenColor(el: Element | null | undefined, name: string, fallback: string): string {
@@ -84,378 +72,332 @@ export function Spark({ data, w = 86, h = 20, color }: { data: number[]; w?: num
   );
 }
 
-// ── Kumulativ R-kurve ──────────────────────────────────────────────────────
-export function EquityChart({ eq, height = 190 }: { eq: [string, number][]; height?: number }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const { w } = useSize(ref);
-  const pad = { l: 34, r: 8, t: 8, b: 16 };
-  let body = null;
-  if (w > 60 && eq.length > 2) {
-    const t0 = Date.parse(eq[0][0]);
-    const t1 = Date.parse(eq[eq.length - 1][0]);
-    let lo = 0;
-    let hi = 0;
-    for (const [, v] of eq) {
-      if (v < lo) lo = v;
-      if (v > hi) hi = v;
-    }
-    const padY = (hi - lo) * 0.08 || 1;
-    lo -= padY;
-    hi += padY;
-    const X = (t: number) => pad.l + ((t - t0) / (t1 - t0 || 1)) * (w - pad.l - pad.r);
-    const Y = (v: number) => pad.t + (1 - (v - lo) / (hi - lo)) * (height - pad.t - pad.b);
-    let d = `M${X(t0).toFixed(1)},${Y(0).toFixed(1)}`;
-    for (const [dt, v] of eq) d += `L${X(Date.parse(dt)).toFixed(1)},${Y(v).toFixed(1)}`;
-    const area = `${d}L${X(t1).toFixed(1)},${Y(0).toFixed(1)}Z`;
-    const years: number[] = [];
-    for (let y = Number(eq[0][0].slice(0, 4)) + 1; y <= Number(eq[eq.length - 1][0].slice(0, 4)); y++) years.push(y);
-    const step = Math.max(1, Math.ceil(years.length / Math.max(2, Math.floor(w / 46))));
-    const ticks: number[] = [];
-    const tStep = (hi - lo) / 4;
-    for (let i = 0; i <= 4; i++) ticks.push(lo + i * tStep);
-    const last = eq[eq.length - 1][1];
-    body = (
-      <svg width={w} height={height} role="img" aria-label="Kumulativ R for alle backtestede handler">
-        <defs>
-          <linearGradient id="eqfill" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" stopColor={C.white} stopOpacity="0.16" />
-            <stop offset="1" stopColor={C.white} stopOpacity="0.01" />
-          </linearGradient>
-        </defs>
-        {ticks.map((v, i) => (
-          <g key={i}>
-            <line x1={pad.l} x2={w - pad.r} y1={Y(v)} y2={Y(v)} stroke={C.grid} />
-            <text x={pad.l - 4} y={Y(v) + 3} textAnchor="end" fill={C.faint} fontSize="9">
-              {v.toFixed(0)}R
-            </text>
-          </g>
-        ))}
-        {years
-          .filter((_, i) => i % step === 0)
-          .map((y) => {
-            const x = X(Date.UTC(y, 0, 1));
-            return (
-              <g key={y}>
-                <line x1={x} x2={x} y1={pad.t} y2={height - pad.b} stroke={C.grid} />
-                <text x={x} y={height - 4} textAnchor="middle" fill={C.faint} fontSize="9">
-                  {y}
-                </text>
-              </g>
-            );
-          })}
-        <line x1={pad.l} x2={w - pad.r} y1={Y(0)} y2={Y(0)} stroke={C.faint} strokeDasharray="3 3" />
-        <path d={area} fill="url(#eqfill)" />
-        <path d={d} fill="none" stroke={C.amber} strokeWidth="1.3" />
-        <circle cx={X(t1)} cy={Y(last)} r="2.5" fill={last >= 0 ? C.up : C.dn} />
-      </svg>
-    );
-  }
+// ── Backtestens forløb ─────────────────────────────────────────────────────
+/** Samlet R for alle backtestede handler. Faldet fra den seneste top er skraveret, og det største er målt. */
+export function EquityChart({ eq, height = 230 }: { eq: [string, number][]; height?: number }) {
+  if (eq.length < 3) return <div className="empty">Too few trades for a curve.</div>;
+  const times = eq.map((e) => Date.parse(e[0]));
+  const v = eq.map((e) => e[1]);
+  const fall = deepest(v);
+  const last = v[v.length - 1];
+  const first = Number(eq[0][0].slice(0, 4));
+  const years = Array.from({ length: Math.max(0, Number(eq[eq.length - 1][0].slice(0, 4)) - first) }, (_, i) => first + 1 + i);
   return (
-    <div ref={ref} style={{ height }}>
-      {body}
-    </div>
+    <Drawing height={height} label={`Total R for ${eq.length} backtested trades: ${rMult(last, 1)} at the end.${fall ? ` Largest fall ${rMult(fall.by, 1)}.` : ""}`}>
+      {({ w }) => {
+        const x0 = 44;
+        const x1 = w - 74;
+        const y1 = height - 24;
+        const lo0 = Math.min(0, ...v);
+        const hi0 = Math.max(0, ...v);
+        const air = (hi0 - lo0) * 0.08 || 1;
+        const X = scale(times[0], times[times.length - 1], x0, x1);
+        const Y = scale(lo0 - air, hi0 + air, y1, 8);
+        const step = niceStep(Y.hi - Y.lo, Math.max(3, Math.round(height / 44)));
+        const every = Math.ceil(years.length / Math.max(2, Math.floor((x1 - x0) / 46)));
+        const xf = fall ? Math.min(x1 - 24, X(times[fall.low]) + 14) : 0;
+        return (
+          <>
+            {ticks(Y.lo, Y.hi, step).map((t) => (
+              <g key={t}>
+                <Line x1={x0} x2={x1} y1={Y(t)} y2={Y(t)} kind={t === 0 ? "centre" : "hair"} className={t === 0 ? undefined : "dw-grid"} />
+                <Text x={x0 - 7} y={Y(t)} anchor="end" tone="dim">
+                  {t === 0 ? "0" : signed(t, 0)}
+                </Text>
+              </g>
+            ))}
+            <Line x1={x0} x2={x1} y1={y1} y2={y1} />
+            {years.map((y, i) => {
+              const x = X(Date.UTC(y, 0, 1));
+              return i % every === 0 ? (
+                <g key={y}>
+                  <Line x1={x} x2={x} y1={y1} y2={y1 + 4} />
+                  <Text x={x} y={height - 10} anchor="middle" tone="dim">
+                    {String(y)}
+                  </Text>
+                </g>
+              ) : null;
+            })}
+            <Curve values={v} X={(i) => X(times[i])} Y={Y} steps />
+            {fall && (
+              <>
+                <Line x1={X(times[fall.top])} x2={xf + 5} y1={Y(v[fall.top])} y2={Y(v[fall.top])} kind="thin" />
+                <Line x1={X(times[fall.low])} x2={xf + 5} y1={Y(v[fall.low])} y2={Y(v[fall.low])} kind="thin" />
+                <DimV x={xf} y1={Y(v[fall.top])} y2={Y(v[fall.low])} label={rMult(fall.by, 1)} title="Largest fall from a top" />
+              </>
+            )}
+            <circle className="dw-dot" cx={x1} cy={Y(last)} r={3} />
+            <Text x={x1 + 9} y={Y(last)} size={13} tone="ink">
+              {rMult(last, 1)}
+            </Text>
+          </>
+        );
+      }}
+    </Drawing>
   );
 }
 
-// ── Årlig R ────────────────────────────────────────────────────────────────
-export function YearBars({ rows, height = 70 }: { rows: YearRow[]; height?: number }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const { w } = useSize(ref);
-  let body = null;
-  if (w > 60 && rows.length) {
-    const pad = { l: 34, r: 8, t: 6, b: 14 };
-    const max = Math.max(1, ...rows.map((r) => Math.abs(r.r)));
-    const bw = (w - pad.l - pad.r) / rows.length;
-    const mid = pad.t + (height - pad.t - pad.b) / 2;
-    const half = (height - pad.t - pad.b) / 2;
-    const every = Math.max(1, Math.ceil(rows.length / Math.max(2, Math.floor(w / 34))));
-    body = (
-      <svg width={w} height={height} role="img" aria-label="Samlet R pr. år">
-        <line x1={pad.l} x2={w - pad.r} y1={mid} y2={mid} stroke={C.faint} />
-        <text x={pad.l - 4} y={pad.t + 7} textAnchor="end" fill={C.faint} fontSize="9">
-          +{max.toFixed(0)}R
-        </text>
-        <text x={pad.l - 4} y={height - pad.b} textAnchor="end" fill={C.faint} fontSize="9">
-          -{max.toFixed(0)}R
-        </text>
-        {rows.map((r, i) => {
-          const hh = (Math.abs(r.r) / max) * half;
-          return (
-            <g key={r.y}>
-              <rect
-                x={pad.l + i * bw + 1.5}
-                y={r.r >= 0 ? mid - hh : mid}
-                width={Math.max(1, bw - 3)}
-                height={Math.max(0.5, hh)}
-                fill={r.r >= 0 ? C.up : C.dn}
-                opacity="0.85"
-              >
-                <title>{`${r.y}: ${r.r >= 0 ? "+" : ""}${r.r.toFixed(1)}R · ${r.n} handler · ${r.winPct.toFixed(0)}% win`}</title>
-              </rect>
-              {i % every === 0 && (
-                <text x={pad.l + i * bw + bw / 2} y={height - 3} textAnchor="middle" fill={C.faint} fontSize="9">
-                  {String(r.y).slice(2)}
-                </text>
-              )}
-            </g>
-          );
-        })}
-      </svg>
-    );
-  }
+// ── R pr. år ───────────────────────────────────────────────────────────────
+/** Fyldt søjle er et år i plus, hul søjle et år i minus */
+export function YearBars({ rows, height = 104 }: { rows: YearRow[]; height?: number }) {
+  if (!rows.length) return null;
   return (
-    <div ref={ref} style={{ height }}>
-      {body}
-    </div>
+    <Drawing height={height} label={`R per year: ${rows.map((r) => `${r.y} ${rMult(r.r, 1)}`).join(", ")}`}>
+      {({ w }) => {
+        const x0 = 44;
+        const x1 = w - 74;
+        const max = Math.max(1, ...rows.map((r) => Math.abs(r.r)));
+        const Y = scale(-max, max, height - 36, 18);
+        const bw = (x1 - x0) / rows.length;
+        const words = bw > 40;
+        const every = Math.max(1, Math.ceil(30 / bw));
+        return (
+          <>
+            {rows.map((r, i) => {
+              const x = x0 + bw * (i + 0.5);
+              const b = Math.min(28, bw * 0.6);
+              return (
+                <g key={r.y}>
+                  <Bar x={x - b / 2} w={b} y0={Y(0)} y={Y(r.r)} title={`${r.y}: ${rMult(r.r, 1)} · ${r.n} trades · ${pct(r.winPct)} won`} />
+                  {words && (
+                    <Text x={x} y={Y(r.r) + (r.r >= 0 ? -9 : 10)} anchor="middle" tone="ink">
+                      {signed(r.r, 0)}
+                    </Text>
+                  )}
+                  {i % every === 0 && (
+                    <Text x={x} y={height - 9} anchor="middle" tone="dim">
+                      {words ? String(r.y) : String(r.y).slice(2)}
+                    </Text>
+                  )}
+                </g>
+              );
+            })}
+            <Line x1={x0} x2={x1} y1={Y(0)} y2={Y(0)} kind="centre" />
+            <Text x={x0 - 7} y={Y(0)} anchor="end" tone="dim">
+              0
+            </Text>
+            <Text x={x1 + 9} y={Y(0)} tone="dim">
+              R per year
+            </Text>
+          </>
+        );
+      }}
+    </Drawing>
+  );
+}
+
+/** Søjle fra en nullinje: fyldt i plus (opad), hul i minus */
+function Bar({ x, w, y0, y, title }: { x: number; w: number; y0: number; y: number; title: string }) {
+  const h = Math.abs(y - y0);
+  if (h < 0.5) return null;
+  const up = y < y0;
+  return (
+    <rect className={up ? "ch-bar" : "ch-bar is-hollow"} x={Math.round(x) + (up ? 0 : 0.5)} y={Math.min(y, y0) + (up ? 0 : 0.5)} width={Math.max(1, Math.round(w) - (up ? 0 : 1))} height={Math.max(1, h - (up ? 0 : 1))}>
+      <title>{title}</title>
+    </rect>
   );
 }
 
 // ── R-fordeling ────────────────────────────────────────────────────────────
-export function RHist({ bins, mean, height = 120 }: { bins: HistBin[]; mean: number; height?: number }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const { w } = useSize(ref);
-  let body = null;
-  if (w > 60 && bins.length) {
-    const pad = { l: 6, r: 6, t: 8, b: 14 };
-    const max = Math.max(1, ...bins.map((b) => b.n));
-    const lo = bins[0].lo;
-    const hi = bins[bins.length - 1].hi;
-    const X = (v: number) => pad.l + ((v - lo) / (hi - lo)) * (w - pad.l - pad.r);
-    const bw = (w - pad.l - pad.r) / bins.length;
-    const H = height - pad.t - pad.b;
-    body = (
-      <svg width={w} height={height} role="img" aria-label="Fordeling af R-multipler">
-        {bins.map((b, i) => {
-          const hh = (b.n / max) * H;
-          const midv = (b.lo + b.hi) / 2;
-          return (
-            <rect key={i} x={pad.l + i * bw + 0.5} y={pad.t + H - hh} width={Math.max(1, bw - 1)} height={hh} fill={midv >= 0 ? C.up : C.dn} opacity="0.8">
-              <title>{`${b.lo.toFixed(1)}R … ${b.hi.toFixed(1)}R: ${b.n} handler`}</title>
-            </rect>
-          );
-        })}
-        <line x1={X(0)} x2={X(0)} y1={pad.t - 4} y2={pad.t + H} stroke={C.faint} />
-        {Number.isFinite(mean) && (
-          <g>
-            <line x1={X(mean)} x2={X(mean)} y1={pad.t - 6} y2={pad.t + H} stroke={C.amber} strokeDasharray="2 2" />
-            <text x={X(mean) + 3} y={pad.t + 2} fill={C.amber} fontSize="9">
-              E[R]
-            </text>
-          </g>
-        )}
-        {[-1, 0, 1].map((v) => (
-          <text key={v} x={X(v)} y={height - 3} textAnchor="middle" fill={C.faint} fontSize="9">
-            {v > 0 ? "+" : ""}
-            {v}R
-          </text>
-        ))}
-      </svg>
-    );
-  }
+/** Hvor mange handler der endte hvor. Midterlinjen er nul, den hvide streg er snittet. */
+export function RHist({ bins, mean, height = 170 }: { bins: HistBin[]; mean: number; height?: number }) {
+  if (!bins.length) return null;
+  const lo = bins[0].lo;
+  const hi = bins[bins.length - 1].hi;
   return (
-    <div ref={ref} style={{ height }}>
-      {body}
-    </div>
-  );
-}
-
-// ── Varighed (bars i handlen) ──────────────────────────────────────────────
-export function HoldBars({ hold, height = 64 }: { hold: number[]; height?: number }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const { w } = useSize(ref);
-  let body = null;
-  const vals = hold.slice(1);
-  if (w > 60 && vals.length) {
-    const pad = { l: 6, r: 6, t: 4, b: 13 };
-    const max = Math.max(1, ...vals);
-    const bw = (w - pad.l - pad.r) / vals.length;
-    const H = height - pad.t - pad.b;
-    body = (
-      <svg width={w} height={height} role="img" aria-label="Antal dage i handlen">
-        {vals.map((n, i) => {
-          const hh = (n / max) * H;
-          return (
-            <g key={i}>
-              <rect x={pad.l + i * bw + 1} y={pad.t + H - hh} width={Math.max(1, bw - 2)} height={hh} fill={C.cyan} opacity="0.75">
-                <title>{`${i + 1} dage: ${n} handler`}</title>
+    <Drawing height={height} label={`Distribution of the result per trade in R. Average ${rMult(mean, 3)}.`}>
+      {({ w }) => {
+        const X = scale(lo, hi, 4, w - 4);
+        const y1 = height - 22;
+        const max = Math.max(1, ...bins.map((b) => b.n));
+        const Y = scale(0, max, y1, 34);
+        const right = X(mean) < w * 0.6;
+        return (
+          <>
+            {bins.map((b) => (
+              <rect key={b.lo} className={cls("ch-bar", (b.lo + b.hi) / 2 < 0 && "is-hollow")} x={X(b.lo) + 1.5} y={Y(b.n) + 0.5} width={Math.max(1, X(b.hi) - X(b.lo) - 2)} height={y1 - Y(b.n)}>
+                <title>{`${rMult(b.lo, 1)} to ${rMult(b.hi, 1)}: ${b.n} trades`}</title>
               </rect>
-              <text x={pad.l + i * bw + bw / 2} y={height - 3} textAnchor="middle" fill={C.faint} fontSize="9">
-                {i + 1}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
-    );
+            ))}
+            <Line x1={0} x2={w} y1={y1} y2={y1} />
+            {Number.isFinite(mean) && (
+              <>
+                <Line x1={X(mean)} x2={X(mean)} y1={8} y2={y1} kind="trade" />
+                <Text x={X(mean) + (right ? 8 : -8)} y={12} size={13} anchor={right ? "start" : "end"} tone="ink" clear>
+                  {`${rMult(mean, 3)} on average`}
+                </Text>
+              </>
+            )}
+            <Line x1={X(0)} x2={X(0)} y1={22} y2={y1} kind="centre" />
+            {ticks(Math.ceil(lo), Math.floor(hi), hi - lo > 8 ? 2 : 1).map((v) => (
+              <g key={v}>
+                <Line x1={X(v)} x2={X(v)} y1={y1} y2={y1 + 4} />
+                <Text x={clamp(X(v), 14, w - 14)} y={height - 8} anchor="middle" tone="dim">
+                  {v ? rMult(v, 0) : "0"}
+                </Text>
+              </g>
+            ))}
+          </>
+        );
+      }}
+    </Drawing>
+  );
+}
+
+// ── Varighed ───────────────────────────────────────────────────────────────
+export function HoldBars({ hold, height = 96 }: { hold: number[]; height?: number }) {
+  const vals = hold.slice(1);
+  if (!vals.length) return null;
+  return (
+    <Drawing height={height} label={`Days in the trade: ${vals.map((n, i) => `${i + 1} days ${n} trades`).join(", ")}`}>
+      {({ w }) => {
+        const bw = w / vals.length;
+        const y1 = height - 20;
+        const Y = scale(0, Math.max(1, ...vals), y1, 18);
+        return (
+          <>
+            {vals.map((n, i) => (
+              <g key={i}>
+                <rect className="ch-bar" x={Math.round(bw * i + bw * 0.2)} y={Y(n)} width={Math.max(1, Math.round(bw * 0.6))} height={y1 - Y(n)}>
+                  <title>{`${i + 1} days: ${n} trades`}</title>
+                </rect>
+                {bw > 24 && n > 0 && (
+                  <Text x={bw * (i + 0.5)} y={Y(n) - 9} anchor="middle">
+                    {String(n)}
+                  </Text>
+                )}
+                <Text x={bw * (i + 0.5)} y={height - 7} anchor="middle" tone="dim">
+                  {String(i + 1)}
+                </Text>
+              </g>
+            ))}
+            <Line x1={0} x2={w} y1={y1} y2={y1} />
+          </>
+        );
+      }}
+    </Drawing>
+  );
+}
+
+// ── Monte Carlo ────────────────────────────────────────────────────────────
+/** Simulerede kontoforløb. Til venstre er pladsen til gulvet og målet målt fra balancen nu, til højre står slutbalancerne. */
+export const FanChart = memo(function FanChart({ mc, balance, tradesPerYear }: { mc: McResult; balance: number; tradesPerYear: number }) {
+  if (!mc.bands.length) return <div className="empty">Too few trades to simulate.</div>;
+  const H = mc.horizon;
+  // Funded-konti simuleres med et uopnåeligt target: skalér efter fordelingen i stedet
+  const hasTarget = mc.passLevel < mc.hardFloor * 1000;
+  let top = mc.passLevel;
+  if (!hasTarget) {
+    top = Math.max(balance * 1.02, mc.hardFloor * 1.12);
+    for (const b of mc.bands) if (b[4] > top) top = b[4];
   }
+  const room = top - mc.hardFloor;
+  const lo = mc.hardFloor - room * 0.05;
+  const hi = top + room * 0.06;
+  const median = mc.bands[H]?.[2] ?? mc.bands[mc.bands.length - 1][2];
   return (
-    <div ref={ref} style={{ height }}>
-      {body}
-    </div>
+    <Drawing className="ch-fan" label={`Simulated account paths. Balance now ${usd(balance, 0)}, floor ${usd(mc.hardFloor, 0)}${hasTarget ? `, target ${usd(mc.passLevel, 0)}` : ""}. Median final balance ${usd(median, 0)}.`}>
+      {({ w, h }) => {
+        const wide = w > 520;
+        const xa = 102;
+        const x0 = xa + (wide ? 88 : 0);
+        const histW = clamp(w * 0.16, 54, 130);
+        const x1 = w - 12 - histW;
+        // På en smal tegning er der ikke plads til "final balance" ved siden af årene. Så står det over søjlerne.
+        const y0 = wide ? 12 : 26;
+        const y1 = h - 26;
+        const X = scale(0, H, x0, x1);
+        const S = scale(lo, hi, y1, y0);
+        const Y = (v: number) => S(clamp(v, lo, hi));
+        // En sti, der er færdig (bestået eller tabt), tegnes ikke videre
+        const paths = (end: boolean) =>
+          mc.paths
+            .filter((p) => (p.end === 1) === end)
+            .map((p) => {
+              let n = H;
+              if (p.end !== 0) while (n > 1 && p.v[n - 1] === p.v[n]) n--;
+              return linePath(Array.from(p.v.slice(0, n + 1), (v, s): [number, number] => [X(s), Y(v)]));
+            })
+            .join("");
+        const band = (a: number, b: number) => `${linePath(mc.bands.map((q, s) => [X(s), Y(q[b])]))}${linePath(mc.bands.map((q, s): [number, number] => [X(s), Y(q[a])]).reverse()).replace("M", "L")}Z`;
+        const nb = 28;
+        const counts = new Array<number>(nb).fill(0);
+        for (const f of mc.finals) counts[clamp(Math.floor(((clamp(f, lo, hi) - lo) / (hi - lo)) * nb), 0, nb - 1)]++;
+        const cmax = Math.max(1, ...counts);
+        const bh = (y1 - y0) / nb;
+        const step = niceStep(hi - lo, Math.max(3, Math.round(h / 60)));
+        const taken = [balance, mc.hardFloor, ...(hasTarget ? [mc.passLevel] : [])].map(Y);
+        // Tallene ved balancen og målet må ikke dække hinanden
+        const levels = spread(taken, 15, 8, y1);
+        const xd = xa + 48;
+        // Kun de tidspunkter, der er plads til. Bagfra, så enden af aksen altid har sit tal.
+        const months = [60, 48, 36, 24, 18, 12, 6, 3].reduce<number[]>((kept, m) => {
+          const at = X((m / 12) * tradesPerYear);
+          return (m / 12) * tradesPerYear > H || (kept.length && X((kept[kept.length - 1] / 12) * tradesPerYear) - at < 40) ? kept : [...kept, m];
+        }, []);
+        return (
+          <>
+            {ticks(lo, hi, step)
+              .filter((v) => taken.every((y) => Math.abs(y - Y(v)) > 14))
+              .map((v) => (
+                <g key={v}>
+                  <Line x1={x0} x2={x1} y1={Y(v)} y2={Y(v)} kind="hair" className="dw-grid" />
+                  <Text x={xa - 8} y={Y(v)} anchor="end" tone="dim">
+                    {usd(v, 0)}
+                  </Text>
+                </g>
+              ))}
+            {months.map((m) => {
+              const s = (m / 12) * tradesPerYear;
+              return (
+                <g key={m}>
+                  <Line x1={X(s)} x2={X(s)} y1={y0} y2={y1} kind="hair" className="dw-grid" />
+                  <Text x={X(s)} y={h - 10} anchor="middle" tone="dim">
+                    {m < 12 ? `${m} mo.` : `${num(m / 12, m % 12 ? 1 : 0)} y`}
+                  </Text>
+                </g>
+              );
+            })}
+            <path className="ch-band" d={band(0, 4)} />
+            <path className="ch-band is-mid" d={band(1, 3)} />
+            <Path d={paths(false)} className="ch-path" />
+            <Path d={paths(true)} className="ch-path is-pass" />
+            <Path d={linePath(mc.bands.map((q, s): [number, number] => [X(s), Y(q[2])]))} kind="trade" />
+            <Line x1={xa} x2={x1} y1={Y(balance)} y2={Y(balance)} kind="thin" />
+            <Line x1={x0} x2={x1} y1={Y(mc.softFloor)} y2={Y(mc.softFloor)} />
+            <Line x1={xa} x2={w} y1={Y(mc.hardFloor)} y2={Y(mc.hardFloor)} kind="trade" />
+            {hasTarget && <Line x1={xa} x2={w} y1={Y(mc.passLevel)} y2={Y(mc.passLevel)} kind="dash" className="is-ink" />}
+            {([[balance, "now"], [mc.hardFloor, "floor"], ...(hasTarget ? [[mc.passLevel, "target"]] : [])] as [number, string][]).map(([v, name], k) => (
+              <Text key={name} x={xa - 8} y={levels[k]} anchor="end" tone="ink">
+                {`${name} ${usd(v, 0)}`}
+              </Text>
+            ))}
+            <Text x={x1 - 6} y={Y(mc.softFloor) - 10} anchor="end" clear>
+              floor + margin
+            </Text>
+            {wide && (
+              <>
+                {hasTarget && mc.passLevel > balance && <DimV x={xd} y1={Y(mc.passLevel)} y2={Y(balance)} label={[usd(mc.passLevel - balance, 0), "to the target"]} />}
+                <DimV x={xd} y1={Y(balance)} y2={Y(mc.hardFloor)} label={[usd(balance - mc.hardFloor, 0), "to the floor"]} below />
+              </>
+            )}
+            <Line x1={x1 + 8} x2={x1 + 8} y1={y0} y2={y1} />
+            {/* Kvadratrods-skala: ellers skjuler den store søjle ved gulvet resten af fordelingen */}
+            {counts.map((c, k) => {
+              if (!c) return null;
+              const mid = lo + ((k + 0.5) / nb) * (hi - lo);
+              return (
+                <rect key={k} className={cls("ch-bar", mid >= (hasTarget ? mc.passLevel : balance) ? "is-ink" : mid <= mc.softFloor + 30 && "is-hollow")} x={x1 + 9.5} y={y1 - (k + 1) * bh + 1} width={Math.max(1, Math.sqrt(c / cmax) * (histW - 4))} height={Math.max(1, bh - 2)}>
+                  <title>{`Around ${usd(mid, 0)}: ${pct((100 * c) / mc.finals.length, 1)} of the paths`}</title>
+                </rect>
+              );
+            })}
+            <Text x={wide ? x1 + 8 + histW / 2 : w - 4} y={wide ? h - 10 : 10} anchor={wide ? "middle" : "end"} tone="dim">
+              final balance
+            </Text>
+          </>
+        );
+      }}
+    </Drawing>
   );
-}
-
-// ── Monte Carlo-vifte med slutfordeling ────────────────────────────────────
-export function FanChart({ mc, balance, tradesPerYear }: { mc: McResult; balance: number; tradesPerYear: number }) {
-  const wrap = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const { w, h } = useSize(wrap);
-
-  useEffect(() => {
-    const cv = canvas.current;
-    if (!cv || w < 80 || h < 80) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    cv.width = Math.round(w * dpr);
-    cv.height = Math.round(h * dpr);
-    const g = cv.getContext("2d");
-    if (!g) return;
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.clearRect(0, 0, w, h);
-    g.font = `10px ${monoFamily()}`;
-    // Tokens fra den side, diagrammet står på
-    const T = (name: string, fb: string) => tokenColor(cv, name, fb);
-    const tUp = T("--up", "#a9c46c");
-    const tDn = T("--dn", "#e5604f");
-    const tWhite = T("--white", "#e8eaed");
-    const tDim = T("--dim", "#8a919c");
-    const tFaint = T("--faint", "#7d8590");
-    const tLine = T("--line", "#1e2228");
-    const tLine2 = T("--line-2", "#343a43");
-
-    const H = mc.horizon;
-    if (!mc.bands.length) {
-      g.fillStyle = tDim;
-      g.fillText("For få handler til simulering", 12, 20);
-      return;
-    }
-    const pad = { l: 46, r: 6, t: 10, b: 18 };
-    const histW = Math.min(120, Math.max(60, w * 0.18));
-    const x0 = pad.l;
-    const x1 = w - pad.r - histW - 8;
-    const y0 = pad.t;
-    const y1 = h - pad.b;
-    // Funded-konti simuleres med et uopnåeligt target: skalér efter fordelingen i stedet
-    const hasTarget = mc.passLevel < mc.hardFloor * 1000;
-    let top = mc.passLevel;
-    if (!hasTarget) {
-      top = Math.max(balance * 1.02, mc.hardFloor * 1.12);
-      for (const b of mc.bands) if (b[4] > top) top = b[4];
-    }
-    const lo = mc.hardFloor - (top - mc.hardFloor) * 0.04;
-    const hi = top + (top - mc.hardFloor) * 0.05;
-    const X = (s: number) => x0 + (s / H) * (x1 - x0);
-    const Y = (v: number) => y0 + (1 - (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * (y1 - y0);
-
-    // Gitter
-    g.strokeStyle = tLine;
-    g.lineWidth = 1;
-    g.fillStyle = tFaint;
-    g.textAlign = "right";
-    const step = (top - mc.hardFloor) / 6;
-    for (let v = mc.hardFloor; v <= top + 1; v += step) {
-      g.beginPath();
-      g.moveTo(x0, Math.round(Y(v)) + 0.5);
-      g.lineTo(x1, Math.round(Y(v)) + 0.5);
-      g.stroke();
-      g.fillText(`$${Math.round(v).toLocaleString("en-US")}`, x0 - 4, Y(v) + 3);
-    }
-    g.textAlign = "center";
-    const months = [3, 6, 12, 18, 24, 36, 48, 60];
-    for (const m of months) {
-      const s = (m / 12) * tradesPerYear;
-      if (s > H) break;
-      g.beginPath();
-      g.moveTo(Math.round(X(s)) + 0.5, y0);
-      g.lineTo(Math.round(X(s)) + 0.5, y1);
-      g.stroke();
-      g.fillText(m < 12 ? `${m} md` : `${m / 12} år`, X(s), h - 5);
-    }
-
-    // Stier
-    g.lineWidth = 1;
-    for (const p of mc.paths) {
-      g.strokeStyle = p.end === 1 ? withAlpha(tUp, 0.3) : p.end === -1 ? withAlpha(tDn, 0.26) : withAlpha(tFaint, 0.22);
-      g.beginPath();
-      let prev = NaN;
-      for (let s = 0; s <= H; s++) {
-        const v = p.v[s];
-        if (s === 0) g.moveTo(X(0), Y(v));
-        else {
-          g.lineTo(X(s), Y(v));
-          // stop når stien er absorberet (pass / død)
-          if (p.end !== 0 && v === prev && s > 1 && p.v[Math.min(H, s + 1)] === v) break;
-        }
-        prev = v;
-      }
-      g.stroke();
-    }
-
-    // Kvantilbånd
-    const band = (a: number, b: number, fill: string) => {
-      g.beginPath();
-      for (let s = 0; s <= H; s++) g.lineTo(X(s), Y(mc.bands[s][a]));
-      for (let s = H; s >= 0; s--) g.lineTo(X(s), Y(mc.bands[s][b]));
-      g.closePath();
-      g.fillStyle = fill;
-      g.fill();
-    };
-    band(0, 4, withAlpha(tWhite, 0.05));
-    band(1, 3, withAlpha(tWhite, 0.1));
-    g.strokeStyle = tWhite;
-    g.lineWidth = 1.4;
-    g.beginPath();
-    for (let s = 0; s <= H; s++) g.lineTo(X(s), Y(mc.bands[s][2]));
-    g.stroke();
-
-    // Niveauer
-    const level = (v: number, col: string, label: string, dash: number[]) => {
-      g.strokeStyle = col;
-      g.setLineDash(dash);
-      g.lineWidth = 1;
-      g.beginPath();
-      g.moveTo(x0, Math.round(Y(v)) + 0.5);
-      g.lineTo(x1, Math.round(Y(v)) + 0.5);
-      g.stroke();
-      g.setLineDash([]);
-      g.fillStyle = col;
-      g.textAlign = "left";
-      g.fillText(label, x0 + 4, Y(v) - 3);
-    };
-    if (hasTarget) level(mc.passLevel, tUp, "TARGET", [4, 3]);
-    level(mc.softFloor, tDn, "GULV + MARGIN", [4, 3]);
-    level(balance, tWhite, `NU $${Math.round(balance).toLocaleString("en-US")}`, [1, 3]);
-
-    // Slutfordeling
-    const hx0 = x1 + 8;
-    const hx1 = w - pad.r;
-    const nb = 28;
-    const counts = new Array(nb).fill(0) as number[];
-    for (const f of mc.finals) {
-      const k = Math.min(nb - 1, Math.max(0, Math.floor(((Math.min(hi, Math.max(lo, f)) - lo) / (hi - lo)) * nb)));
-      counts[k]++;
-    }
-    const cmax = Math.max(1, ...counts);
-    const bh = (y1 - y0) / nb;
-    for (let k = 0; k < nb; k++) {
-      const vMid = lo + ((k + 0.5) / nb) * (hi - lo);
-      // Kvadratrods-skala: ellers skjuler den store søjle ved gulvet resten af fordelingen
-      const len = Math.sqrt(counts[k] / cmax) * (hx1 - hx0);
-      g.fillStyle = vMid >= (hasTarget ? mc.passLevel : balance) ? withAlpha(tUp, 0.85) : vMid <= mc.softFloor + 30 ? withAlpha(tDn, 0.85) : withAlpha(tDim, 0.75);
-      g.fillRect(hx0, y1 - (k + 1) * bh + 0.5, Math.max(counts[k] ? 1 : 0, len), Math.max(1, bh - 1));
-    }
-    g.strokeStyle = tLine2;
-    g.beginPath();
-    g.moveTo(hx0 - 0.5, y0);
-    g.lineTo(hx0 - 0.5, y1);
-    g.stroke();
-    g.fillStyle = tFaint;
-    g.textAlign = "center";
-    g.fillText("slutbalance", (hx0 + hx1) / 2, h - 5);
-  }, [mc, balance, tradesPerYear, w, h]);
-
-  return (
-    <div ref={wrap} style={{ position: "relative", width: "100%", height: "100%", minHeight: 240 }}>
-      <canvas ref={canvas} className="cv" style={{ position: "absolute", inset: 0 }} role="img" aria-label="Monte Carlo-simulering af kontoforløb" />
-    </div>
-  );
-}
+});

@@ -67,9 +67,9 @@ struct EqRow: Decodable, Sendable, Identifiable, Hashable {
     /// Korte beskrivende mærker, højst to. Ikke signaler.
     var tags: [String] {
         var t: [String] = []
-        if let p = pos52 { if p >= 98 { t.append("52W HIGH") } else if p <= 2 { t.append("52W LOW") } }
-        if let r = rsi14 { if r >= 70 { t.append("RSI HIGH") } else if r <= 30 { t.append("RSI LOW") } }
-        if let v = relVol, v >= 2 { t.append("VOL \(Fmt.number(v, digits: 1))×") }
+        if let p = pos52 { if p >= 98 { t.append("52-week high") } else if p <= 2 { t.append("52-week low") } }
+        if let r = rsi14 { if r >= 70 { t.append("RSI high") } else if r <= 30 { t.append("RSI low") } }
+        if let v = relVol, v >= 2 { t.append("volume \(Fmt.number(v, digits: 1))×") }
         return Array(t.prefix(2))
     }
 }

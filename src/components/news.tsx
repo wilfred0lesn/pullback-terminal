@@ -13,7 +13,7 @@ import { politeFetch } from "@/lib/politeFetch";
 
 const REFRESH_MS = 150 * 1000;
 
-export function NewsPanel(props: { mine: string[]; className?: string; id?: string; fk?: string }) {
+export function NewsPanel(props: { mine: string[]; className?: string; id?: string }) {
   const [news, setNews] = useState<NewsData | null>(null);
   const [failed, setFailed] = useState(false);
   const [src, setSrc] = useState("ALLE");
@@ -55,33 +55,33 @@ export function NewsPanel(props: { mine: string[]; className?: string; id?: stri
   return (
     <Panel
       id={props.id}
-      title="NYHEDER"
-      meta={news ? `${items.length} overskrifter · hentet ${stamp(news.asof).slice(-5)}` : "henter…"}
-      fk={props.fk}
+      title="News"
+      meta={news ? `${items.length} headlines · loaded ${stamp(news.asof).slice(-5)}` : "loading…"}
+     
       className={props.className ?? "col-7"}
       bodyClass="flush newsb"
     >
       <div className="news-bar">
-        <span className="seg" role="group" aria-label="Kilde">
+        <span className="seg" role="group" aria-label="Source">
           {["ALLE", ...NEWS_IDS].map((s) => (
             <button key={s} type="button" className={cls(src === s && "on")} aria-pressed={src === s} onClick={() => setSrc(s)}>
-              {s}
+              {s === "ALLE" ? "All" : s}
             </button>
           ))}
         </span>
-        <span className="seg" role="group" aria-label="Emne">
+        <span className="seg" role="group" aria-label="Topic">
           <button type="button" className={cls(!onlyFx && "on")} aria-pressed={!onlyFx} onClick={() => setOnlyFx(false)}>
-            ALT
+            All
           </button>
           <button type="button" className={cls(onlyFx && "on")} aria-pressed={onlyFx} onClick={() => setOnlyFx(true)}>
-            KUN VALUTA
+            Currencies only
           </button>
         </span>
       </div>
       {!news ? (
-        <div className="empty">{failed ? "Kunne ikke hente nyheder. Prøver igen om lidt." : "Henter overskrifter…"}</div>
+        <div className="empty">{failed ? "Could not load the news. Trying again shortly." : "Loading headlines…"}</div>
       ) : items.length === 0 ? (
-        <div className="empty">Ingen overskrifter med det filter.</div>
+        <div className="empty">No headlines with that filter.</div>
       ) : (
         <ul className="news">
           {items.map((x) => {
@@ -91,7 +91,7 @@ export function NewsPanel(props: { mine: string[]; className?: string; id?: stri
               <li key={x.url} className={cls(hot && "mine")}>
                 <span className="ts">{d === today ? dkTime(x.t) : `${day(d).slice(0, 3)} ${dkTime(x.t)}`}</span>
                 <span className={cls("src", `s-${x.src.toLowerCase()}`)}>{x.src}</span>
-                <a href={x.url} target="_blank" rel="noopener noreferrer" title="Åbn hos kilden i en ny fane">
+                <a href={x.url} target="_blank" rel="noopener noreferrer" title="Open at the source in a new tab">
                   {x.title}
                 </a>
                 <span className="tags">
@@ -106,7 +106,7 @@ export function NewsPanel(props: { mine: string[]; className?: string; id?: stri
           })}
         </ul>
       )}
-      {news && news.failed.length > 0 && <div className="note" style={{ margin: "4px 10px" }}>Svarede ikke sidst: {news.failed.join(", ")}.</div>}
+      {news && news.failed.length > 0 && <div className="note" >Did not answer last time: {news.failed.join(", ")}.</div>}
     </Panel>
   );
 }
@@ -118,7 +118,7 @@ export function TvPanel(props: { className?: string; id?: string; storeKey?: str
   const [bad, setBad] = useState(false);
   const known = TV_CHANNELS.find((c) => c.id === ch);
   const url = tvEmbedUrl(ch);
-  const name = known?.name ?? "Egen kanal";
+  const name = known?.name ?? "Own channel";
   const pick = (id: string) => {
     setCh(id);
     setBad(false);
@@ -131,18 +131,18 @@ export function TvPanel(props: { className?: string; id?: string; storeKey?: str
     } else setBad(true);
   };
   return (
-    <Panel id={props.id} title="LIVE-TV" meta={name} className={props.className ?? "col-5"} bodyClass="flush tv">
+    <Panel id={props.id} title="Live TV" meta={name} className={props.className ?? "col-5"} bodyClass="flush tv">
       <div className="news-bar">
-        <span className="seg" role="group" aria-label="Kanal">
+        <span className="seg" role="group" aria-label="Channel">
           {TV_CHANNELS.map((c) => (
             <button key={c.id} type="button" className={cls(ch === c.id && "on")} aria-pressed={ch === c.id} onClick={() => pick(c.id)}>
-              {c.name.toUpperCase()}
+              {c.name}
             </button>
           ))}
         </span>
         {playing && (
           <button type="button" className="btn sm" onClick={() => setPlaying(false)}>
-            ■ STOP
+            Stop
           </button>
         )}
       </div>
@@ -160,9 +160,9 @@ export function TvPanel(props: { className?: string; id?: string; storeKey?: str
         ) : (
           <div className="tv-poster">
             <button type="button" className="btn pri" disabled={!url} onClick={() => setPlaying(true)}>
-              ▶ START {name.toUpperCase()}
+              Start {name}
             </button>
-            <span className="dim">Afspilles via YouTube. Der hentes intet derfra, før du trykker start. Lyden er slået fra, til du selv slår den til.</span>
+            <span className="dim">Played through YouTube. Nothing is loaded from there until you press start. The sound is off until you turn it on yourself.</span>
           </div>
         )}
       </div>
@@ -180,15 +180,15 @@ export function TvPanel(props: { className?: string; id?: string; storeKey?: str
             setCustom(e.target.value);
             setBad(false);
           }}
-          placeholder="Anden udsendelse: indsæt et YouTube-link"
-          aria-label="YouTube-link"
+          placeholder="Another broadcast: paste a YouTube link"
+          aria-label="YouTube link"
           spellCheck={false}
         />
         <button type="submit" className="btn sm" disabled={!custom.trim()}>
-          VIS
+          Show
         </button>
       </form>
-      {bad && <div className="err" style={{ margin: "0 10px 6px" }}>Det ligner ikke et YouTube-link.</div>}
+      {bad && <div className="err">That does not look like a YouTube link.</div>}
     </Panel>
   );
 }

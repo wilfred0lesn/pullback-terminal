@@ -26,7 +26,7 @@ struct TradeChartPanel: View {
                 HStack(spacing: 12) {
                     Text("The candles could not be loaded. \(p)").qsText(13, .medium).foregroundStyle(QS.amber).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
-                    Button("Try again") { Task { await load() } }.buttonStyle(EdgeStyle())
+                    Button("Try again") { Task { await model.loadCandles() } }.buttonStyle(EdgeStyle())
                 }
                 .padding(14)
             } else if model.desk.market.fetchedAt == nil {
@@ -36,17 +36,9 @@ struct TradeChartPanel: View {
             }
             missing
         }
-        // Nye tal på serveren eller et kvarter gammelt: kurserne hentes igen, så længe diagrammet er fremme
-        .task(id: dashboard.freshness.value?.lastRefreshOkAt) {
-            while !Task.isCancelled {
-                await load()
-                try? await Task.sleep(for: .seconds(300))
-            }
-        }
+        .keepsCandles(model)
         .onChange(of: model.selectedAccountId) { picked = nil }
     }
-
-    private func load() async { await model.desk.loadChart(day: dashboard.freshness.value?.lastClosed) }
 
     private func menu(_ subjects: [ChartSubject], _ chosen: ChartSubject) -> some View {
         Menu {
@@ -113,6 +105,22 @@ struct TradeChartPanel: View {
             }
         } else if dashboard.accounts.value == nil {
             Missing("Account", dashboard.accounts).padding([.horizontal, .bottom], 14)
+        }
+    }
+}
+
+extension AppModel {
+    func loadCandles() async { await desk.loadChart(day: dashboard?.freshness.value?.lastClosed) }
+}
+
+extension View {
+    /// Nye tal på serveren eller et kvarter gammelt: kurserne hentes igen, så længe skærmen er fremme
+    func keepsCandles(_ model: AppModel) -> some View {
+        task(id: model.dashboard?.freshness.value?.lastRefreshOkAt) {
+            while !Task.isCancelled {
+                await model.loadCandles()
+                try? await Task.sleep(for: .seconds(300))
+            }
         }
     }
 }

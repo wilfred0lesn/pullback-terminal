@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { timingSafeEqual } from "node:crypto";
+import { runTrend } from "@/lib/crypto/trend-server";
 import { runEquityRefresh } from "@/lib/equity/refresh";
 import { notifyMt5 } from "@/lib/push";
 import { runRefresh } from "@/lib/refresh";
@@ -25,9 +26,14 @@ export async function GET(req: NextRequest) {
     const r = await notifyMt5();
     return NextResponse.json(r, { status: r.ok ? 200 : 500 });
   }
+  // trend-*: papirhandel i krypto efter UTC-døgnets luk. trend-2 er dagens andet og sidste forsøg
+  if (slot.startsWith("trend")) {
+    const r = await runTrend(slot === "trend-2");
+    return NextResponse.json(r, { status: r.ok ? 200 : 500 });
+  }
   // 21:07 UTC ligger før 17:00 New York om vinteren: spring FX-kørslen over (22:07 UTC tager den)
   if (skipBeforeNyClose(slot, Date.now())) {
-    return NextResponse.json({ ok: true, skipped: "før 17:00 New York" });
+    return NextResponse.json({ ok: true, skipped: "before 17:00 New York" });
   }
   const result = slot.startsWith("aktier") ? await runEquityRefresh() : await runRefresh();
   // Morgenkørslen rydder login-forsøg ældre end et døgn op. Må aldrig vælte cron-jobbet.

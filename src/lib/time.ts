@@ -143,11 +143,11 @@ export function sessionClock(nowMs: number): SessionClock {
 // til 112.608, mens timebaren lå på 112.525–112.566 — ca. 5–8 pip dyrere, halvdelen af gevinsten.
 // Swap trækkes kl. 17:00 NY (FTMO-servertid 00:00), så en lukning lige efter koster også en ekstra nat.
 
-const DK_FMT = new Intl.DateTimeFormat("da-DK", { timeZone: "Europe/Copenhagen", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const DK_FMT = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Copenhagen", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
-/** Klokkeslæt i dansk tid (HH.MM) — brugerne sidder i Danmark, MT5 viser servertid. */
+/** Klokkeslæt i dansk tid (HH:MM) — brugerne sidder i Danmark, MT5 viser servertid. */
 export function dkClock(ms: number): string {
-  return DK_FMT.format(new Date(ms)).replace(":", ".");
+  return DK_FMT.format(new Date(ms));
 }
 
 export interface ExecWindow {
@@ -176,7 +176,7 @@ export function execWindow(ms: number): ExecWindow {
 /** Kort råd til at lukke/åbne i MT5 nu, eller null når tidspunktet er fint. */
 export function execAdvice(ms: number): string | null {
   const w = execWindow(ms);
-  if (w.rollover) return `Rollover-timen (kl. ${w.closeDk}–${w.reopenDk} dansk tid): spreadet er bredt. Vent til efter kl. ${w.reopenDk}.`;
-  if (w.preClose) return `Dagen lukker kl. ${w.closeDk} dansk tid. Handl før da, ellers efter kl. ${w.reopenDk} — ikke i rollover-timen.`;
+  if (w.rollover) return `Rollover hour (${w.closeDk}–${w.reopenDk} Copenhagen time): the spread is wide. Wait until after ${w.reopenDk}.`;
+  if (w.preClose) return `The day closes at ${w.closeDk} Copenhagen time. Trade before then, or after ${w.reopenDk}, not during the rollover hour.`;
   return null;
 }

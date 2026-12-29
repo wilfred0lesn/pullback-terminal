@@ -3,8 +3,8 @@
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { buildReport, classifyInput, dkTime, EMPTY, fifoCsv, logCsv, mergeStates, readState, symbol, yearCsv, type Row, type TaxState } from "@/lib/crypto/tax";
 import { syncAll } from "@/lib/crypto/tax-sync";
-import { cls } from "@/lib/format";
-import { Cell, Pick } from "../timeluck/bits";
+import { cls, day, dayYear, tone } from "@/lib/format";
+import { Area, Pick, Tal } from "../timeluck/bits";
 
 // ── Lager: kun i denne browser (localStorage). Ingen database. ──────────────
 const KEY = "crypto-tax-v1";
@@ -54,23 +54,26 @@ function download(name: string, body: string, type = "text/csv;charset=utf-8") {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-const kr = (x: number | null, d = 0) => (x === null ? "mangler" : `${x < 0 ? "−" : ""}${Math.abs(x).toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d })} kr.`);
+const kr = (x: number | null, d = 0) => (x === null ? "missing" : `${x < 0 ? "−" : ""}${Math.abs(x).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })} DKK`);
+/** Dansk tid, fx "20 Dec 2026 20:15" */
+const when = (t: number) => `${dayYear(dkTime(t).slice(0, 10))} ${dkTime(t).slice(11, 16)}`;
+/** I tabellen står året allerede i overskriften */
+const shortWhen = (t: number) => `${day(dkTime(t).slice(0, 10), false)} ${dkTime(t).slice(11, 16)}`;
 const short = (a: string) => `${a.slice(0, 5)}…${a.slice(-4)}`;
-const tone = (x: number | null) => (x === null || Math.abs(x) < 0.5 ? undefined : x > 0 ? "tl-pass" : "tl-dead");
 
 function what(r: Row): string {
   const e = r.e;
   if (!e) return "";
-  if (e.kind === "perp") return `${e.side > 0 ? "Køb" : "Salg"} ${e.sz} ${e.coin}-perp`;
+  if (e.kind === "perp") return `${e.side > 0 ? "Buy" : "Sell"} ${e.sz} ${e.coin} perp`;
   if (e.kind === "funding") return `Funding ${e.coin}`;
-  const side = (l: { a: string; q: number }[]) => l.map((x) => `${x.q.toLocaleString("da-DK", { maximumSignificantDigits: 6 })} ${symbol(x.a)}`).join(" + ");
-  return e.kind === "swap" ? `${side(e.out)} → ${side(e.in)}` : side([...e.out, ...e.in]) || "Gebyr";
+  const side = (l: { a: string; q: number }[]) => l.map((x) => `${x.q.toLocaleString("en-US", { maximumSignificantDigits: 6 })} ${symbol(x.a)}`).join(" + ");
+  return e.kind === "swap" ? `${side(e.out)} → ${side(e.in)}` : side([...e.out, ...e.in]) || "Fee";
 }
 const TYPE: Record<string, string> = {
-  SWAP: "Bytte",
-  PERP_OPEN: "Perp åbnet",
-  PERP_CLOSE: "Perp lukket",
-  PERP_LIQUIDATION: "Likvideret",
+  SWAP: "Swap",
+  PERP_OPEN: "Perp opened",
+  PERP_CLOSE: "Perp closed",
+  PERP_LIQUIDATION: "Liquidated",
 };
 
 interface Provider {
@@ -93,33 +96,33 @@ export function TaxPanel() {
   const file = useRef<HTMLInputElement>(null);
   const sum = r.sum(year);
   const real = r.rows.filter((x) => TYPE[x.type]);
-  const latest = real.slice(-12).reverse();
+  const latest = real.filter((x) => x.year === year).slice(-12).reverse();
 
   const put = (next: TaxState) => {
-    if (!save(next)) setMsg("Browseren kunne ikke gemme loggen (lageret er fuldt?). Hent en backup, før du lukker siden.");
+    if (!save(next)) setMsg("The browser could not save the log (is its storage full?). Save a backup before you close the page.");
   };
   const addAddress = (raw: string) => {
     const c = classifyInput(raw);
     setInput("");
-    if (c.kind === "secret") return setMsg("STOP: Det ligner en seed phrase eller en privat nøgle. Den er IKKE gemt. Indsæt kun din offentlige adresse, og overvej at flytte dine penge, hvis du har delt den et sted.");
-    if (c.kind === "bad") return setMsg("Det er ikke en gyldig adresse. Brug en Solana-adresse eller en 0x-adresse.");
-    if (s.addrs.some((x) => x.a === c.address)) return setMsg("Adressen er allerede med.");
+    if (c.kind === "secret") return setMsg("STOP: This looks like a seed phrase or a private key. It was NOT saved. Paste only your public address, and consider moving your money if you have shared it anywhere.");
+    if (c.kind === "bad") return setMsg("This is not a valid address. Use a Solana address or a 0x address.");
+    if (s.addrs.some((x) => x.a === c.address)) return setMsg("The address is already added.");
     put({ ...s, addrs: [...s.addrs, { a: c.address, k: c.kind }] });
-    setMsg(c.kind === "sol" ? "Solana-adresse tilføjet. Tryk HENT HANDLER." : "0x-adresse tilføjet (perps på Hyperliquid). Tryk HENT HANDLER.");
+    setMsg(c.kind === "sol" ? "Solana address added. Press Load trades." : "0x address added (perps on Hyperliquid). Press Load trades.");
   };
   const fromPhantom = async () => {
     const w = window as unknown as { phantom?: { solana?: Provider; ethereum?: EvmProvider } };
-    if (!w.phantom?.solana) return setMsg("Phantom blev ikke fundet i denne browser. Kopiér adressen fra Phantom og indsæt den i stedet.");
+    if (!w.phantom?.solana) return setMsg("Phantom was not found in this browser. Copy the address from Phantom and paste it instead.");
     try {
       addAddress((await w.phantom.solana.connect()).publicKey.toString());
       const evm = (await w.phantom.ethereum?.request({ method: "eth_requestAccounts" }).catch(() => null)) as string[] | null;
       if (evm?.[0]) addAddress(evm[0]);
     } catch {
-      setMsg("Phantom afviste forbindelsen.");
+      setMsg("Phantom refused the connection.");
     }
   };
   const remove = (a: string) => {
-    if (!window.confirm(`Fjern ${short(a)} og alle dens handler fra loggen?`)) return;
+    if (!window.confirm(`Remove ${short(a)} and all its trades from the log?`)) return;
     put({ ...s, addrs: s.addrs.filter((x) => x.a !== a), entries: s.entries.filter((e) => e.addr !== a), scans: Object.fromEntries(Object.entries(s.scans).filter(([k]) => k !== a)), cut: s.cut.filter((x) => x !== a) });
   };
   const sync = async () => {
@@ -127,12 +130,12 @@ export function TaxPanel() {
     const ac = new AbortController();
     stop.current = ac;
     setMsg("");
-    setBusy("Starter");
+    setBusy("Starting");
     try {
       await syncAll(load(), { step: setBusy, save: put, signal: ac.signal });
       setNow(Date.now());
     } catch (e) {
-      setMsg(ac.signal.aborted ? "Stoppet. Det hentede er gemt, og næste gang fortsætter den." : `Hentningen stoppede: ${(e as Error).message}. Det hentede er gemt; prøv igen om lidt.`);
+      setMsg(ac.signal.aborted ? "Stopped. What was loaded is saved, and it continues from there next time." : `Loading stopped: ${(e as Error).message}. What was loaded is saved. Try again shortly.`);
     } finally {
       setBusy("");
       stop.current = null;
@@ -141,110 +144,107 @@ export function TaxPanel() {
   const restore = async (f: File | undefined) => {
     if (!f) return;
     const b = f.size < 20_000_000 ? readState(await f.text()) : null;
-    if (!b) return setMsg("Filen er ikke en backup fra skatteloggen.");
+    if (!b) return setMsg("The file is not a backup from the tax log.");
     put(mergeStates(load(), b));
-    setMsg(`Backup indlæst: ${b.entries.length} hændelser flettet ind.`);
+    setMsg(`Backup loaded: ${b.entries.length} events merged in.`);
   };
   const cut = s.addrs.some((a) => s.cut.includes(a.a));
-  const base = `skat-krypto-${year}`;
+  const base = `crypto-tax-${year}`;
 
   return (
-    <section className="bl-dom tx" aria-label="Skattelog for ægte handler">
-      <h2>SKAT · ÆGTE HANDLER</h2>
-      <p className="bl-note">
-        Kun dine rigtige handler fra Phantom: bytte på Solana og perps på Hyperliquid. Papirhandlerne og robotterne kommer ikke med. Loggen gemmes kun i denne browser, og intet bliver sendt til en database.
+    <Area title="Tax" aside="real trades" className="col-7 ct-tax" label="Tax log for real trades">
+      <p className="note">
+        Only your real trades from Phantom: swaps on Solana and perps on Hyperliquid. Paper trades and the robots are not included. The log is saved only in this browser, and nothing is sent to a database.
       </p>
 
       <form
-        className="tx-add"
+        className="ct-add"
         onSubmit={(e) => {
           e.preventDefault();
           addAddress(input);
         }}
       >
-        <label htmlFor="tx-addr">Offentlig adresse (Solana eller 0x)</label>
-        <div className="bl-actions">
-          <input id="tx-addr" className="tx-input" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Indsæt adresse" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} />
-          <button type="submit" className="btn" disabled={!input.trim()}>TILFØJ</button>
-          <button type="button" className="btn" onClick={() => void fromPhantom()}>HENT FRA PHANTOM</button>
+        <label htmlFor="tx-addr">Public address (Solana or 0x)</label>
+        <div className="tools">
+          <input id="tx-addr" className="inp" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Paste address" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} />
+          <button type="submit" className="btn" disabled={!input.trim()}>Add</button>
+          <button type="button" className="btn" onClick={() => void fromPhantom()}>Get from Phantom</button>
         </div>
       </form>
       {s.addrs.length > 0 && (
-        <ul className="tx-addrs">
+        <ul className="ct-addrs">
           {s.addrs.map((a) => (
             <li key={a.a}>
               <span>{a.k === "sol" ? "Solana" : "Hyperliquid"}</span>
               <code title={a.a}>{short(a.a)}</code>
-              <button type="button" className="btn sm" onClick={() => remove(a.a)} aria-label={`Fjern ${a.a}`}>FJERN</button>
+              <button type="button" className="btn sm" onClick={() => remove(a.a)} aria-label={`Remove ${a.a}`}>Remove</button>
             </li>
           ))}
         </ul>
       )}
-      <p className="bl-note tx-warn">Skriv aldrig din seed phrase eller private nøgle her. Siden skal kun bruge den offentlige adresse og kan ikke handle eller flytte penge.</p>
+      <p className="ct-warn">Never type your seed phrase or private key here. The page only needs the public address and cannot trade or move money.</p>
 
-      <div className="bl-actions">
-        <button type="button" className="btn bl-go" onClick={() => void sync()} disabled={!s.addrs.length}>{busy ? "STOP" : "HENT HANDLER"}</button>
-        <span role="status" className="tx-status">{busy || (s.syncedAt ? `Senest hentet ${dkTime(s.syncedAt).slice(0, 16)}` : "")}</span>
+      <div className="tools">
+        <button type="button" className="btn pri" onClick={() => void sync()} disabled={!s.addrs.length}>{busy ? "Stop" : "Load trades"}</button>
+        <span role="status" className="note">{busy || (s.syncedAt ? `Last loaded ${when(s.syncedAt)}` : "")}</span>
       </div>
-      {msg && <p className={cls("bl-note", msg.startsWith("STOP") && "tx-alert")} role="alert">{msg}</p>}
+      {msg && <p className={cls("ct-msg", msg.startsWith("STOP") && "is-stop")} role="alert">{msg}</p>}
 
-      {r.years.length > 1 && <Pick<number> label="Indkomstår" value={year} options={r.years.slice(0, 6).map((y) => [y, String(y)])} onChange={setYear} />}
-      <div className="bl-cells">
-        <Cell k="RUBRIK 20 · GEVINST" v={kr(sum.gains)} s="tokens, kun gevinster" c={tone(sum.gains)} />
-        <Cell k="RUBRIK 58 · TAB" v={kr(sum.losses)} s="tokens, kun tab" c={sum.losses > 0.5 ? "tl-dead" : undefined} />
-        <Cell k="RUBRIK 346 ELLER 434" v={kr(sum.fc)} s={sum.running ? "perps og USDC, året kører" : "perps og USDC, netto"} c={tone(sum.fc)} />
-        <Cell k="SKAL GENNEMGÅS" v={String(sum.review)} s={sum.unknown ? `${sum.unknown} salg uden købspris` : `${sum.trades} handler i ${year}`} c={sum.review ? "tl-dead" : undefined} />
+      {r.years.length > 1 && <Pick<number> label="Income year (indkomstår)" value={year} options={r.years.slice(0, 6).map((y) => [y, String(y)])} onChange={setYear} />}
+      <div className="tal-row ct-in">
+        <Tal k="Gains, box 20 (rubrik 20)" v={kr(sum.gains)} s="tokens, gains only" />
+        <Tal k="Losses, box 58 (rubrik 58)" v={kr(sum.losses)} s="tokens, losses only" />
+        <Tal k="Box 346 or 434 (rubrik 346/434)" v={kr(sum.fc)} s={sum.running ? "perps and USDC, year still running" : "perps and USDC, net"} />
+        <Tal k="Needs review" v={String(sum.review)} s={sum.unknown ? `${sum.unknown} ${sum.unknown === 1 ? "sale" : "sales"} without a cost price` : `${sum.trades} ${sum.trades === 1 ? "trade" : "trades"} in ${year}`} />
       </div>
 
-      <div className="bl-actions">
-        <button type="button" className="btn" disabled={!s.entries.length} onClick={() => download(`${base}-handelslog.csv`, logCsv(r, year))}>HENT HANDELSLOG (CSV)</button>
-        <button type="button" className="btn" disabled={!s.entries.length} onClick={() => download(`${base}-aarsoversigt.csv`, yearCsv(r, year, Date.now(), cut))}>HENT ÅRSOVERSIGT (CSV)</button>
-        <button type="button" className="btn" disabled={!r.matches.length} onClick={() => download(`${base}-fifo.csv`, fifoCsv(r, year))}>HENT FIFO (CSV)</button>
+      <div className="tools">
+        <button type="button" className="btn" disabled={!s.entries.length} onClick={() => download(`${base}-trade-log.csv`, logCsv(r, year))}>Download trade log (CSV)</button>
+        <button type="button" className="btn" disabled={!s.entries.length} onClick={() => download(`${base}-year-summary.csv`, yearCsv(r, year, Date.now(), cut))}>Download year summary (CSV)</button>
+        <button type="button" className="btn" disabled={!r.matches.length} onClick={() => download(`${base}-fifo.csv`, fifoCsv(r, year))}>Download FIFO (CSV)</button>
       </div>
 
       {latest.length ? (
-        <div className="tx-wrap">
-          <table className="tx-table">
-            <caption>Seneste ægte handler</caption>
-            <thead>
-              <tr><th>Tid</th><th>Handel</th><th>Værdi</th><th>Resultat</th></tr>
-            </thead>
-            <tbody>
-              {latest.map((x) => (
-                <tr key={x.id} className={cls(x.review && "tx-review")}>
-                  <td>{dkTime(x.t).slice(2, 16)}</td>
-                  <td><b>{TYPE[x.type]}</b> {what(x)}{x.review && <em title={x.notes.join(". ")}> · gennemgå</em>}</td>
-                  <td>{kr(x.dkk)}</td>
-                  <td className={cls("v", x.type === "PERP_OPEN" ? undefined : tone(x.pnlDkk))}>{x.type === "PERP_OPEN" ? "–" : x.pnlDkk === null ? "mangler" : kr(x.pnlDkk, 2)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <table className="tbl static ct-in ct-real">
+          <caption>Latest real trades in {year}</caption>
+          <thead>
+            <tr><th>Time</th><th className="l">Trade</th><th>Value</th><th>Result</th></tr>
+          </thead>
+          <tbody>
+            {latest.map((x) => (
+              <tr key={x.id}>
+                <td>{shortWhen(x.t)}</td>
+                <td className="l ct-what"><b className="white">{TYPE[x.type]}</b> {what(x)}{x.review && <em className="chip">review</em>}{x.review && x.notes.length > 0 && <small>{x.notes.join(". ")}</small>}</td>
+                <td data-k="Value">{kr(x.dkk)}</td>
+                <td data-k="Result" className={x.type === "PERP_OPEN" || x.pnlDkk === null ? undefined : tone(x.pnlDkk)}>{x.type === "PERP_OPEN" ? "–" : x.pnlDkk === null ? "missing" : kr(x.pnlDkk, 2)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       ) : (
-        <p className="tx-empty">Ingen ægte handler endnu. Tilføj din offentlige adresse og tryk HENT HANDLER.</p>
+        <p className="empty ct-in">{real.length ? `No real trades in ${year}.` : "No real trades yet. Add your public address and press Load trades."}</p>
       )}
 
-      <details className="tx-more">
-        <summary>Sådan regnes det, og hvad der er usikkert</summary>
+      <details className="ct-more">
+        <summary>How it is calculated, and what is uncertain</summary>
         <ul>
-          <li>Tokens (SOL, memecoins): FIFO pr. token. Gevinster og tab lægges sammen hver for sig og må ikke trækkes fra hinanden.</li>
-          <li>Perps og USDC/USDT er finansielle kontrakter: ét nettotal, hvor åbne positioner gøres op til kursen 31/12. Om det skal i rubrik 346 eller 434, er uafklaret. Spørg Skattestyrelsen, og skriv beløbet ét sted.</li>
-          <li>Kroner: Nationalbankens dagskurs for USD, ellers seneste bankdag før. Byttes der ikke mod USDC, bruges SOL-kursen fra Coinbase. Kan værdien ikke findes, står der &quot;mangler&quot;, og tallet er ikke med.</li>
-          <li>Overførsler ind har ingen kendt købspris. Find den selv, fx på børsen hvor du købte. Uden dokumentation kan SKAT sætte købsprisen til 0.</li>
-          <li>Hyperliquid viser kun dine seneste 10.000 fills. Hent derfor jævnligt; det hentede bliver her. {cut && <b>Der kan mangle gamle handler på en af dine adresser.</b>}</li>
-          <li>Solana: kun transaktioner, hvor wallet-adressen selv indgår. Tokens sendt direkte til en tokenkonto kan mangle. Gebyrer i SOL trækkes fra beholdningen; om det selv er et salg, er uafklaret.</li>
-          <li>USDC, der ligger på Hyperliquid som sikkerhed, kursreguleres ikke her.</li>
+          <li>Tokens (SOL, memecoins): FIFO per token. Gains and losses are added up separately and may not be offset against each other.</li>
+          <li>Perps and USDC/USDT are financial contracts (finansielle kontrakter): one net number, with open positions valued at the price on 31 Dec. Whether it goes in box 346 or 434 (rubrik 346 or 434) is not settled. Ask the Danish Tax Agency (Skattestyrelsen), and enter the amount in one place only.</li>
+          <li>DKK: the Danish central bank&apos;s (Nationalbanken) daily USD rate, otherwise the latest bank day before. If a swap is not against USDC, the SOL price from Coinbase is used. If the value cannot be found, it says &quot;missing&quot;, and the number is not included.</li>
+          <li>Transfers in have no known cost price (købspris). Find it yourself, for example at the exchange where you bought. Without documentation, the tax authority (SKAT) can set the cost price to 0.</li>
+          <li>Hyperliquid shows only your latest 10,000 fills, so load regularly. What has been loaded stays here. {cut && <b>Old trades may be missing for one of your addresses.</b>}</li>
+          <li>Solana: only transactions that include the wallet address itself. Tokens sent directly to a token account may be missing. Fees in SOL are taken from the holdings. Whether that is itself a sale is not settled.</li>
+          <li>USDC held on Hyperliquid as collateral is not adjusted for exchange rates here.</li>
         </ul>
-        <p>Dette er et grundlag for din indberetning, ikke skatterådgivning. Tjek tallene, før du indberetter. Fristen for krypto er 1. maj.</p>
+        <p>This is a basis for your tax return, not tax advice. Check the numbers before you report them. The deadline for crypto is 1 May.</p>
       </details>
 
-      <div className="bl-actions">
-        <button type="button" className="btn sm" disabled={!s.entries.length} onClick={() => download(`skat-krypto-backup-${dkTime(Date.now()).slice(0, 10)}.json`, JSON.stringify(s), "application/json")}>GEM BACKUP</button>
-        <button type="button" className="btn sm" onClick={() => file.current?.click()}>INDLÆS BACKUP</button>
+      <div className="tools">
+        <button type="button" className="btn sm" disabled={!s.entries.length} onClick={() => download(`crypto-tax-backup-${dkTime(Date.now()).slice(0, 10)}.json`, JSON.stringify(s), "application/json")}>Save backup</button>
+        <button type="button" className="btn sm" onClick={() => file.current?.click()}>Load backup</button>
         <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => void restore(e.target.files?.[0]).finally(() => (e.target.value = ""))} />
-        <span className="tx-status">{s.entries.length} hændelser gemt i browseren</span>
+        <span className="note">{s.entries.length} events saved in the browser</span>
       </div>
-    </section>
+    </Area>
   );
 }

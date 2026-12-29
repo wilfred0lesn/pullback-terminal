@@ -49,7 +49,7 @@ struct SettingsScreen: View {
     // MARK: Beskeder
 
     private var alerts: some View {
-        Block(note: "New signals, positions to close, and MT5 not able to trade. When the app is closed, iOS decides when it may check for new numbers. That is at most every 30 minutes, and sometimes not at all. Alerts can be late, so do not rely on them alone.") {
+        Block(note: "New signals, positions to close, missing stops, and MT5 not able to trade. When the app is closed, iOS decides when it may check for new numbers. That is at most every 30 minutes, and sometimes not at all. Alerts can be late, so do not rely on them alone.") {
             Toggle("Alerts", isOn: Binding { shell.alertsOn } set: { on in
                 run { await shell.setAlerts(on) }
             })

@@ -27,7 +27,7 @@ export const OWNER: Me = { role: "owner", uid: null };
 
 export function secret(): Uint8Array {
   const s = process.env.SESSION_SECRET;
-  if (!s || s.length < 32) throw new Error("SESSION_SECRET mangler eller er for kort");
+  if (!s || s.length < 32) throw new Error("SESSION_SECRET is missing or too short");
   return new TextEncoder().encode(s);
 }
 
@@ -137,6 +137,6 @@ export async function requireSession(): Promise<Me> {
 /** Til server actions og API-ruter: kast i stedet for redirect. */
 export async function assertSession(): Promise<Me> {
   const me = await getSession();
-  if (!me) throw new Error("Ikke logget ind");
+  if (!me) throw new Error("Not signed in");
   return me;
 }

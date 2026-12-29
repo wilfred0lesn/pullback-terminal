@@ -61,7 +61,7 @@ export async function runEquityRefresh(): Promise<EqRefreshResult> {
 
   // Samme lås som FX-jobbet: de deler nøglens minutgrænse
   let lock = await acquireRefreshLock(LOCK_STALE_S);
-  if (!lock) return { ok: true, skipped: "en anden opdatering kører" };
+  if (!lock) return { ok: true, skipped: "another update is running" };
   // Hjerteslag: kørslen kan vare op til maxDuration (300 s), altså længere end låsens 240 s. Uden hjerteslag
   // kunne en anden opdatering overtage låsen midt i kørslen (og bruge credits dobbelt).
   let beatAt = Date.now();

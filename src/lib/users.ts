@@ -53,7 +53,7 @@ export const cleanDisplayName = (v: unknown): string =>
 /** Kun små billeder som data-URL accepteres — aldrig en adresse, serveren eller browseren skal hente. */
 export function cleanAvatar(v: unknown): string | null {
   if (typeof v !== "string" || !v) return null;
-  if (v.length > AVATAR_MAX || !AVATAR_RE.test(v)) throw new Error("Billedet kunne ikke bruges. Prøv et andet.");
+  if (v.length > AVATAR_MAX || !AVATAR_RE.test(v)) throw new Error("The picture could not be used. Try another one.");
   return v;
 }
 
@@ -119,7 +119,7 @@ export async function createUser(u: { username: string; name: string; passHash: 
   const row = { username: u.username, name: u.name, pass_hash: u.passHash, avatar: u.avatar, linkedin_sub: u.linkedinSub };
   if (!hasDb()) {
     const s = readLocal();
-    if (s.users.some((x) => x.username === u.username)) throw new Error("Brugernavnet er optaget");
+    if (s.users.some((x) => x.username === u.username)) throw new Error("The username is taken");
     const full: UserRow = { id: crypto.randomUUID(), created_at: new Date().toISOString(), ...row };
     s.users.push(full);
     writeLocal(s);
@@ -127,10 +127,10 @@ export async function createUser(u: { username: string; name: string; passHash: 
   }
   const res = await db().from("users").insert(row).select(COLS).single();
   if (res.error) {
-    if (res.error.code === "23505") throw new Error("Brugernavnet er optaget");
+    if (res.error.code === "23505") throw new Error("The username is taken");
     // Databasens fejltekst logges på serveren, men vises aldrig til klienten
     console.error("create user:", res.error.message);
-    throw new DbError("Kunne ikke oprette bruger");
+    throw new DbError("The user could not be created");
   }
   return toUser(res.data as UserRow);
 }
@@ -148,17 +148,17 @@ export async function updateUser(id: string, patch: { name?: string; avatar?: st
   if (!hasDb()) {
     const s = readLocal();
     const u = s.users.find((x) => x.id === id);
-    if (!u) throw new Error("Brugeren findes ikke");
-    if (patch.linkedin_sub && s.users.some((x) => x.id !== id && x.linkedin_sub === patch.linkedin_sub)) throw new Error("LinkedIn-profilen er allerede knyttet til en anden bruger");
+    if (!u) throw new Error("The user does not exist");
+    if (patch.linkedin_sub && s.users.some((x) => x.id !== id && x.linkedin_sub === patch.linkedin_sub)) throw new Error("The LinkedIn profile is already linked to another user");
     Object.assign(u, patch);
     writeLocal(s);
     return toUser(u);
   }
   const res = await db().from("users").update(patch).eq("id", id).select(COLS).single();
   if (res.error) {
-    if (res.error.code === "23505") throw new Error("LinkedIn-profilen er allerede knyttet til en anden bruger");
+    if (res.error.code === "23505") throw new Error("The LinkedIn profile is already linked to another user");
     console.error("update user:", res.error.message);
-    throw new DbError("Kunne ikke gemme profilen");
+    throw new DbError("The profile could not be saved");
   }
   return toUser(res.data as UserRow);
 }

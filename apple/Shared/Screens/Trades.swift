@@ -19,9 +19,11 @@ struct PositionRow: View {
                     Text("No price now").qsText(13, .medium).foregroundStyle(QS.dim).fixedSize()
                 }
             }
-            TradeTape(side: p.side, digits: Pairs.digits(p.sym), stop: p.stopPx, entry: p.entryPx, now: p.nowPx)
+            if !p.bare { TradeTape(side: p.side, digits: Pairs.digits(p.sym), stop: p.stopPx, entry: p.entryPx, now: p.nowPx) } else {
+                Text("No stop on this trade. Entry \(Fmt.price(p.entryPx, digits: Pairs.digits(p.sym)))" + (p.nowPx.map { ", now \(Fmt.price($0, digits: Pairs.digits(p.sym)))." } ?? ".")).qsText(13, .semibold).foregroundStyle(QS.alarm)
+            }
             // Skal handlen lukkes, eller sker det måske ved close, står grunden allerede i sætningerne øverst
-            let why = p.status == "hold" && !p.exitAtClose ? ServerText.english(p.why) : ""
+            let why = p.step == "hold" && !p.exitAtClose ? p.reason : ""
             if !why.isEmpty {
                 Text(why).qsText(13, .medium).foregroundStyle(QS.dim).fixedSize(horizontal: false, vertical: true)
             }
@@ -56,18 +58,21 @@ struct SignalRow: View {
                 }
             }
             TradeTape(side: s.side, digits: s.digits, stop: s.stop, entry: s.entryRef, exit: s.tpZone, held: false)
-            if large { Text(sentence(m)).qsText(wide ? 15 : 14, .medium).foregroundStyle(usable ? QS.bone : QS.dim).fixedSize(horizontal: false, vertical: true) }
+            if large { Text(s.sentence(for: account)).qsText(wide ? 15 : 14, .medium).foregroundStyle(usable ? QS.bone : QS.dim).fixedSize(horizontal: false, vertical: true) }
         }
         .accessibilityElement(children: .combine)
     }
+}
 
-    private func sentence(_ m: AccountSignal?) -> String {
-        guard let m else { return account?.signals.text ?? "The server has not sized this for the account." }
+extension SignalToday {
+    /// Hvad kontoen skal gøre ved signalet, og hvorfor
+    func sentence(for account: DashboardAccount?) -> String {
+        guard let m = account?.signals.value?.first(where: { $0.sym == sym && $0.side == side }) else { return account?.signals.text ?? "The server has not sized this for the account." }
         var s: [String] = []
-        if m.taken { s.append("Taken on this account.") } else if account?.limitReached == true { s.append("Skip it. The loss limit is reached.") } else if !m.sizingOk { s.append("Skip it. The buffer is too small for the smallest lot.") } else if let c = m.clash {
+        if m.taken { s.append("Taken on this account.") } else if account?.limitReached == true { s.append("Skip it. The loss limit is broken.") } else if !m.sizingOk { s.append("Skip it. The buffer is too small for the smallest lot.") } else if let c = m.clash {
             s.append("Skip it. You already have a trade the same way in \(c).")
         } else { s.append(m.rank == 1 ? "Take this one first." : m.rank > 1 ? "Number \(m.rank) in line." : "Not taken yet.") }
-        if m.sizingOk { s.append("The risk is \(QS.money(m.riskUsd))" + (signal.timeStopDay.map { ", and it must be out by \(Fmt.day($0))." } ?? ".")) }
+        if m.sizingOk { s.append("The risk is \(QS.money(m.riskUsd))" + (timeStopDay.map { ", and it must be out by \(Fmt.day($0))." } ?? ".")) }
         if m.gapAdjusted { s.append("Lots are reduced because the price has moved since the signal.") }
         return s.joined(separator: " ")
     }

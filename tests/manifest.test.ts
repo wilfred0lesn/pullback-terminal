@@ -21,18 +21,18 @@ test("manifest: identitet, scope og visning til desktop-app", () => {
   // Eksisterende felter er bevaret
   assert.equal(m.name, "FTMO-QS Terminal");
   assert.equal(m.short_name, "FTMO-QS");
-  assert.equal(m.theme_color, "#000000");
-  assert.equal(m.background_color, "#000000");
+  assert.equal(m.theme_color, "#060606");
+  assert.equal(m.background_color, "#060606");
   assert.ok(m.icons?.some((i) => i.sizes === "512x512" && i.purpose === "maskable"));
   assert.ok(m.icons?.some((i) => i.sizes === "192x192"));
 });
 
 test("manifest: Dock-genveje til de fire sider, alle inden for scope og med eksisterende side", () => {
   assert.deepEqual(m.shortcuts?.map((s) => [s.name, s.url]), [
-    ["FX-TERMINAL", "/"],
-    ["AKTIER", "/aktier"],
-    ["MIN KANT", "/kant"],
-    ["LAB", "/lab"],
+    ["Terminal", "/"],
+    ["Stocks", "/aktier"],
+    ["My Edge", "/kant"],
+    ["Lab", "/lab"],
   ]);
   for (const s of APP_SHORTCUTS) {
     assert.ok(s.url.startsWith("/") && !s.url.startsWith("//"), s.url);

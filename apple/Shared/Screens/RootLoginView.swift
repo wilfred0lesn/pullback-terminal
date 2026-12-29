@@ -1,4 +1,4 @@
-// Login: navnet, felterne og landet nedenunder. Adgangskoden gemmes ikke.
+// Login: arket med tomme plader, og felterne nederst til venstre. Adgangskoden gemmes ikke.
 import SwiftUI
 
 struct RootLoginView: View {
@@ -11,6 +11,7 @@ struct RootLoginView: View {
     @State private var error: String?
     @State private var busy = false
     @FocusState private var focus: Field?
+    @Environment(\.sheet) private var sheet
 
     private enum Field: Hashable { case server, username, passcode }
     private var askServer: Bool { model.phase == .needsServer || changeServer }
@@ -20,31 +21,27 @@ struct RootLoginView: View {
 
     var body: some View {
         GeometryReader { g in
-            let wide = g.size.width >= 820, big = wide ? min(84, g.size.width * 0.066) : min(56, g.size.width * 0.12)
-            let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 0)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 26))
-            ScrollView {
-                VStack(spacing: 0) {
-                    layout {
-                        VStack(alignment: .leading, spacing: big * 0.24) {
-                            VerdictWord(verdict: Verdict(word: "Pullback", sentence: ""), size: big)
-                            VerdictWord(verdict: Verdict(word: "Terminal", sentence: ""), size: big)
+            let wide = g.size.width >= 820
+            ZStack(alignment: .topLeading) {
+                Plates(plates: Plate.empty).ignoresSafeArea()
+                VStack { WindowDrag().frame(height: 44); Spacer() }
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        Spacer(minLength: wide ? 40 : g.size.height * 0.34)
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Pullback Terminal").font(QSFont.font(wide ? sheet.hero : 30)).lineLimit(1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
+                            Text("Log in to load the market").qsText(16).foregroundStyle(QS.text)
                         }
-                        .frame(width: wide ? g.size.width * 0.5 - 32 : nil, alignment: .leading)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("Pullback Terminal")
-                        .accessibilityAddTraits(.isHeader)
-                        form.frame(maxWidth: 400)
+                        // Pladernes streger må ikke gå gennem felterne
+                        form.frame(maxWidth: 360).background(QS.bg.padding(-8))
                     }
-                    .padding(.horizontal, wide ? 32 : 20)
-                    .padding(.top, wide ? 44 : 30)
+                    .padding(.horizontal, wide ? 44 : 20)
+                    .padding(.bottom, wide ? 40 : 20)
+                    .frame(minHeight: g.size.height, alignment: .bottom)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    Spacer(minLength: 28)
-                    TerrainImage(seed: "Pullback Terminal").frame(height: wide ? max(180, g.size.height * 0.38) : 190)
                 }
-                .frame(minHeight: g.size.height)
+                .scrollBounceBehavior(.basedOnSize)
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollEdgeEffectStyle(.soft, for: .top)
         }
         .background(QS.bg.ignoresSafeArea())
         .foregroundStyle(QS.bone)
@@ -53,12 +50,12 @@ struct RootLoginView: View {
     }
 
     private var form: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 12) {
             Choice(name: "Log in as", options: [(true, "Owner"), (false, "Invited user")], chosen: owner) { owner = $0 }
             if askServer { serverField }
             if !owner { usernameField }
             passcodeField
-            if let text = error ?? model.notice { Text(text).qsText(15, .medium).foregroundStyle(QS.amber).fixedSize(horizontal: false, vertical: true) }
+            if let text = error ?? model.notice { Text(text).qsText(13, .semibold).foregroundStyle(QS.bone).fixedSize(horizontal: false, vertical: true) }
             Button(busy ? "Logging in" : "Log in", action: submit)
                 .buttonStyle(GoStyle())
                 .keyboardShortcut(.defaultAction)
@@ -71,9 +68,9 @@ struct RootLoginView: View {
                     focus = changeServer ? .server : nil
                 }
                 .buttonStyle(PressStyle())
-                .qsText(15, .medium)
-                .foregroundStyle(QS.dim)
-                .frame(minHeight: 44)
+                .qsText(13)
+                .foregroundStyle(QS.text)
+                .frame(minHeight: Self.tall)
                 .disabled(busy)
             }
         }
@@ -115,14 +112,19 @@ struct RootLoginView: View {
         }
     }
 
+    /// Fingre skal bruge mere plads end en mus
+    #if os(iOS)
+    private static let tall: CGFloat = 44
+    #else
+    private static let tall: CGFloat = 34
+    #endif
+
     private func prompt(_ s: String) -> Text { Text(s).foregroundStyle(QS.dim) }
 
     private func labeled(_ title: String, _ id: Field, @ViewBuilder _ content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(title).qsText(12, .medium).foregroundStyle(QS.dim).accessibilityHidden(true)
-            content().textFieldStyle(.plain).qsText(17, .medium).padding(.horizontal, 11).frame(minHeight: 44)
-                .background(QS.panel, in: .rect(cornerRadius: QS.corner))
-                .overlay { RoundedRectangle(cornerRadius: QS.corner).strokeBorder(focus == id ? QS.bone : QS.rule).allowsHitTesting(false) }
+            Text(title).qsLabel().foregroundStyle(QS.dim).accessibilityHidden(true)
+            content().qsField(focus == id, height: Self.tall)
         }
         .contentShape(Rectangle())
         .onTapGesture { focus = id }

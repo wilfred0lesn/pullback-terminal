@@ -1,5 +1,6 @@
 // Aktieanalyse: bars ind → tal og UI-paneler ud. Ren, deterministisk, ingen I/O. Alt er beskrivende:
 // ingen købs-/salgssignaler og ingen påstand om edge.
+import { dayYear } from "../../format";
 import { annVol, fitGarch, forecastVar, halfLife, simulateVolBands, volPercentile } from "./garch";
 import { fitHmm2, hmmUsable } from "./hmm";
 import { alignedReturns, regress } from "./market";
@@ -14,7 +15,7 @@ export { sectorEtf, SECTOR_ETFS } from "./sectors";
 
 /** Minimum for at beregne noget som helst; GARCH/HMM kræver 500 afkast. */
 /** Bump ved ændringer i beregning eller tekster, så caches hos kalderen ikke serverer forældede paneler. */
-export const EQUITY_ANALYSIS_VERSION = "1.1";
+export const EQUITY_ANALYSIS_VERSION = "1.3";
 
 export const DEFAULT_MIN_BARS = 260;
 export const DEFAULT_MIN_MODEL = 501;
@@ -213,14 +214,14 @@ export function analyzeStock(rawBars: EquityBars, rawBench: EquityBars | null, o
     title,
     status: "insufficient",
     reason: "short-history",
-    note: `Kræver mindst ${need} handelsdage; der er ${n} (mangler ${Math.max(0, need - n)}).`,
+    note: `Needs at least ${need} trading days; there are ${n} (${Math.max(0, need - n)} missing).`,
     views: [],
   });
   const panels: AnalysisPanel[] = [];
   const d1y = b.d.slice(-252);
 
   // perf
-  if (!enough) panels.push(short("perf", "Afkast og drawdown", MIN_BARS));
+  if (!enough) panels.push(short("perf", "Return and drawdown", MIN_BARS));
   else {
     const base = b.c[n - d1y.length];
     const lines: { name: string; v: (number | null)[]; color?: "amber" | "blue" | "dim" }[] = [
@@ -235,61 +236,61 @@ export function analyzeStock(rawBars: EquityBars, rawBench: EquityBars | null, o
     const p = metrics.perf;
     panels.push({
       id: "perf",
-      title: "Afkast og drawdown",
+      title: "Return and drawdown",
       status: "ok",
       note:
-        "Historiske afkast. De siger intet om fremtidige afkast." +
-        ({ all: "", splits: " Kurser er splitjusteret, men ikke udbyttejusteret: alle afkast er kursafkast uden udbytte (for udbyttebetalende aktier undervurderes totalafkastet typisk 0.5–3 % om året).", none: " Kurser er IKKE justeret for splits/udbytte; splits rettes automatisk, når de kan genkendes.", unknown: " Det er endnu ikke bekræftet, at kurserne er splitjusteret; afkast kan være påvirket af ujusterede splits (genkendelige splits rettes automatisk)." } as const)[opts.adjusted ?? "unknown"] +
-        (splits.length ? ` Data så ujusterede ud: ${splits.map((x) => `split ${x.ratio >= 1 ? x.ratio + ":1" : "1:" + Math.round(1 / x.ratio)} ${x.d}`).join(", ")} er justeret automatisk.` : ""),
+        "Historical returns. They say nothing about future returns." +
+        ({ all: "", splits: " Prices are adjusted for splits but not for dividends: all returns are price returns without dividends (for dividend stocks the total return is typically understated by 0.5–3% a year).", none: " Prices are NOT adjusted for splits or dividends; splits are corrected automatically when they can be recognised.", unknown: " It is not confirmed yet that prices are adjusted for splits; returns can be affected by unadjusted splits (recognisable splits are corrected automatically)." } as const)[opts.adjusted ?? "unknown"] +
+        (splits.length ? ` The data looked unadjusted: ${splits.map((x) => `split ${x.ratio >= 1 ? x.ratio + ":1" : "1:" + Math.round(1 / x.ratio)} ${dayYear(x.d)}`).join(", ")} ${splits.length === 1 ? "was" : "were"} adjusted automatically.` : ""),
       views: [
         {
           kind: "stats",
           rows: [
-            { label: "1 måned", value: pct(p.r1m), unit: "%", digits: 1 },
-            { label: "3 måneder", value: pct(p.r3m), unit: "%", digits: 1 },
-            { label: "6 måneder", value: pct(p.r6m), unit: "%", digits: 1 },
-            { label: "År til dato", value: pct(p.ytd), unit: "%", digits: 1 },
-            { label: "1 år", value: pct(p.r1y), unit: "%", digits: 1 },
-            { label: "Maks. drawdown", value: pct(p.maxDD), unit: "%", digits: 1, hint: `over ${n} dage` },
-            { label: "Nuværende drawdown", value: pct(p.curDD), unit: "%", digits: 1, tone: p.curDD < -0.2 ? "amber" : null },
-            { label: "Dage siden top", value: p.daysSinceHigh, unit: "dage", digits: 0 },
+            { label: "1 month", value: pct(p.r1m), unit: "%", digits: 1 },
+            { label: "3 months", value: pct(p.r3m), unit: "%", digits: 1 },
+            { label: "6 months", value: pct(p.r6m), unit: "%", digits: 1 },
+            { label: "Year to date", value: pct(p.ytd), unit: "%", digits: 1 },
+            { label: "1 year", value: pct(p.r1y), unit: "%", digits: 1 },
+            { label: "Max drawdown", value: pct(p.maxDD), unit: "%", digits: 1, hint: `over ${n} days` },
+            { label: "Drawdown now", value: pct(p.curDD), unit: "%", digits: 1, tone: p.curDD < -0.2 ? "amber" : null },
+            { label: "Since the high", value: p.daysSinceHigh, unit: "dage", digits: 0 },
           ],
         },
-        { kind: "line", d: d1y, series: lines, unit: "indeks", refLines: [{ y: 100, label: "start" }] },
-        { kind: "line", d: d1y, series: [{ name: "Drawdown", v: dd.dd.slice(-252).map((x) => r4(x * 100)), color: "dn" }], unit: "%" },
+        { kind: "line", d: d1y, series: lines, unit: "index", refLines: [{ y: 100, label: "start" }] },
+        { kind: "line", d: d1y, series: [{ name: "Drawdown", v: dd.dd.slice(-252).map((x) => r4(x * 100)), color: "dn" }], unit: "%", refLines: [{ y: 0, label: "" }] },
       ],
     });
   }
 
   // market
-  if (!rawBench) panels.push({ id: "market", title: "Markedsrisiko mod SPY", status: "error", reason: "no-benchmark", note: "Benchmark (SPY) mangler.", views: [] });
-  else if (!market || !scatter) panels.push(short("market", "Markedsrisiko mod SPY", MIN_BARS));
+  if (!rawBench) panels.push({ id: "market", title: "Market risk against SPY", status: "error", reason: "no-benchmark", note: "The benchmark (SPY) is missing.", views: [] });
+  else if (!market || !scatter) panels.push(short("market", "Market risk against SPY", MIN_BARS));
   else {
     const m = market;
     panels.push({
       id: "market",
-      title: "Markedsrisiko mod SPY",
+      title: "Market risk against SPY",
       status: "ok",
-      note: `Beta: hvor meget aktien typisk bevæger sig, når SPY bevæger sig 1 %. Alpha er næsten aldrig statistisk forskellig fra 0${
-        m.alphaAnn.lo < 0 && m.alphaAnn.hi > 0 ? " (heller ikke her: intervallet indeholder 0)" : ""
-      }. Seneste ${m.n} dage, robuste (HC1) standardfejl.`,
+      note: `Beta: how much the stock typically moves when SPY moves 1%. Alpha is almost never statistically different from 0${
+        m.alphaAnn.lo < 0 && m.alphaAnn.hi > 0 ? " (nor here: the interval contains 0)" : ""
+      }. Latest ${m.n} days, robust (HC1) standard errors.`,
       views: [
         {
           kind: "stats",
           rows: [
             { label: "Beta", value: m.beta.value, unit: "x", digits: 2, ci: [m.beta.lo, m.beta.hi], se: m.beta.se },
-            { label: "Alpha (år)", value: m.alphaAnn.value * 100, unit: "%", digits: 1, ci: [m.alphaAnn.lo * 100, m.alphaAnn.hi * 100], se: m.alphaAnn.se * 100 },
-            { label: "Korrelation", value: m.corr, unit: "", digits: 2 },
-            { label: "R² (andel forklaret af SPY)", value: m.r2 * 100, unit: "%", digits: 0 },
-            { label: "Idiosynkratisk vol", value: m.idioVol * 100, unit: "%", digits: 1 },
+            { label: "Alpha (year)", value: m.alphaAnn.value * 100, unit: "%", digits: 1, ci: [m.alphaAnn.lo * 100, m.alphaAnn.hi * 100], se: m.alphaAnn.se * 100 },
+            { label: "Correlation", value: m.corr, unit: "", digits: 2 },
+            { label: "R² (share explained by SPY)", value: m.r2 * 100, unit: "%", digits: 0 },
+            { label: "Idiosyncratic vol", value: m.idioVol * 100, unit: "%", digits: 1 },
           ],
         },
         {
           kind: "scatter",
           x: scatter.x.map((v) => r4(v * 100)),
           y: scatter.y.map((v) => r4(v * 100)),
-          xLabel: "SPY dagsafkast %",
-          yLabel: `${b.sym} dagsafkast %`,
+          xLabel: "SPY daily return %",
+          yLabel: `${b.sym} daily return %`,
           fit: { slope: m.beta.value, intercept: scatter.intercept * 100 },
         },
       ],
@@ -297,15 +298,15 @@ export function analyzeStock(rawBars: EquityBars, rawBench: EquityBars | null, o
   }
 
   // vol
-  if (!modelOk) panels.push(short("vol", "Volatilitet og GARCH-prognose", MIN_MODEL));
+  if (!modelOk) panels.push(short("vol", "Volatility and GARCH forecast", MIN_MODEL));
   else if (!garch || !bands || !g)
     panels.push({
       id: "vol",
-      title: "Volatilitet og GARCH-prognose",
+      title: "Volatility and GARCH forecast",
       status: "insufficient",
       reason: "no-convergence",
-      note: "GARCH-modellen konvergerede ikke til et brugbart fit (fx ingen målbar volatilitetsklyngning). Ingen prognose vises.",
-      views: [{ kind: "stats", rows: [{ label: "Realiseret vol 3 mdr.", value: pct(metrics.risk.volCC63), unit: "%", digits: 1 }] }],
+      note: "The GARCH model did not converge to a usable fit (e.g. no measurable volatility clustering). No forecast is shown.",
+      views: [{ kind: "stats", rows: [{ label: "Realised vol, 3 months", value: pct(metrics.risk.volCC63), unit: "%", digits: 1 }] }],
     });
   else {
     const gd = garch;
@@ -324,30 +325,30 @@ export function analyzeStock(rawBars: EquityBars, rawBench: EquityBars | null, o
     const hd = Array.from({ length: 21 }, (_, i) => `+${i + 1}d`);
     panels.push({
       id: "vol",
-      title: "Volatilitet og GARCH-prognose",
+      title: "Volatility and GARCH forecast",
       status: "ok",
-      note: `GARCH(1,1): volatilitet klumper sig og vender ${gd.halfLifeDays !== null && gd.halfLifeDays < 15 ? "hurtigt" : "langsomt"} tilbage mod sit gennemsnit (halveringstid ${
-        gd.halfLifeDays ? gd.halfLifeDays.toFixed(0) + " dage" : "n/a"
-      }). Båndet (5–21 dage) er 95 % af simulerede udfald for den realiserede vol, ikke en garanti.`,
+      note: `GARCH(1,1): volatility clusters and returns ${gd.halfLifeDays !== null && gd.halfLifeDays < 15 ? "quickly" : "slowly"} to its average (half-life ${
+        gd.halfLifeDays ? gd.halfLifeDays.toFixed(0) + " days" : "n/a"
+      }). The band (5–21 days) is 95% of simulated outcomes for realised vol, not a guarantee.`,
       views: [
         {
           kind: "stats",
           rows: [
-            { label: "Betinget vol nu", value: gd.volNow * 100, unit: "%", digits: 1 },
-            { label: "Prognose 1 dag", value: gd.vol1.value * 100, unit: "%", digits: 1, hint: "intet interval: én dags udsving er for støjende" },
-            { label: "Prognose 5 dage", value: gd.vol5.value * 100, unit: "%", digits: 1, ci: [gd.vol5.lo * 100, gd.vol5.hi * 100] },
-            { label: "Prognose 21 dage", value: gd.vol21.value * 100, unit: "%", digits: 1, ci: [gd.vol21.lo * 100, gd.vol21.hi * 100] },
-            { label: `Percentil (${dk(Math.min(lr.length, W) / 252, 1)} år)`, value: gd.volPctile * 100, unit: "%", digits: 0, tone: gd.volPctile > 0.9 ? "amber" : null },
-            { label: "Yang-Zhang vol 3 mdr.", value: pct(metrics.risk.volYZ63), unit: "%", digits: 1 },
-            { label: "α · β (persistens)", value: `${dk(gd.alpha, 3)} · ${dk(gd.beta, 3)} (${dk(gd.persistence, 3)})`, unit: "" },
+            { label: "Conditional vol now", value: gd.volNow * 100, unit: "%", digits: 1 },
+            { label: "Forecast, 1 day", value: gd.vol1.value * 100, unit: "%", digits: 1, hint: "no interval: a single day is too noisy" },
+            { label: "Forecast, 5 days", value: gd.vol5.value * 100, unit: "%", digits: 1, ci: [gd.vol5.lo * 100, gd.vol5.hi * 100] },
+            { label: "Forecast, 21 days", value: gd.vol21.value * 100, unit: "%", digits: 1, ci: [gd.vol21.lo * 100, gd.vol21.hi * 100] },
+            { label: `Percentile (${dk(Math.min(lr.length, W) / 252, 1)} years)`, value: gd.volPctile * 100, unit: "%", digits: 0, tone: gd.volPctile > 0.9 ? "amber" : null },
+            { label: "Yang-Zhang vol, 3 months", value: pct(metrics.risk.volYZ63), unit: "%", digits: 1 },
+            { label: "α · β (persistence)", value: `${dk(gd.alpha, 3)} · ${dk(gd.beta, 3)} (${dk(gd.persistence, 3)})`, unit: "" },
           ],
         },
         {
           kind: "line",
           d: d1y,
           series: [
-            { name: "Realiseret 21d", v: rv, color: "dim" },
-            { name: "GARCH betinget", v: cond, color: "amber" },
+            { name: "Realised 21d", v: rv, color: "dim" },
+            { name: "GARCH conditional", v: cond, color: "amber" },
           ],
           unit: "%",
         },
@@ -358,27 +359,27 @@ export function analyzeStock(rawBars: EquityBars, rawBench: EquityBars | null, o
   }
 
   // dist
-  if (!enough || !sh) panels.push(short("dist", "Fordeling og halerisiko", MIN_BARS));
+  if (!enough || !sh) panels.push(short("dist", "Distribution and tail risk", MIN_BARS));
   else {
     const r = sr.slice(-W);
     const hist = histogram(r.map((x) => x * 100), 41);
     panels.push({
       id: "dist",
-      title: "Fordeling og halerisiko",
+      title: "Distribution and tail risk",
       status: "ok",
-      note: `Historisk VaR/ES på dagsafkast (seneste ${r.length} dage). ${
-        (sh.jbP ?? 1) < 0.01 ? "Afkastene er tydeligt ikke normalfordelte: halerne er federe, end normalfordelingen (grå) forudsiger." : ""
+      note: `Historical VaR/ES on daily returns (latest ${r.length} days). ${
+        (sh.jbP ?? 1) < 0.01 ? "The returns are clearly not normally distributed: the tails are fatter than the normal distribution (the line) predicts." : ""
       }`,
       views: [
         {
           kind: "stats",
           rows: [
-            { label: "VaR 95 % (1 dag)", value: pct(v95?.var), unit: "%", digits: 2, hint: "tab overskredet ca. 1 dag ud af 20" },
-            { label: "ES 95 %", value: pct(v95?.es), unit: "%", digits: 2, hint: "gennemsnitstab de dage" },
-            { label: "VaR 99 %", value: pct(v99?.var), unit: "%", digits: 2 },
-            { label: "ES 99 %", value: pct(v99?.es), unit: "%", digits: 2 },
-            { label: "Skævhed", value: sh.skew, unit: "", digits: 2 },
-            { label: "Excess kurtosis", value: sh.exKurt, unit: "", digits: 1, tone: sh.exKurt > 3 ? "amber" : null, hint: "0 = normalfordeling" },
+            { label: "VaR 95% (1 day)", value: pct(v95?.var), unit: "%", digits: 2, hint: "loss exceeded on about 1 day in 20" },
+            { label: "ES 95%", value: pct(v95?.es), unit: "%", digits: 2, hint: "average loss on those days" },
+            { label: "VaR 99%", value: pct(v99?.var), unit: "%", digits: 2 },
+            { label: "ES 99%", value: pct(v99?.es), unit: "%", digits: 2 },
+            { label: "Skewness", value: sh.skew, unit: "", digits: 2 },
+            { label: "Excess kurtosis", value: sh.exKurt, unit: "", digits: 1, tone: sh.exKurt > 3 ? "amber" : null, hint: "0 = normal distribution" },
             { label: "Jarque-Bera p", value: sh.jbP < 1e-4 ? "< 0.0001" : sh.jbP, unit: "", digits: 4 },
           ],
         },
@@ -388,26 +389,26 @@ export function analyzeStock(rawBars: EquityBars, rawBench: EquityBars | null, o
   }
 
   // sharpe
-  if (!shp) panels.push(short("sharpe", "Sharpe med usikkerhed", MIN_BARS));
+  if (!shp) panels.push(short("sharpe", "Sharpe with uncertainty", MIN_BARS));
   else {
     const years = shp.n / 252;
     panels.push({
       id: "sharpe",
-      title: "Sharpe med usikkerhed",
+      title: "Sharpe with uncertainty",
       status: "ok",
-      note: `Sharpe over ${dk(years, 1)} år (rente sat til 0). Standardfejlen (Mertens) tager højde for skævhed og fede haler. Intervallet viser, hvor lidt få års data siger om den "sande" Sharpe.`,
+      note: `Sharpe over ${dk(years, 1)} years (interest rate set to 0). The standard error (Mertens) accounts for skewness and fat tails. The interval shows how little a few years of data say about the "true" Sharpe.`,
       views: [
         {
           kind: "stats",
           rows: [
-            { label: "Sharpe (år)", value: shp.value.value, unit: "", digits: 2, ci: [shp.value.lo, shp.value.hi], se: shp.value.se },
-            { label: "P(sand Sharpe > 0)", value: shp.psr0 * 100, unit: "%", digits: 0, hint: "Probabilistic Sharpe Ratio" },
+            { label: "Sharpe (year)", value: shp.value.value, unit: "", digits: 2, ci: [shp.value.lo, shp.value.hi], se: shp.value.se },
+            { label: "P(true Sharpe > 0)", value: shp.psr0 * 100, unit: "%", digits: 0, hint: "Probabilistic Sharpe Ratio" },
             {
-              label: "År for SE ±0.25",
+              label: "Years for SE ±0.25",
               value: Math.ceil((shp.value.se / 0.25) ** 2 * years),
               unit: "",
               digits: 0,
-              hint: "data der skal til for et interval på ±0.5",
+              hint: "data needed for an interval of ±0.5",
             },
           ],
         },
@@ -416,27 +417,27 @@ export function analyzeStock(rawBars: EquityBars, rawBench: EquityBars | null, o
   }
 
   // trend
-  if (!trend) panels.push(short("trend", "Trend og random walk-test", MIN_BARS));
+  if (!trend) panels.push(short("trend", "Trend and random walk test", MIN_BARS));
   else {
     const okVr = vrs.filter((v): v is NonNullable<typeof v> => v !== null);
     const rows: StatRow[] = [
-      { label: "Momentum 12-1 mdr.", value: pct(trend.mom12_1), unit: "%", digits: 1 },
-      { label: "Afstand til SMA200", value: trend.distSma200Atr, unit: "x", digits: 1, hint: "i ATR(14)" },
+      { label: "Momentum 12-1 months", value: pct(trend.mom12_1), unit: "%", digits: 1 },
+      { label: "Distance to SMA200", value: trend.distSma200Atr, unit: "x", digits: 1, hint: "in ATR(14)" },
     ];
     if (vr5) {
       const vrSe = Math.abs(vr5.z) > 1e-9 ? Math.abs((vr5.vr - 1) / vr5.z) : 0;
       rows.push(
         { label: "Variance ratio (5 d)", value: vr5.vr, unit: "", digits: 2, ci: [vr5.vr - 1.96 * vrSe, vr5.vr + 1.96 * vrSe], se: vrSe, hint: "1 = random walk" },
-        { label: "p-værdi (robust z)", value: vr5.p, unit: "", digits: 3 },
+        { label: "p-value (robust z)", value: vr5.p, unit: "", digits: 3 },
       );
     }
     panels.push({
       id: "trend",
-      title: "Trend og random walk-test",
+      title: "Trend and random walk test",
       status: "ok",
       note:
-        "Variance ratio > 1 betyder, at afkast har haft tendens til at fortsætte, og < 1, at de har haft tendens til at vende. " +
-        (vr5 && vr5.p > 0.05 ? "Her kan random walk ikke afvises (p > 0.05)." : "Tester 7 horisonter: enkelte lave p-værdier kan være held."),
+        "A variance ratio > 1 means returns have tended to continue, and < 1 that they have tended to reverse. " +
+        (vr5 && vr5.p > 0.05 ? "A random walk cannot be rejected here (p > 0.05)." : "This tests 7 horizons: single low p-values can be luck."),
       views: [
         { kind: "stats", rows },
         { kind: "line", d: okVr.map((v) => `${v.q}d`), series: [{ name: "VR(q)", v: okVr.map((v) => r4(v.vr)), color: "amber" }], refLines: [{ y: 1, label: "random walk" }] },
@@ -445,35 +446,35 @@ export function analyzeStock(rawBars: EquityBars, rawBench: EquityBars | null, o
   }
 
   // regime
-  if (!modelOk) panels.push(short("regime", "Volatilitetsregime (HMM)", MIN_MODEL));
+  if (!modelOk) panels.push(short("regime", "Volatility regime (HMM)", MIN_MODEL));
   else if (!hm || !hmOk || !regime)
     panels.push({
       id: "regime",
-      title: "Volatilitetsregime (HMM)",
+      title: "Volatility regime (HMM)",
       status: "insufficient",
       reason: "no-convergence",
-      note: "Modellen fandt ikke to tydeligt adskilte regimer (eller konvergerede ikke), så der vises intet regime.",
+      note: "The model did not find two clearly separate regimes (or did not converge), so no regime is shown.",
       views: [],
     });
   else {
     const pH = hm.pHighFiltered.slice(-252);
     panels.push({
       id: "regime",
-      title: "Volatilitetsregime (HMM)",
+      title: "Volatility regime (HMM)",
       status: "ok",
-      note: `To skjulte tilstande (rolig/urolig) fittet på ${dk(Math.min(lr.length, W) / 252, 1)} års dagsafkast. Sandsynligheden er filtreret (bruger kun data til og med hver dag). Beskrivende, ikke et handelssignal.`,
+      note: `Two hidden states (calm/turbulent) fitted on ${dk(Math.min(lr.length, W) / 252, 1)} years of daily returns. The probability is filtered (uses only data up to and including each day). Descriptive, not a trading signal.`,
       views: [
         {
           kind: "stats",
           rows: [
-            { label: "P(urolig tilstand) i dag", value: regime.pHigh * 100, unit: "%", digits: 0, tone: regime.pHigh > 0.5 ? "amber" : null },
-            { label: "Vol i rolig tilstand", value: regime.volLow * 100, unit: "%", digits: 1 },
-            { label: "Vol i urolig tilstand", value: regime.volHigh * 100, unit: "%", digits: 1 },
-            { label: "Forventet varighed, urolig", value: regime.expDurHighDays, unit: "dage", digits: 0 },
-            { label: "Forventet varighed, rolig", value: regime.expDurLowDays, unit: "dage", digits: 0 },
+            { label: "P(turbulent state) today", value: regime.pHigh * 100, unit: "%", digits: 0, tone: regime.pHigh > 0.5 ? "amber" : null },
+            { label: "Vol in the calm state", value: regime.volLow * 100, unit: "%", digits: 1 },
+            { label: "Vol in the turbulent state", value: regime.volHigh * 100, unit: "%", digits: 1 },
+            { label: "Expected length, turbulent", value: regime.expDurHighDays, unit: "dage", digits: 0 },
+            { label: "Expected length, calm", value: regime.expDurLowDays, unit: "dage", digits: 0 },
           ],
         },
-        { kind: "line", d: d1y.slice(-pH.length), series: [{ name: "P(urolig)", v: pH.map((x) => r4(x)), color: "amber" }], refLines: [{ y: 0.5, label: "50 %" }] },
+        { kind: "line", d: d1y.slice(-pH.length), series: [{ name: "P(turbulent)", v: pH.map((x) => r4(x)), color: "amber" }], refLines: [{ y: 0.5, label: "50%" }] },
       ],
     });
   }

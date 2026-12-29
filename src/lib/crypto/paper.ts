@@ -21,11 +21,11 @@ export interface BotInfo {
   judge: number;
 }
 export const BOTS: BotInfo[] = [
-  { id: "trend", name: "TREND", tempo: "dage", rule: "Ejer BTC, ETH og SOL, når dagskursen har sat ny top i ni vinduer fra 5 til 360 dage. Sælger under midten af vinduet. Testet på 2022-2026, som reglen aldrig havde set: +9,3 % om året mod −9,9 % ved bare at eje, og største fald 10 % mod 77 %. Næsten al gevinsten kom i 2023-24.", proof: "Bestod lukket test 2022-2026", maxLoss: 0.2, judge: 200 },
-  { id: "hour", name: "UDBRUD", tempo: "timer", rule: "Køber, når en time lukker over de sidste 24, og kursen er højere end for en uge siden. Sælger under midten.", proof: "Lidt dokumentation", maxLoss: 0.15, judge: 400 },
-  { id: "spurt", name: "SPURT", tempo: "minutter", rule: "Køber memecoins, der springer til ny timetop. Ud ved +1,5 %, −1 % eller efter 30 minutter.", proof: "Ingen dokumentation", maxLoss: 0.3, judge: 200 },
-  { id: "flash", name: "LYN", tempo: "sekunder", rule: "Køber, når ordrebogen er fuld af købere, og kursen stiger. Ud efter 20 sekunder, eller når presset vender.", proof: "Forventes at tabe", maxLoss: 0.3, judge: 200 },
-  { id: "coin", name: "MØNTKAST", tempo: "sekunder", rule: "Køber på rene lodtrækninger og sælger efter 20 sekunder. Samme mønter og beløb som LYN.", proof: "Ren tilfældighed", maxLoss: 0.3, judge: 200 },
+  { id: "trend", name: "TREND", tempo: "days", rule: "Holds BTC, ETH and SOL when the daily price has made a new high in nine windows from 5 to 360 days. Sells below the middle of the window. Tested on 2022–2026, which the rule had never seen: +9.3% a year against −9.9% from just holding, and a largest fall of 10% against 77%. Almost all of the profit came in 2023–24.", proof: "Passed a sealed test, 2022–2026", maxLoss: 0.2, judge: 200 },
+  { id: "hour", name: "BREAKOUT", tempo: "hours", rule: "Buys when an hour closes above the last 24 and the price is higher than a week ago. Sells below the middle.", proof: "Little evidence", maxLoss: 0.15, judge: 400 },
+  { id: "spurt", name: "SPURT", tempo: "minutes", rule: "Buys memecoins that jump to a new hourly high. Out at +1.5%, −1% or after 30 minutes.", proof: "No evidence", maxLoss: 0.3, judge: 200 },
+  { id: "flash", name: "FLASH", tempo: "seconds", rule: "Buys when the order book is full of buyers and the price rises. Out after 20 seconds or when the pressure turns.", proof: "Expected to lose", maxLoss: 0.3, judge: 200 },
+  { id: "coin", name: "COIN TOSS", tempo: "seconds", rule: "Buys at random and sells after 20 seconds. Same coins and amounts as FLASH.", proof: "Pure chance", maxLoss: 0.3, judge: 200 },
 ];
 const FAST = ["BTC", "ETH", "SOL", "XRP", "DOGE"];
 const MEMES = COINS.filter((c) => c.kind === "meme").map((c) => c.sym);

@@ -19,30 +19,32 @@ struct SimulatorsScreen: View {
     private var mode: Mode { shown ?? DemoData.simulator.flatMap(Mode.init(rawValue:)) ?? Mode(rawValue: saved) ?? .blind }
 
     var body: some View {
-        Page { _ in
-            Deck {
-                VStack(alignment: .leading, spacing: 10) {
-                    WideChoice(name: "Simulator", options: Mode.allCases.map { ($0, $0.rawValue) }, chosen: mode) { shown = $0; saved = $0.rawValue }
-                    Text(mode.line).qsText(14).foregroundStyle(QS.dim).fixedSize(horizontal: false, vertical: true)
-                }
-                Feed(name: "The model's trades", remote: model.desk.market, retry: reload) { s in
-                    if let s { content(s) } else { Blank(title: "No model trades yet", text: "The server has not calculated the model yet. The simulators need its prices and trades.") { Button("Check again", action: reload).buttonStyle(EdgeStyle()) } }
+        LongSheet(Screen.simulators.title) {
+            WideChoice(name: "Simulator", options: Mode.allCases.map { ($0, $0.rawValue) }, chosen: mode) { shown = $0; saved = $0.rawValue }
+        } content: {
+            Page { size in
+                Deck {
+                    Text(mode.line).qsText(13).foregroundStyle(QS.text).fixedSize(horizontal: false, vertical: true)
+                    Feed(name: "The model's trades", remote: model.desk.market, retry: reload) { s in
+                        if let s { content(s, size) } else { Blank(title: "No model trades yet", text: "The server has not calculated the model yet. The simulators need its prices and trades.") { Button("Check again", action: reload).buttonStyle(EdgeStyle()) } }
+                    }
                 }
             }
         }
+        .foregroundStyle(QS.bone)
+        .tint(QS.bone)
         .task { await model.desk.load(.simulators) }
-        .qsScreen(Screen.simulators.title)
     }
 
     private func reload() { Task { await model.desk.load(.simulators, force: true) } }
 
-    @ViewBuilder private func content(_ s: ModelSnapshot) -> some View {
+    @ViewBuilder private func content(_ s: ModelSnapshot, _ size: CGSize) -> some View {
         switch mode {
-        case .blind: BlindView(snapshot: s, book: model.desk.blind)
+        case .blind: BlindView(snapshot: s, book: model.desk.blind, size: size)
         case .time:
-            if let f = TimeMachine.Feed(s) { TimeMachineView(feed: f, accounts: (model.dashboard?.accounts.value ?? []).compactMap(SimAccount.init) + [.standard]) } else { short }
+            if let f = TimeMachine.Feed(s) { TimeMachineView(feed: f, accounts: (model.dashboard?.accounts.value ?? []).compactMap(SimAccount.init) + [.standard], size: size) } else { short }
         case .luck:
-            if let m = Luck.Market(s) { LuckView(market: m) } else { short }
+            if let m = Luck.Market(s) { LuckView(market: m, size: size) } else { short }
         }
         Note("Prices and trades to \(DayNo.text(s.lastClosed)). Source: \(s.source)." + (s.unread > 0 ? " \(s.unread) rows could not be read and are missing." : ""), s.unread > 0 ? .warn : .quiet)
     }

@@ -6,7 +6,7 @@ import { DEFAULT_CSV_TZ, DEFAULT_RESET_TZ } from "./tz";
 import type { PersonalAccount, PersonalOpts, PersonalReport, PersonalTrade } from "./types";
 
 /** Bump when output or text changes (goes into backend's cache key). */
-export const PERSONAL_VERSION = "1.0";
+export const PERSONAL_VERSION = "1.1";
 
 export const DEFAULT_PERSONAL_ACCOUNT: PersonalAccount = { size: 10000, phase: 1, dailyLossPct: 5, maxLossPct: 10, csvTimeZone: DEFAULT_CSV_TZ, dailyResetZone: DEFAULT_RESET_TZ };
 
@@ -28,9 +28,9 @@ export function personalReport(trades: PersonalTrade[], account: PersonalAccount
   const at = analyzeTrades(trades, opts);
   const summary = summarize(at);
   summary.notes.push(
-    `Antagelse om tidszoner: filens tider læses som ${acc.csvTimeZone ?? DEFAULT_CSV_TZ} (MT5-platformtid) og gemmes i UTC; det daglige tabsloft nulstilles ved midnat ${acc.dailyResetZone ?? DEFAULT_RESET_TZ}. Kan ændres på kontoen.`,
+    `Time zone assumption: the file's times are read as ${acc.csvTimeZone ?? DEFAULT_CSV_TZ} (MT5 platform time) and stored in UTC; the daily loss limit resets at midnight ${acc.dailyResetZone ?? DEFAULT_RESET_TZ}. This can be changed on the account.`,
   );
-  if (!account) summary.notes.push("Ingen konto valgt: regnet med en 10k-konto i fase 1 (5 % dagligt tab, 10 % maks tab).");
+  if (!account) summary.notes.push("No account chosen: calculated with a 10k account in Challenge (5% daily loss, 10% max loss).");
   return {
     account: { ...acc, csvTimeZone: acc.csvTimeZone ?? DEFAULT_CSV_TZ, dailyResetZone: acc.dailyResetZone ?? DEFAULT_RESET_TZ, assumed: !account },
     summary,

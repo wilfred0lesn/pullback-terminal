@@ -2,110 +2,86 @@
 
 import { useState } from "react";
 import { BOTS, REAL, START_USD, type BotInfo, type Line, type Tape } from "@/lib/crypto/paper";
-import { cls, signedUsd, usd } from "@/lib/format";
-import { Cell, Pick, Shell, useSize } from "../timeluck/bits";
+import { cls, num, px, signed, signedUsd, tone, usd } from "@/lib/format";
 import type { Perp } from "@/lib/crypto/hyper";
+import { Side } from "../drawing";
+import { Sheet, Tabs } from "../sheet";
+import { Area, Tal } from "../timeluck/bits";
+import { Mini, Rules } from "./bits";
 import { useRunner, type CoinView, type View } from "./useRunner";
 import { TurboIgnition } from "./TurboIgnition";
 import { TurboPanel } from "./TurboPanel";
+import { TrendPanel } from "./TrendPanel";
 import { TaxPanel } from "./TaxPanel";
 import { Wallet } from "./Wallet";
 
 const NAME = Object.fromEntries(BOTS.map((b) => [b.id, b.name]));
-const price = (x: number | null) => (x === null ? "–" : x >= 1000 ? x.toFixed(1) : x >= 1 ? x.toFixed(3) : x >= 0.01 ? x.toFixed(5) : x.toFixed(9));
-const pct = (x: number, d = 2) => `${x < 0 ? "−" : "+"}${Math.abs(100 * x).toFixed(d)} %`;
-const tone = (x: number) => (Math.abs(x) < 0.005 ? undefined : x > 0 ? "tl-pass" : "tl-dead");
+const price = (x: number | null) => (x ?? 0) >= 1000 ? num(x, 1) : px(x, x === null ? 0 : x >= 1 ? 3 : x >= 0.01 ? 5 : 9);
+const sp = (x: number, d = 2) => `${signed(100 * x, d)}%`;
 const ran = (ms: number) => {
   const m = Math.floor(ms / 60000);
-  return m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} t ${m % 60} min` : `${Math.floor(m / 1440)} d ${Math.floor((m % 1440) / 60)} t`;
+  return m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${Math.floor(m / 1440)} d ${Math.floor((m % 1440) / 60)} h`;
 };
-const hms = (t: number) => new Date(t).toLocaleTimeString("da-DK", { hour12: false });
-
-function Curve({ l, lo, hi }: { l: Line; lo: number; hi: number }) {
-  const [ref, w, h] = useSize();
-  const c = [...l.b.curve.map((x) => x[1]), l.eq];
-  const X = (i: number) => (c.length > 1 ? (i / (c.length - 1)) * w : 0);
-  const Y = (v: number) => 3 + (1 - (v - lo) / (hi - lo)) * (h - 6);
-  return (
-    <div className="cr-curve" ref={ref}>
-      {w > 0 && (
-        <svg width={w} height={h} role="img" aria-label={`${NAME[l.id]}: fra ${usd(START_USD, 0)} til ${usd(l.eq)}`}>
-          <line x1={0} x2={w} y1={Y(START_USD)} y2={Y(START_USD)} />
-          <path d={c.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join("")} />
-        </svg>
-      )}
-    </div>
-  );
-}
+const hms = (t: number) => new Date(t).toLocaleTimeString("en-GB", { hour12: false });
 
 function verdict(b: BotInfo, l: Line): string {
-  if (l.b.halted) return `STOPPET: tabte ${Math.round(b.maxLoss * 100)} %`;
-  if (b.id === "coin") return "Målestok for rent held";
-  if (l.b.n < b.judge) return `${l.b.n} af ${b.judge} handler før dom`;
-  if (l.b.sum <= 0) return "DUMPET: taber pr. handel";
-  return (l.t ?? 0) >= 2.33 ? "Lovende, ikke bevist" : "Kan være held";
-}
-
-function Bot({ b, l, rank, lo, hi }: { b: BotInfo; l: Line; rank: number; lo: number; hi: number }) {
-  const held = Object.keys(l.b.pos);
-  return (
-    <section className={cls("cr-bot", l.b.halted && "halt")} aria-label={b.name}>
-      <header>
-        <i>{rank}</i>
-        <b>{b.name}</b>
-        <span>{b.tempo}</span>
-        <em className={cls(tone(l.net), "v")}>{pct(l.net / START_USD)}</em>
-      </header>
-      <Curve l={l} lo={lo} hi={hi} />
-      <dl>
-        <div><dt>Resultat</dt><dd className={cls("v", tone(l.net))}>{signedUsd(l.net)}</dd></div>
-        <div><dt>Uden omkostninger</dt><dd>{signedUsd(l.gross)}</dd></div>
-        <div><dt>Gebyr og spread</dt><dd>−{usd(l.cost)}</dd></div>
-        <div><dt>Skat, op til</dt><dd>{l.tax > 0.005 ? `−${usd(l.tax)}` : usd(0)}</dd></div>
-        <div><dt>Afsluttet · vundet</dt><dd>{l.b.n} · {l.b.n ? `${Math.round((100 * l.b.wins) / l.b.n)} %` : "–"}</dd></div>
-        <div><dt>Ejer nu</dt><dd>{held.length ? held.join(" ") : "intet"}</dd></div>
-      </dl>
-      <p className="cr-verdict">{verdict(b, l)}</p>
-      <details>
-        <summary>{b.proof}</summary>
-        <p>{b.rule}</p>
-      </details>
-    </section>
-  );
+  if (l.b.halted) return `Stopped: lost ${Math.round(b.maxLoss * 100)}%`;
+  if (b.id === "coin") return "Yardstick for pure luck";
+  if (l.b.n < b.judge) return `${num(l.b.n, 0)} of ${num(b.judge, 0)} trades before a verdict`;
+  if (l.b.sum <= 0) return "Failed: loses per trade";
+  return (l.t ?? 0) >= 2.33 ? "Promising, not proven" : "Could be luck";
 }
 
 function Coins({ coins }: { coins: (CoinView & Partial<Perp>)[] }) {
   return (
-    <div className="cr-coins">
-      {coins.map((c) => (
-        <div key={c.sym}>
-          <span>{c.sym}{c.lev ? <em>{c.lev}x</em> : null}</span>
-          <b className={cls(c.dir > 0 && "mv-up", c.dir < 0 && "mv-dn")}>{price(c.px)}</b>
-          <i aria-hidden><u style={{ width: `${50 + 50 * c.press}%` }} /></i>
-          <small>{c.px === null ? "venter" : c.chg === undefined ? `spread ${(c.spread * 1e4).toFixed(1)} bp` : `${pct(c.chg, 1)} i døgnet`}</small>
-        </div>
-      ))}
-    </div>
+    <Area title="Coins now" aside="The thick line is the balance between buyers and sellers" className="col-12" flush>
+      <div className="ct-coins">
+        {coins.map((c) => (
+          <div key={c.sym}>
+            <span className="k">
+              {c.sym}
+              {c.lev ? <em>cap {c.lev}x</em> : null}
+            </span>
+            <b className={c.dir < 0 ? "dn" : "white"}>
+              {price(c.px)}
+            </b>
+            <Press v={c.press} />
+            <small>{c.px === null ? "waiting" : c.chg === undefined ? `spread ${px(c.spread * 1e4, 1)} bp` : `${sp(c.chg, 1)} in 24 hours`}</small>
+          </div>
+        ))}
+      </div>
+    </Area>
+  );
+}
+
+/** Ordrebogens balance: midten er lige mange købere og sælgere */
+function Press({ v }: { v: number }) {
+  const x = 50 + 50 * Math.max(-1, Math.min(1, v));
+  return (
+    <svg className="ct-press" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden>
+      <path className="dw-l dw-hair" d="M0,6H100" />
+      <path className="dw-l dw-thin" d="M50,1V11" />
+      <path className="dw-l dw-trade" d={`M50,6H${x}`} />
+    </svg>
   );
 }
 
 function Stream({ tape }: { tape: Tape[] }) {
   return (
-    <section className="cr-tape" aria-label="Seneste handler">
-      <h2>HANDLER LIVE</h2>
-      {tape.length === 0 && <p className="bl-note">Ingen handler endnu. LYN og MØNTKAST begynder få sekunder efter start.</p>}
-      <ol>
+    <Area title="Trades live" className="col-3" flush>
+      {tape.length === 0 && <p className="empty">No trades yet. FLASH and COIN TOSS begin a few seconds after the start.</p>}
+      <ol className="ct-tape">
         {tape.slice(0, 24).map((t) => (
           <li key={t.id}>
             <time>{hms(t.t)}</time>
-            <b>{NAME[t.bot]}</b>
-            <span className={t.side > 0 ? "buy" : "sell"}>{t.side > 0 ? "KØB" : "SALG"}</span>
+            <span className="white"><Side side={t.side} size={8} label={false} /> {t.side > 0 ? "Buy" : "Sell"}</span>
             <span>{t.sym}</span>
-            <em className={cls("v", t.pnl !== undefined && tone(t.pnl))}>{t.fail ? "FEJLEDE" : t.pnl !== undefined ? signedUsd(t.pnl) : usd(t.usd, 0)}</em>
+            <span>{NAME[t.bot]}</span>
+            <b className={t.pnl !== undefined ? tone(t.pnl) : undefined}>{t.fail ? "Failed" : t.pnl !== undefined ? signedUsd(t.pnl) : usd(t.usd, 0)}</b>
           </li>
         ))}
       </ol>
-    </section>
+    </Area>
   );
 }
 
@@ -117,25 +93,26 @@ function Controls({ v, act, mode, ignite }: { v: View; act: Act; mode: Mode; ign
   const src = mode === "turbo" ? v.hyper : v;
   const used = mode === "turbo" ? v.turbo.some((l) => l.b.n > 0) : v.lines.some((l) => l.b.fills > 0);
   return (
-    <>
-      <div className="cr-bar">
-        <span className={cls("cr-link", src.link)}>{src.link === "live" ? "LIVE" : src.link === "connecting" ? "FORBINDER" : "AFBRUDT"}</span>
-        <span>{mode === "turbo" ? "Hyperliquid" : "Kraken"} · {src.rate} opdateringer/s</span>
-        <span>{v.running ? "Robotterne kører" : "Pause"} · {ran(mode === "turbo" ? v.turboRan : v.ran)} i alt</span>
-        {mode === "rolig" && v.candles !== "klar" && <span className={v.candles === "fejl" ? "cr-err" : undefined}>{v.candles === "fejl" ? `Historik: ${v.candleError}. Prøver igen.` : "Henter historik til TREND, UDBRUD og SPURT"}</span>}
+    <div className="valg">
+      <div className="ct-link">
+        <span className={cls("ct-state", src.link)}>{src.link === "live" ? "Live" : src.link === "connecting" ? "Connecting" : "Disconnected"}</span>
+        <span>{mode === "turbo" ? "Hyperliquid" : "Kraken"}, {src.rate} updates a second</span>
+        <span className="white">{v.running ? "The robots are running" : "Paused"}</span>
+        <span>{ran(mode === "turbo" ? v.turboRan : v.ran)} in total</span>
+        {mode === "rolig" && v.candles !== "klar" && <span className={cls(v.candles === "fejl" && "white")}>{v.candles === "fejl" ? `History: ${v.candleError}. Trying again.` : "Loading history for TREND, BREAKOUT and SPURT"}</span>}
       </div>
-      <div className="bl-actions">
-        <button type="button" className={cls("btn", !v.running && "bl-go")} onClick={() => (!v.running && mode === "turbo" ? ignite() : act.setRunning(!v.running))}>{v.running ? "PAUSE" : used ? "FORTSÆT" : "START ROBOTTERNE"}</button>
-        {v.running && <button type="button" className="btn danger" onClick={act.sellAll}>STOP OG LUK ALT</button>}
-        {used && !wipe && <button type="button" className="btn" onClick={() => setWipe(true)}>NULSTIL</button>}
+      <div className="tools">
+        <button type="button" className={cls("btn", !v.running && "pri")} onClick={() => (!v.running && mode === "turbo" ? ignite() : act.setRunning(!v.running))}>{v.running ? "Pause" : used ? "Continue" : "Start the robots"}</button>
+        {v.running && <button type="button" className="btn danger" onClick={act.sellAll}>Stop and close all</button>}
+        {used && !wipe && <button type="button" className="btn" onClick={() => setWipe(true)}>Reset</button>}
         {wipe && (
           <>
-            <button type="button" className="btn danger" onClick={() => { act.reset(mode === "turbo"); setWipe(false); }}>JA, START {mode === "turbo" ? "TURBO" : "DE ROLIGE"} FORFRA</button>
-            <button type="button" className="btn" onClick={() => setWipe(false)}>FORTRYD</button>
+            <button type="button" className="btn danger" onClick={() => { act.reset(mode === "turbo"); setWipe(false); }}>Yes, start {mode === "turbo" ? "turbo" : "the calm robots"} over</button>
+            <button type="button" className="btn" onClick={() => setWipe(false)}>Cancel</button>
           </>
         )}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -150,20 +127,55 @@ function Calm({ v }: { v: View }) {
   const hi = Math.max(START_USD + 2, ...all);
   return (
     <>
-      <div className="bl-cells">
-        <Cell k="ALLE FEM ROBOTTER" v={signedUsd(total)} s={`af ${usd(START_USD * BOTS.length, 0)} i legetøjspenge`} c={tone(total)} />
-        <Cell k="SPIST AF OMKOSTNINGER" v={usd(cost)} s="gebyrer, spread og netværk" />
-        <Cell k="HANDLER" v={String(fills)} s={v.ran > 60000 ? `${(fills / (v.ran / 60000)).toFixed(1)} i minuttet` : "køb og salg"} />
-        <Cell k="BARE EJE SOL" v={v.sol === null ? "–" : pct(v.sol)} s="siden start, til sammenligning" />
-      </div>
-      <div className="cr-main">
-        <div className="cr-bots">
-          {BOTS.map((b) => <Bot key={b.id} b={b} l={v.lines.find((l) => l.id === b.id)!} rank={order.indexOf(b.id) + 1} lo={lo} hi={hi} />)}
+      <div className="grid">
+        <div className="col-12 tal-row ct-sum">
+          <Tal k="All five robots" v={signedUsd(total)} s={`of ${usd(START_USD * BOTS.length, 0)} in play money`} />
+          <Tal k="Eaten by costs" v={usd(cost)} s="fees, spread and network" />
+          <Tal k="Trades" v={num(fills, 0)} s={v.ran > 60000 ? `${px(fills / (v.ran / 60000), 1)} a minute` : "buys and sells"} />
+          <Tal k="Just holding SOL" v={v.sol === null ? "–" : sp(v.sol)} s="since the start, for comparison" />
         </div>
+        <Area title="The robots" aside="All curves have the same scale. The line across is the starting amount." className="col-9 ct-list" flush>
+          <table className="tbl static ct-bots">
+            <thead>
+              <tr>
+                <th>No.</th>
+                <th className="l">Robot</th>
+                <th className="l">Account</th>
+                <th>Result</th>
+                <th>Before costs</th>
+                <th>Fees and spread</th>
+                <th>Tax, up to</th>
+                <th>Closed / won</th>
+                <th className="l">Holds now and verdict</th>
+              </tr>
+            </thead>
+            <tbody>
+              {BOTS.map((b) => {
+                const l = v.lines.find((x) => x.id === b.id)!;
+                const held = Object.keys(l.b.pos);
+                return (
+                  <tr key={b.id} className={cls(l.b.halted && "is-halt")}>
+                    <td className="ct-nr">{order.indexOf(b.id) + 1}</td>
+                    <td className="l" data-k="Robot"><b className="white">{b.name}</b><small>{b.tempo}</small></td>
+                    <td className="l ct-mini"><Mini values={[...l.b.curve.map((x) => x[1]), l.eq]} base={START_USD} lo={lo} hi={hi} label={`${b.name}: from ${usd(START_USD, 0)} to ${usd(l.eq)}`} /></td>
+                    <td data-k="Result"><b className={tone(l.net)}>{signedUsd(l.net)}</b><small>{sp(l.net / START_USD)}</small></td>
+                    <td data-k="Before costs">{signedUsd(l.gross)}</td>
+                    <td data-k="Fees and spread">{l.cost > 0.005 ? `−${usd(l.cost)}` : usd(0)}</td>
+                    <td data-k="Tax, up to">{l.tax > 0.005 ? `−${usd(l.tax)}` : usd(0)}</td>
+                    <td data-k="Closed / won">{num(l.b.n, 0)} / {l.b.n ? `${Math.round((100 * l.b.wins) / l.b.n)}%` : "–"}</td>
+                    <td className="l ct-say" data-k="Holds now and verdict"><span className="white">{held.length ? held.join(" ") : "nothing"}</span><small>{verdict(b, l)}</small></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <Rules items={BOTS.map((b) => ({ name: b.name, tag: b.proof, rule: b.rule }))} />
+        </Area>
         <Stream tape={v.tape} />
+        <Coins coins={v.coins} />
       </div>
-      <p className="bl-note">
-        Uden gearing, som almindelige køb i Phantom. Hver ordre handles efter {REAL.delayMs / 1000} sekund til den kurs, der gælder da, gennem ordrebogen på Kraken. Gebyret er sat som hos Jupiter: 0,1 % pr. handel og 0,02 % for SOL. {Math.round(REAL.failPct * 100)} % af ordrerne fejler. Forsinkelse, fejl og netværksgebyr er antagelser. På Solana kan prisen være dårligere, især for memecoins. Skatten er et groft loft med op til 53 % af gevinster og cirka 26 % fradrag for tab, ikke rådgivning.
+      <p className="note foot">
+        Without leverage, like ordinary buys in Phantom. Each order is filled after {px(REAL.delayMs / 1000, REAL.delayMs % 1000 ? 1 : 0)} second at the price that applies then, through the order book on Kraken. The fee is set as at Jupiter: 0.1% per trade and 0.02% for SOL. {Math.round(REAL.failPct * 100)}% of the orders fail. Delay, failures and network fee are assumptions. On Solana the price can be worse, especially for memecoins. The tax is a rough upper limit with up to 53% of gains and about 26% deduction for losses, not advice.
       </p>
     </>
   );
@@ -173,8 +185,7 @@ function Live({ v, act, mode, ignite }: { v: View; act: Act; mode: Mode; ignite:
   return (
     <>
       <Controls key={mode} v={v} act={act} mode={mode} ignite={ignite} />
-      {mode === "turbo" ? <TurboPanel v={v} shots={act.shots} setGear={act.setGear} /> : <Calm v={v} />}
-      <Coins coins={mode === "turbo" ? v.hyper.coins : v.coins} />
+      {mode === "turbo" ? <TurboPanel v={v} shots={act.shots} setGear={act.setGear} coins={<Coins coins={v.hyper.coins} />} /> : <Calm v={v} />}
     </>
   );
 }
@@ -189,25 +200,31 @@ export default function CryptoTerminal({ owner }: { owner: boolean }) {
     if (m === "turbo" && mode !== "turbo" && act.view?.running) setBoom(true);
   };
   return (
-    <Shell name="CRYPTO" sub="PAPIRHANDEL · INGEN RIGTIGE PENGE" active="crypto">
-      <section className="bl-head">
-        <h1>{mode === "turbo" ? "Fuld indsats. Handler på sekunder." : "Fem robotter. Samme marked. Hvem overlever gebyrerne?"}</h1>
-        <p>{mode === "turbo" ? "Fem robotter satser 90 % af kontoen med gearing, både op og ned, og reagerer på hver kursændring. Brænder en konto af, får robotten en ny." : `Hver robot får ${usd(START_USD, 0)} i legetøjspenge og handler på rigtige livekurser. Den ene kaster bare med en mønt. Kan de andre ikke slå den, er de ikke pengene værd.`}</p>
+    <Sheet page="crypto" title="Crypto" sub="Paper trading, no real money" tabs={<Tabs label="Tempo" items={[{ id: "turbo", name: "Turbo" }, { id: "rolig", name: "Calm" }]} value={mode} onPick={(id) => pick(id as Mode)} />}>
+      <section className="ct-head">
+        <h2>{mode === "turbo" ? "All in. Trades in seconds." : "Five robots. Same market. Who survives the fees?"}</h2>
+        <p>{mode === "turbo" ? "Five robots bet 90% of the account with leverage, both up and down, and react to every price change. If an account burns out, the robot gets a new one." : `Each robot gets ${usd(START_USD, 0)} in play money and trades on real live prices. One of them just tosses a coin. If the others cannot beat it, they are not worth the money.`}</p>
       </section>
-      <Pick<Mode> label="Tempo" value={mode} options={[["turbo", "TURBO"], ["rolig", "ROLIG"]]} onChange={pick} />
       {!owner ? (
-        <p className="bl-note">Siden er kun åben for ejeren af terminalen.</p>
+        <p className="empty">This page is only open to the owner of the terminal.</p>
       ) : act.other ? (
-        <p className="bl-note">Robotterne kører allerede i et andet vindue. Luk det, så tager dette vindue over.</p>
+        <p className="empty">The robots are already running in another window. Close it, and this window takes over.</p>
       ) : act.view ? (
         <Live v={act.view} act={act} mode={mode} ignite={() => setBoom(true)} />
       ) : (
-        <p className="bl-note">Forbinder til markedet…</p>
+        <p className="empty">Connecting to the market…</p>
       )}
       {boom && act.view && <TurboIgnition gear={act.view.gear} onBoom={() => act.setRunning(true)} onDone={() => setBoom(false)} />}
-      {owner && <TaxPanel />}
-      {owner && <Wallet />}
-      <p className="bl-note">Både TURBO og ROLIG kører, mens siden er åben. Kontiene gemmes kun i denne browser.</p>
-    </Shell>
+      {owner && (
+        <div className="grid">
+          <TaxPanel />
+          <div className="col-5 stack">
+            <TrendPanel />
+            <Wallet />
+          </div>
+        </div>
+      )}
+      <p className="note foot">Turbo and Calm run while the page is open and are saved only in this browser. TREND on the server runs every night on its own.</p>
+    </Sheet>
   );
 }

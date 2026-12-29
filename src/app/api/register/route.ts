@@ -14,15 +14,15 @@ const bad = (error: string, status = 400) => NextResponse.json({ ok: false, erro
 
 /** Opret profil + første FTMO-konto med en invitationskode, og log brugeren ind. */
 export async function POST(req: NextRequest) {
-  if (process.env.NODE_ENV === "production" && !authConfigured()) return bad("Registrering er ikke sat op", 503);
+  if (process.env.NODE_ENV === "production" && !authConfigured()) return bad("Registration is not set up", 503);
   const ip = clientIp(req.headers);
   let b: Record<string, unknown>;
   try {
     // Avataren må fylde op til AVATAR_MAX tegn; resten af felterne er små
     b = await readJsonCapped<Record<string, unknown>>(req, AVATAR_MAX + 16_384);
-    if (!b || typeof b !== "object" || Array.isArray(b)) return bad("Ugyldig forespørgsel");
+    if (!b || typeof b !== "object" || Array.isArray(b)) return bad("Invalid request");
   } catch {
-    return bad("Ugyldig forespørgsel");
+    return bad("Invalid request");
   }
   // Samme IP-spærring som login; kan den ikke læses, afvises forsøget (fail closed)
   const gate = await loginGate({ kind: "ip", ip });
@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
   const invite = typeof b.invite === "string" ? b.invite.slice(0, 40) : "";
   if (invite.length < 8 || !(await inviteValid(invite))) {
     await loginFailed({ kind: "ip", ip });
-    return bad("Invitationskoden er forkert, brugt eller udløbet");
+    return bad("The invitation code is wrong, used or expired");
   }
   // Koden er gyldig: herefter er det formularfejl, ikke gætteri, så forsøget tæller ikke mod spærringen
   await loginSucceeded(gate.ids);
@@ -40,28 +40,28 @@ export async function POST(req: NextRequest) {
   const name = cleanDisplayName(b.name);
   const username = cleanUsername(b.username);
   const password = typeof b.password === "string" ? b.password : "";
-  if (!name) return bad("Skriv dit navn");
-  if (!USERNAME_RE.test(username)) return bad("Brugernavn: 3–24 tegn, kun a–z, 0–9, punktum, bindestreg og understreg");
-  if (password.length < 10 || password.length > 200) return bad("Adgangskoden skal være på mindst 10 tegn");
-  if (password.toLowerCase().includes(username)) return bad("Adgangskoden må ikke indeholde dit brugernavn");
+  if (!name) return bad("Enter your name");
+  if (!USERNAME_RE.test(username)) return bad("Username: 3–24 characters, only a–z, 0–9, full stop, hyphen and underscore");
+  if (password.length < 10 || password.length > 200) return bad("The password must be at least 10 characters");
+  if (password.toLowerCase().includes(username)) return bad("The password must not contain your username");
   let avatar: string | null;
   try {
     avatar = cleanAvatar(b.avatar);
   } catch (e) {
-    return bad(e instanceof Error ? e.message : "Ugyldigt billede");
+    return bad(e instanceof Error ? e.message : "Invalid picture");
   }
 
   // Konto
   const acctSize = b.acctSize;
   const phase = b.phase;
   const balance = b.balance;
-  if (!fin(acctSize) || acctSize < 1000 || acctSize > 2_000_000) return bad("Ugyldig kontostørrelse");
-  if (typeof phase !== "string" || !PHASES.some((p) => p.id === phase)) return bad("Ugyldig fase");
-  if (!fin(balance) || balance <= acctSize * 0.9 || balance > acctSize * 2) return bad("Balancen skal ligge over max loss-gulvet (90 % af kontostørrelsen)");
+  if (!fin(acctSize) || acctSize < 1000 || acctSize > 2_000_000) return bad("Invalid account size");
+  if (typeof phase !== "string" || !PHASES.some((p) => p.id === phase)) return bad("Invalid phase");
+  if (!fin(balance) || balance <= acctSize * 0.9 || balance > acctSize * 2) return bad("The balance must be above the max loss floor (90% of the account size)");
   const accType = b.accType === "Normal" ? "Normal" : "Swing";
   const accountName = cleanDisplayName(b.accountName) || `FTMO ${Math.round(acctSize / 1000)}k`;
 
-  if (await usernameTaken(username)) return bad("Brugernavnet er optaget");
+  if (await usernameTaken(username)) return bad("The username is taken");
 
   // LinkedIn-profil hentet tidligere i samme browser (valgfrit)
   const pendingId = req.cookies.get(LI_PENDING_COOKIE)?.value;
@@ -71,17 +71,17 @@ export async function POST(req: NextRequest) {
   try {
     user = await createUser({ username, name, passHash: await hashPassword(password), avatar, linkedinSub: pending?.sub ?? null });
   } catch (e) {
-    // Egne beskeder ("Brugernavnet er optaget") vises; databasefejl logges og vises generisk
+    // Egne beskeder ("The username is taken") vises; databasefejl logges og vises generisk
     if (e instanceof DbError || !(e instanceof Error)) {
       console.error("register:", e instanceof Error ? e.message : String(e));
-      return bad("Kunne ikke oprette bruger", 500);
+      return bad("The user could not be created", 500);
     }
     return bad(e.message);
   }
   // Invitationen bruges først nu; nåede en anden den i mellemtiden, rulles brugeren tilbage
   if (!(await consumeInvite(invite, user.id))) {
     await deleteUser(user.id).catch(() => {});
-    return bad("Invitationskoden er lige blevet brugt af en anden");
+    return bad("Someone else has just used the invitation code");
   }
   try {
     // Fasens anbefalede loft: 2,2 % (gap-sikret) for Funded, ellers standardloftet for en ny konto

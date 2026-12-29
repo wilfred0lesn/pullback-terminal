@@ -17,7 +17,7 @@ export interface Strat {
   /** Ugedage, der handles (bit 0–4) */
   wd: number;
 }
-const DAYNAMES = ["man", "tir", "ons", "tor", "fre"];
+const DAYNAMES = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 /** Så mange dage bruges til at varme reglerne op */
 export const WARM = 45;
 
@@ -43,15 +43,15 @@ export function makeStrat(id: number, seed: number, pairs: number): Strat {
 }
 
 export function describe(s: Strat, sym: string): string {
-  const buy = s.inv > 0 ? "Køb" : "Sælg";
-  const opp = s.inv > 0 ? "sælg" : "køb";
+  const buy = s.inv > 0 ? "Buy" : "Sell";
+  const opp = s.inv > 0 ? "sell" : "buy";
   const rule =
     s.kind === "ma"
-      ? `${buy} ${sym}, når ${s.a}-dages snittet er over ${s.b}-dages snittet, ellers ${opp}`
+      ? `${buy} ${sym} when the ${s.a}-day average is above the ${s.b}-day average, otherwise ${opp}`
       : s.kind === "fade"
-        ? `${buy} ${sym}, når kursen er ${s.b.toFixed(1)} udsving under sit ${s.a}-dages snit, og ${opp}, når den er lige så langt over`
-        : `${buy} ${sym} ved ny ${s.a}-dages top, og ${opp} ved ny ${s.a}-dages bund`;
-  return s.wd === 31 ? rule : `${rule}, kun ${DAYNAMES.filter((_, i) => s.wd & (1 << i)).join(", ")}`;
+        ? `${buy} ${sym} when the price is ${s.b.toFixed(1)} swings below its ${s.a}-day average, and ${opp} when it is just as far above`
+        : `${buy} ${sym} at a new ${s.a}-day high, and ${opp} at a new ${s.a}-day low`;
+  return s.wd === 31 ? rule : `${rule}, only ${DAYNAMES.filter((_, i) => s.wd & (1 << i)).join(", ")}`;
 }
 
 /** Dagligt udbytte i R (1R = to gange parrets typiske dagsudsving) for hver dag fra WARM. Positionen kendes dagen før. */

@@ -38,8 +38,8 @@ export type GuardTarget =
 
 export type Gate = { ok: true } | { ok: false; status: 429 | 503; error: string };
 
-const TOO_MANY = (min: number): Gate => ({ ok: false, status: 429, error: `For mange forsøg. Prøv igen om ${min} minutter.` });
-export const UNAVAILABLE: Gate = { ok: false, status: 503, error: "Login er midlertidigt utilgængeligt. Prøv igen om lidt." };
+const TOO_MANY = (min: number): Gate => ({ ok: false, status: 429, error: `Too many attempts. Try again in ${min} minutes.` });
+export const UNAVAILABLE: Gate = { ok: false, status: 503, error: "Sign-in is temporarily unavailable. Try again shortly." };
 
 /** Må forsøget gå videre? Læses tællingen ikke, svares 503 (fail closed). Ejeren har kun IP-loftet. */
 export async function checkGate(count: CountFails, t: GuardTarget): Promise<Gate> {

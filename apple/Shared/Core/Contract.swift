@@ -81,7 +81,7 @@ enum Screen: String, CaseIterable, Identifiable, Sendable {
         case .edge: "My Edge"
         case .lab: "Lab"
         case .simulators: "Simulators"
-        case .tokens: "Token Usage"
+        case .tokens: "Tokens"
         case .settings: "Settings"
         }
     }
@@ -89,7 +89,6 @@ enum Screen: String, CaseIterable, Identifiable, Sendable {
     var short: String {
         switch self {
         case .calculator: "Calculator"
-        case .tokens: "Tokens"
         default: title
         }
     }

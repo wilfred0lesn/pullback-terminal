@@ -1,9 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { DEFAULT_ACCOUNT, LIVE_SYMBOLS, SYMBOL_MAP, type AccountSettings } from "@/lib/config";
-import { cls, lots, pct, px, stamp, usd } from "@/lib/format";
+import { DEFAULT_ACCOUNT, LIVE_SYMBOLS, STRESS_STOP_R, SYMBOL_MAP, type AccountSettings } from "@/lib/config";
+import { cls, lots, pct, px, short, stamp, usd } from "@/lib/format";
 import { calcLots, usdPerUnitFromPrice, type CalcQuote } from "@/lib/lotcalc";
+import { Side } from "../drawing";
+import { Tal } from "../timeluck/bits";
+import { LotDrawing } from "./LotDrawing";
+import { parseMoney, parseNumber } from "./parse";
 
 type CalcAccount = Pick<AccountSettings, "balance" | "acctSize" | "dayLossPct" | "maxLossPct" | "lotUnits" | "lotStep">;
 
@@ -17,7 +21,8 @@ export interface LotCalculatorProps {
 }
 
 const FRESH: CalcAccount = { ...DEFAULT_ACCOUNT, balance: 10000, acctSize: 10000 };
-const parse = (s: string) => (s.trim() === "" ? NaN : Number(s.replace(",", ".")));
+/** Et beløb som tekst til et felt: hele dollars eller to decimaler, aldrig tre, som kunne ligne tusinder */
+const moneyText = (x: number) => (Number.isInteger(x) ? String(x) : x.toFixed(2));
 
 /** Risiko og lots før en ordre. Regner kun i browseren og gemmer intet. */
 export function LotCalculator({ quotes, account = FRESH, riskUsd, sym: initialSym }: LotCalculatorProps) {
@@ -27,34 +32,34 @@ export function LotCalculator({ quotes, account = FRESH, riskUsd, sym: initialSy
   const [entryStr, setEntry] = useState<string | null>(null);
   const [pipsStr, setPips] = useState<string | null>(null);
   const [rateStr, setRate] = useState<string | null>(null);
-  const [balance, setBalance] = useState(String(account.balance));
-  const [size, setSize] = useState(String(account.acctSize));
+  const [balance, setBalance] = useState(moneyText(account.balance));
+  const [size, setSize] = useState(moneyText(account.acctSize));
   const [risk, setRisk] = useState(() => (riskUsd !== undefined ? riskUsd : account.acctSize * 0.005).toFixed(2));
   const [dayPct, setDayPct] = useState(account.dayLossPct);
   const [lost, setLost] = useState("0");
 
   const spec = SYMBOL_MAP[sym];
   const q = quotes.find((x) => x.sym === sym);
-  const entryTxt = entryStr ?? (q ? q.px.toFixed(spec.digits) : "");
-  const entry = parse(entryTxt);
-  const pipsTxt = pipsStr ?? (q?.stopDist ? (q.stopDist / spec.pip).toFixed(1) : "");
+  const entryTxt = entryStr ?? (q ? px(q.px, spec.digits) : "");
+  const entry = parseNumber(entryTxt);
+  const pipsTxt = pipsStr ?? (q?.stopDist ? px(q.stopDist / spec.pip, 1) : "");
   const derived = usdPerUnitFromPrice(sym, entry);
   const auto = Number.isFinite(derived) ? derived : q?.usdPerUnit;
   const needRate = auto === undefined && !(spec.base === "USD" || spec.quote === "USD");
-  const acctSize = parse(size);
+  const acctSize = parseMoney(size);
 
   const r = calcLots({
     sym,
     side,
     entry,
-    stopPips: parse(pipsTxt),
-    riskUsd: parse(risk),
-    usdPerUnit: auto ?? parse(rateStr ?? ""),
-    balance: parse(balance),
+    stopPips: parseNumber(pipsTxt),
+    riskUsd: parseMoney(risk),
+    usdPerUnit: auto ?? parseNumber(rateStr ?? ""),
+    balance: parseMoney(balance),
     acctSize,
     dayLossPct: dayPct,
     maxLossPct: account.maxLossPct,
-    lostToday: parse(lost),
+    lostToday: parseMoney(lost),
     lotUnits: account.lotUnits,
     lotStep: account.lotStep,
   });
@@ -73,11 +78,19 @@ export function LotCalculator({ quotes, account = FRESH, riskUsd, sym: initialSy
     </label>
   );
 
+  const say = r && {
+    ok: "Within both loss limits, even with a 1 R gap.",
+    gap: "Warning: The stop stays within the limit, but a 1 R gap past the stop can break it.",
+    breach: "STOP: This trade can break a loss limit. Lower the risk or do not trade.",
+    "too-small": `The smallest lot (${lots(account.lotStep)}) risks more than your amount at this stop distance.`,
+  }[r.status];
+
   return (
+    <div className="lotc-wrap">
     <div className="lotc">
-      <div className="form">
+      <div className="lotc-f form">
         <label>
-          PAR
+          Pair
           <select className="inp" value={sym} onChange={(e) => pick(e.target.value)}>
             {LIVE_SYMBOLS.map((s) => (
               <option key={s.sym}>{s.sym}</option>
@@ -85,83 +98,78 @@ export function LotCalculator({ quotes, account = FRESH, riskUsd, sym: initialSy
           </select>
         </label>
         <div className="field">
-          RETNING
+          Direction
           <div className="seg">
             <button type="button" className={cls(side === 1 && "on")} aria-pressed={side === 1} onClick={() => setSide(1)}>
-              LONG
+              <Side side={1} label={false} /> Buy
             </button>
             <button type="button" className={cls(side === -1 && "on")} aria-pressed={side === -1} onClick={() => setSide(-1)}>
-              SHORT
+              <Side side={-1} label={false} /> Sell
             </button>
           </div>
         </div>
-        {field("ENTRY", entryTxt, setEntry)}
-        {field("STOP (PIPS)", pipsTxt, setPips)}
-        {needRate && <div className="full lotc-wide">{field(`USD FOR 1 ${spec.quote}`, rateStr ?? "", setRate)}</div>}
-        {field("BALANCE ($)", balance, setBalance)}
-        {field("KONTOSTØRRELSE ($)", size, setSize)}
-        {field("RISIKO ($)", risk, setRisk)}
+        {field("Entry", entryTxt, setEntry)}
+        {field("Stop (pips)", pipsTxt, setPips)}
+        {needRate && <div className="full">{field(`Dollars for 1 ${spec.quote}`, rateStr ?? "", setRate)}</div>}
+        {field("Risk ($)", risk, setRisk)}
         <div className="field">
-          RISIKO I % AF KONTOEN
+          Risk as % of account
           <div className="seg">
             {[0.25, 0.5, 1].map((p) => (
-              <button key={p} type="button" disabled={!(acctSize > 0)} onClick={() => setRisk(((acctSize * p) / 100).toFixed(2))}>
-                {p}%
+              <button key={p} type="button" disabled={!(acctSize > 0)} onClick={() => setRisk(px((acctSize * p) / 100, 2))}>
+                {short(p)}%
               </button>
             ))}
           </div>
         </div>
-        {field("TABT I DAG, INKL. ÅBNE ($)", lost, setLost)}
+        {field("Balance ($)", balance, setBalance)}
+        {field("Account size ($)", size, setSize)}
+        {field("Lost today, incl. open ($)", lost, setLost)}
         <div className="field">
-          DAGLIGT TABSLOFT
+          Daily loss limit
           <div className="seg">
             {dayOptions.map((p) => (
               <button key={p} type="button" className={cls(dayPct === p && "on")} aria-pressed={dayPct === p} onClick={() => setDayPct(p)}>
-                {p}%
+                {short(p)}%
               </button>
             ))}
           </div>
         </div>
-      </div>
-
-      <div className="lotc-out" aria-live="polite">
-        {r ? (
-          <>
-            <div className="lotc-main">
-              <span className="kpi-l">LOTS I MT5</span>
-              <b>{lots(r.lots)}</b>
-              <span>
-                {side > 0 ? "LONG" : "SHORT"} {sym} · SL {px(r.stopPx, spec.digits)}
-              </span>
-            </div>
-            <dl>
-              <dt>Risiko ved stop</dt>
-              <dd>
-                {usd(r.riskUsd)} · {pct(r.riskPct, 2)}
-              </dd>
-              <dt>Værdi pr. pip</dt>
-              <dd>{usd(r.pipUsd)}</dd>
-              <dt>Tab ved gap (2,2R)</dt>
-              <dd>{usd(r.gapLoss)}</dd>
-              <dt>Plads i dag</dt>
-              <dd>{usd(r.dayRoom)}</dd>
-              <dt>Plads i alt</dt>
-              <dd>{usd(r.totalRoom)}</dd>
-            </dl>
-            <p className={cls("lotc-note", r.status)} role="status">
-              {r.status === "ok" && "Inden for begge tabslofter, også ved et gap på 1R."}
-              {r.status === "gap" && "ADVARSEL: Stoppet holder sig inden for loftet, men et gap på 1R ud over stoppet kan bryde det."}
-              {r.status === "breach" && "STOP: Handlen kan bryde et tabsloft. Sæt risikoen ned, eller lad være med at handle."}
-              {r.status === "too-small" && `Mindste lot (${account.lotStep}) risikerer mere end dit beløb ved denne stopafstand.`}
-            </p>
-          </>
-        ) : (
-          <p className="lotc-note">Udfyld alle felter med tal over 0 for at se lots.</p>
-        )}
-        <p className="lotc-src">
-          {q ? `Kurs fra ${stamp(q.asof)}. Tjek den mod MT5 før ordren.` : "Ingen gemt kurs. Tast kurs og stop fra MT5."} Swap og kommission er ikke med i risikoen ved stop.
+        <p className="note full">
+          {q ? `Price from ${stamp(q.asof)}. Check it against MT5 before you order.` : "No saved price. Type price and stop from MT5."} Swap and commission are not in the risk at the stop.
         </p>
       </div>
+
+      <div className="lotc-r">
+        <div className="lotc-top" aria-live="polite">
+          {r ? (
+            <>
+              <p className="lotc-main">
+                <b>{lots(r.lots)} lots</b>
+                <span>
+                  in MT5. {side > 0 ? "Buy" : "Sell"} {sym}, stop {px(r.stopPx, spec.digits)}
+                </span>
+              </p>
+              <p className={cls("lotc-say", r.status !== "ok" && "is-warn")} role="status">
+                {say}
+              </p>
+            </>
+          ) : (
+            <p className="lotc-say">Fill in every field with numbers above 0 to see the lots.</p>
+          )}
+        </div>
+        <LotDrawing sym={sym} digits={spec.digits} pip={spec.pip} side={side} entry={entry} stopPips={parseNumber(pipsTxt)} r={r} />
+        {r && (
+          <div className="tal-row">
+            <Tal k="Risk at the stop" v={usd(r.riskUsd)} s={`${pct(r.riskPct, 2)} of the account`} />
+            <Tal k="Value per pip" v={usd(r.pipUsd)} />
+            <Tal k="Loss in a gap" v={usd(r.gapLoss)} s={`${short(STRESS_STOP_R)} R`} />
+            <Tal k="Room today" v={usd(r.dayRoom)} s={`limit ${short(dayPct)}%`} />
+            <Tal k="Room in total" v={usd(r.totalRoom)} s={`limit ${short(account.maxLossPct)}%`} />
+          </div>
+        )}
+      </div>
+    </div>
     </div>
   );
 }

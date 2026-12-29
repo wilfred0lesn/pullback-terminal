@@ -1,17 +1,20 @@
 "use client";
 
-// LAB · indholdet af fanerne 2–6 på /lab: 3D-overflade, forløb, beslutningstid, runde 4 og protokol.
+// Lab: indholdet af fanerne 2–6: 3D-overflade, forløb, beslutningstid, runde 4 og protokol.
 // Kun information: intet her ændrer signal, parametre eller sizing. Status kommer altid fra Quant.
 
-import { useMemo, useState } from "react";
-import { cls, dayYear, isNum } from "@/lib/format";
+import { useMemo, useState, type ReactNode } from "react";
+import { cls, dayYear, dk, isNum } from "@/lib/format";
 import { MONITOR } from "@/lib/quant/forward/monitor";
 import { toCsv } from "@/lib/screens";
+import { Profile } from "../drawing/Profile";
+import { axisDays, monthYear, signed } from "../personal/format";
 import { download } from "../stocks/AnalysisViews";
-import { bounds, durationText, fmtCount, fmtSigned, fmtVal, obsWord, perYearOf, sortCandidates, STATUS_LABEL, UNIT_LABEL, waitText, waldExpectedN } from "./logic";
-import { MiniChart } from "./MiniChart";
+import { CrossSection } from "./CrossSection";
+import { Candidate, Idle } from "./LabCards";
+import { bounds, durationText, llrPath, obsWord, perYearOf, sortCandidates, STATUS_LABEL, UNIT_FULL, waitText, waldExpectedN } from "./logic";
 import { FAMILY_LABEL, gateChecks, GATES, type ProtocolText, type Round4Summary } from "./round4";
-import { Surface3D, type SurfaceActions } from "./surface/Surface3D";
+import { Surface3D } from "./surface/Surface3D";
 import { niceTicks } from "./surface/project";
 import {
   byFamily,
@@ -30,26 +33,41 @@ import {
   type SurfaceData,
   type SurfaceLoad,
 } from "./surfaceData";
+import { plain, val } from "./tal";
 import type { LabCandidate } from "./types";
 
-// Obsidian: C1 is, den valgte strøm hvid (som hoved-/sammenligningsserien i diagrammerne); begge med mørk kant på fladen
-const BLUE = "#63b3d1";
-const GREEN = "#e8eaed";
+export { llrPath } from "./logic";
+
+// På fladen er C1 grå og den valgte strøm hvid, som i diagrammerne ved siden af
+const GREY = "#969696";
+const INK = "#f4f4f4";
+
+const years = yearsText;
+/** Tierpotens på aksen: 0 → "1 year", 3 → "1,000 years" */
+const yearsLabel = (v: number) => (v === 0 ? "1 year" : `${dk(10 ** v)} years`);
+/** Tallet på akser og aflæsning, når enheden står i overskriften */
+const yearNum = (v: number) => dk(v, v >= 10 ? 0 : 1);
+const sharpe = (v: number) => signed(v, 2);
+
+/** En del af arket med en overskrift */
+function Part({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="panel" aria-label={title}>
+      <div className="panel-h">
+        <span className="t">{title}</span>
+        {note && <span className="m">{note}</span>}
+      </div>
+      <div className="panel-b">{children}</div>
+    </section>
+  );
+}
+const Swatch = ({ color }: { color: string }) => <i style={{ background: color }} aria-hidden />;
 
 export type SurfaceKind = "sharpe" | "tid";
 
 export interface SurfaceSettings {
   persp: boolean;
   plane: boolean;
-}
-
-function Empty({ title, text }: { title: string; text: string }) {
-  return (
-    <div className="st-insuf">
-      <div className="big-idle">{title}</div>
-      <div className="dim">{text}</div>
-    </div>
-  );
 }
 
 // ── 2) 3D-overflade ────────────────────────────────────────────────────────
@@ -61,38 +79,31 @@ export function SurfaceTab(props: {
   candidates: LabCandidate[];
   selected: LabCandidate | null;
   settings: SurfaceSettings;
-  onActions: (a: SurfaceActions | null) => void;
+  onSettings: (s: SurfaceSettings) => void;
   mock: boolean;
 }) {
   if (props.kind === "tid") return <DecisionSurface {...props} />;
   const s = props.surface;
-  if (!s)
-    return (
-      <div className="empty st-fill" role="status">
-        <span className="st-spin" aria-hidden />
-        {props.surfaceBusy ? "Serveren har travlt. Vent et øjeblik…" : "Henter overfladen…"}
-      </div>
-    );
+  if (!s) return <Idle role="status" title={props.surfaceBusy ? "The server is busy. One moment…" : "Loading the surface…"} />;
   if (s.state === "error")
     return (
-      <div className="empty st-fill" role="alert">
-        <div className="dn">{s.error}</div>
-        <button className="btn sm" onClick={props.onRetry}>
-          PRØV IGEN
+      <Idle role="alert" title={s.error}>
+        <button className="btn" onClick={props.onRetry}>
+          Try again
         </button>
-      </div>
+      </Idle>
     );
   if (s.state === "none")
     return (
-      <Empty
-        title="SHARPE-OVERFLADEN ER IKKE UDGIVET ENDNU"
-        text={`Quant skriver research/lab-surface.json med den rullende 12-måneders Sharpe for de 23 strømme og C1. Indtil da kan du se beslutningstids-overfladen (vælg den i det gule felt).${s.bad ? ` Filen havde ${s.bad} ugyldig(e) del(e).` : ""}`}
+      <Idle
+        title="The Sharpe surface is not published yet"
+        text={`Quant writes research/lab-surface.json with the rolling 12-month Sharpe for the 23 streams and C1. Until then you can see the surface with years to a decision (choose it in the Surface field).${s.bad ? ` The file had ${s.bad} invalid ${s.bad === 1 ? "part" : "parts"}.` : ""}`}
       />
     );
   return <SharpeSurface {...props} data={s.data} />;
 }
 
-function SharpeSurface(props: { data: SurfaceData; selected: LabCandidate | null; settings: SurfaceSettings; onActions: (a: SurfaceActions | null) => void; mock: boolean }) {
+function SharpeSurface(props: { data: SurfaceData; selected: LabCandidate | null; settings: SurfaceSettings; onSettings: (s: SurfaceSettings) => void; mock: boolean }) {
   const { data } = props;
   const order = useMemo(() => byFamily(data.streams), [data.streams]);
   const { streams, rows } = useMemo(
@@ -108,92 +119,92 @@ function SharpeSurface(props: { data: SurfaceData; selected: LabCandidate | null
   const M = Math.min(3, Math.max(0.5, ...vals.map(Math.abs)));
   const grid = useMemo(() => ({ z: rows, lo: -M, hi: M }), [rows, M]);
   const n = data.months.length;
+  const names = useMemo(() => data.months.map(monthYear), [data.months]);
   const xTicks = data.months.map((m, i) => (m.endsWith("-01") && Number(m.slice(0, 4)) % 2 === 0 ? i : -1)).filter((i) => i >= 0);
-  const zTicks = niceTicks(-M, M, 4).map((v) => ({ v, label: v.toFixed(1) }));
+  const zTicks = niceTicks(-M, M, 4).map((v) => ({ v, label: dk(v, 1) }));
   const month = hover?.i ?? n - 1;
   const csv = () =>
     download(
-      "lab-sharpe-overflade.csv",
+      "lab-sharpe-surface.csv",
       toCsv(
-        ["Strøm", "Familie", "Navn", ...data.months],
+        ["Stream", "Family", "Name", ...data.months],
         streams.map((s, j) => [s.id, s.family, s.label, ...rows[j]]),
       ),
     );
   return (
     <>
-      <div className="lab-surf">
-        <div className="lab-surf-main">
+      <div className="lb-surf">
+        <div className="lb-surf-m">
           <Surface3D
-            title={`Rullende 12-mdrs Sharpe · ${streams.length} strømme · ${data.months[0]} → ${data.months[n - 1]}${props.mock ? " · TESTDATA" : ""}`}
+            title={`Rolling 12-month Sharpe, ${streams.length} streams, ${names[0]} to ${names[n - 1]}${props.mock ? " (test data)" : ""}`}
             grid={grid}
-            xLabels={data.months}
+            xLabels={names}
             yLabels={streams.map((s) => s.id)}
             yNames={streams.map((s) => `${s.id} ${s.label} (${FAMILY_LABEL[s.family] ?? s.family})`)}
             xTicks={xTicks}
             yTicks={streams.map((_, j) => j)}
             zTicks={zTicks}
-            xName="tid"
-            yName="strøm"
-            zName="Sharpe 12 mdr"
+            xName="time"
+            yName="stream"
+            zName="Sharpe, 12 months"
             tone={(v) => v / (M * 0.7)}
             plane={props.settings.plane ? 0 : null}
             rows={[
-              ...(c1 >= 0 ? [{ j: c1, color: BLUE }] : []),
-              ...(sel >= 0 && sel !== c1 ? [{ j: sel, color: GREEN }] : []),
+              ...(c1 >= 0 ? [{ j: c1, color: GREY }] : []),
+              ...(sel >= 0 && sel !== c1 ? [{ j: sel, color: INK }] : []),
             ]}
-            valueText={(v) => `Sharpe ${v.toFixed(2)}`}
-            ariaLabel={`3D-overflade: rullende 12-måneders Sharpe for ${streams.length} strømme fra ${data.months[0]} til ${data.months[n - 1]}. Grå linje er C1, hvid er den valgte strøm`}
+            valueText={(v) => `Sharpe ${sharpe(v)}`}
+            ariaLabel={`3D surface: rolling 12-month Sharpe for ${streams.length} streams from ${names[0]} to ${names[n - 1]}. The grey line is C1, the white one is the chosen stream`}
             onPick={(_, j) => setPicked(j)}
+            onPlane={(plane) => props.onSettings({ ...props.settings, plane })}
             onHover={setHover}
             persp={props.settings.persp}
-            onActions={props.onActions}
-            fileName="lab-sharpe-overflade.png"
+            onPersp={(persp) => props.onSettings({ ...props.settings, persp })}
+            fileName="lab-sharpe-surface.png"
           />
-          <div className="lab-legend">
+          <div className="lb-key">
             <span>
-              <i style={{ background: BLUE }} />
-              {c1 >= 0 ? `${streams[c1].id} ${streams[c1].label}` : "C1 mangler"}
+              <Swatch color={GREY} />
+              {c1 >= 0 ? `${streams[c1].id} ${streams[c1].label}` : "C1 is missing"}
             </span>
             {sel >= 0 && sel !== c1 && (
               <span>
-                <i style={{ background: GREEN }} />
-                {streams[sel].id} {streams[sel].label} (klik på overfladen for at vælge en anden)
+                <Swatch color={INK} />
+                {streams[sel].id} {streams[sel].label} (click the surface to choose another)
               </span>
             )}
-            {props.settings.plane && <span className="dim">Gråt plan = Sharpe 0</span>}
+            {props.settings.plane && <span>The thin plane is Sharpe 0</span>}
           </div>
         </div>
-        <div className="lab-surf-side">
-          <MiniChart
-            title={`${sel >= 0 ? streams[sel].id : "–"} OVER TID`}
-            x={data.months}
-            series={[
-              ...(sel >= 0 ? [{ name: streams[sel].id, v: rows[sel], color: "red" as const }] : []),
-              ...(c1 >= 0 && sel !== c1 ? [{ name: streams[c1].id, v: rows[c1], color: "blue" as const, markers: false, dashed: true }] : []),
-            ]}
-            refs={[{ y: 0, label: "0" }]}
-            fmt={(v) => v.toFixed(2)}
-            cursor={hover?.i ?? null}
-          />
-          <MiniChart
-            title={`TVÆRSNIT ${data.months[month]}`}
-            x={streams.map((s) => s.id)}
-            series={[{ name: "Sharpe 12 mdr", v: rows.map((r) => r[month] ?? null), color: "red" }]}
-            refs={[{ y: 0, label: "0" }]}
-            fmt={(v) => v.toFixed(2)}
-            cursor={hover?.j ?? null}
-          />
+        <div className="lb-surf-s">
+          <Part title={`${sel >= 0 ? streams[sel].id : "–"} over time`} note="Sharpe, 12 months">
+            <Profile
+              label={`Rolling Sharpe for ${sel >= 0 ? streams[sel].id : "no stream"}${c1 >= 0 && sel !== c1 ? ` against ${streams[c1].id}` : ""}`}
+              x={names}
+              series={[
+                ...(c1 >= 0 && sel !== c1 ? [{ name: streams[c1].id, v: rows[c1] }] : []),
+                ...(sel >= 0 ? [{ name: streams[sel].id, v: rows[sel], main: true }] : []),
+              ]}
+              refs={[{ y: 0, label: "0", kind: "zero" }]}
+              fmt={sharpe}
+              height={210}
+              cursor={hover?.i ?? null}
+            />
+          </Part>
+          <Part title={`Cross-section ${names[month]}`} note="all streams in that month">
+            <CrossSection month={names[month]} streams={streams} values={rows.map((r) => r[month] ?? null)} max={M} chosen={hover?.j ?? sel} c1={c1} onPick={setPicked} />
+          </Part>
         </div>
       </div>
-      <details className="lab-fallback">
-        <summary>Vis som tabel</summary>
-        <div className="lab-tbl-wrap">
-          <table className="tbl lab-tbl">
-            <caption className="dim">Rullende 12-måneders Sharpe ved udgangen af hvert år (alle måneder: Handlinger → CSV)</caption>
+      <details className="lb-more">
+        <summary>Show as a table</summary>
+        <div className="scr-x">
+          <table className="tbl static">
+            <caption className="dim">Rolling 12-month Sharpe at the end of each year (all months are in the CSV file)</caption>
             <thead>
               <tr>
-                <th scope="col">Strøm</th>
-                {data.months.map((m, i) => (m.endsWith("-12") || i === n - 1 ? <th key={m} scope="col">{m}</th> : null))}
+                <th scope="col">Stream</th>
+                {data.months.map((m, i) => (m.endsWith("-12") || i === n - 1 ? <th key={m} scope="col">{names[i]}</th> : null))}
               </tr>
             </thead>
             <tbody>
@@ -203,7 +214,7 @@ function SharpeSurface(props: { data: SurfaceData; selected: LabCandidate | null
                     {s.id} <span className="dim">{s.label}</span>
                   </th>
                   {data.months.map((m, i) =>
-                    m.endsWith("-12") || i === n - 1 ? <td key={m}>{isNum(rows[j][i]) ? (rows[j][i] as number).toFixed(2) : "–"}</td> : null,
+                    m.endsWith("-12") || i === n - 1 ? <td key={m}>{isNum(rows[j][i]) ? sharpe(rows[j][i] as number) : "–"}</td> : null,
                   )}
                 </tr>
               ))}
@@ -211,7 +222,7 @@ function SharpeSurface(props: { data: SurfaceData; selected: LabCandidate | null
           </table>
         </div>
         <button className="btn sm" onClick={csv}>
-          ⤓ CSV (alle måneder)
+          CSV (all months)
         </button>
       </details>
     </>
@@ -221,7 +232,7 @@ function SharpeSurface(props: { data: SurfaceData; selected: LabCandidate | null
 const EDGE_TICKS = [0, 8, 16, 24, 32];
 const RATE_TICKS = [0, 8, 16, 24, 32];
 
-function DecisionSurface(props: { candidates: LabCandidate[]; settings: SurfaceSettings; onActions: (a: SurfaceActions | null) => void }) {
+function DecisionSurface(props: { candidates: LabCandidate[]; settings: SurfaceSettings; onSettings: (s: SurfaceSettings) => void }) {
   const dg = useMemo(() => decisionGrid(37, 37), []);
   const L = (y: number) => Math.log10(Math.min(2000, Math.max(0.5, y)));
   const grid = useMemo(() => ({ z: dg.years.map((r) => r.map(L)), lo: 0, hi: 3.3 }), [dg]);
@@ -234,90 +245,98 @@ function DecisionSurface(props: { candidates: LabCandidate[]; settings: SurfaceS
   const edgeIdx = (e: number) => (e - 0.01) / 0.0025;
   const csv = () =>
     download(
-      "lab-beslutningstid.csv",
+      "lab-decision-time.csv",
       toCsv(
-        ["Handler pr. år", ...dg.edges.map((e) => `edge ${e.toFixed(4)}R`)],
+        ["Trades per year", ...dg.edges.map((e) => `edge ${e.toFixed(4)} R`)],
         dg.rates.map((r, j) => [r, ...dg.years[j].map((y) => +y.toFixed(2))]),
       ),
     );
   const near = (j: number) => dg.rates[j];
   return (
     <>
-      <div className="lab-surf">
-        <div className="lab-surf-main">
+      <div className="lb-surf">
+        <div className="lb-surf-m">
           <Surface3D
-            title="År til en SPRT-afgørelse (Wald E[N] under H1) · σ 0.71R · α = β = 0.10"
+            title={`Years to an SPRT decision (Wald E[N] under H1), σ ${plain(DECISION_SPRT.sigma)} R, α = β = ${plain(DECISION_SPRT.alpha)}`}
             grid={grid}
-            xLabels={dg.edges.map((e) => `${e.toFixed(3)}R`)}
-            yLabels={dg.rates.map((r) => `${Math.round(r)}/år`)}
-            yNames={dg.rates.map((r) => `${r.toFixed(1)} handler/år`)}
+            xLabels={dg.edges.map((e) => `${dk(e, 3)} R`)}
+            yLabels={dg.rates.map((r) => `${Math.round(r)}/year`)}
+            yNames={dg.rates.map((r) => `${dk(r, 1)} trades a year`)}
             xTicks={EDGE_TICKS}
             yTicks={RATE_TICKS}
-            zTicks={[0, 1, 2, 3].map((v) => ({ v, label: `${10 ** v} år` }))}
-            xName="sand edge pr. handel"
-            yName="handler pr. år"
-            zName="år til afgørelse (log)"
+            zTicks={[0, 1, 2, 3].map((v) => ({ v, label: yearsLabel(v) }))}
+            xName="true edge per trade"
+            yName="trades per year"
+            zName="years to a decision (log)"
             tone={(v) => -(v - 1)}
             ramp="mono"
             plane={null}
-            points={[{ x: xw(C1_EDGE), y: yw(C1_RATE), v: L(c1Years), color: BLUE, label: `C1 · ${yearsText(c1Years)}` }]}
-            rowsAt={rates.map((c) => ({ yw: yw(c.perYear), values: dg.edges.map((e) => L(yearsToDecision(e, c.perYear))), color: GREEN }))}
-            valueText={(v) => yearsText(10 ** v)}
-            ariaLabel={`3D-overflade: år til en SPRT-afgørelse som funktion af sand edge (0.01 til 0.10R) og handler pr. år (10 til 100). C1 er markeret ved ${C1_RATE} handler om året: ${yearsText(c1Years)}`}
+            points={[{ x: xw(C1_EDGE), y: yw(C1_RATE), v: L(c1Years), color: GREY, label: `C1, ${years(c1Years)}` }]}
+            rowsAt={rates.map((c) => ({ yw: yw(c.perYear), values: dg.edges.map((e) => L(yearsToDecision(e, c.perYear))), color: INK }))}
+            valueText={(v) => years(10 ** v)}
+            ariaLabel={`3D surface: years to an SPRT decision by true edge (0.01 to 0.10 R) and trades per year (10 to 100). C1 is marked at ${C1_RATE} trades a year: ${years(c1Years)}`}
             onHover={setHover}
             persp={props.settings.persp}
-            onActions={props.onActions}
-            fileName="lab-beslutningstid.png"
+            onPersp={(persp) => props.onSettings({ ...props.settings, persp })}
+            fileName="lab-decision-time.png"
           />
-          <div className="lab-legend">
+          <div className="lb-key">
             <span>
-              <i style={{ background: BLUE }} />
-              C1: edge {C1_EDGE}R (out-of-sample) ved {C1_RATE} handler/år → {yearsText(c1Years)}
+              <Swatch color={GREY} />
+              C1: edge {plain(C1_EDGE)} R (out of sample) at {C1_RATE} trades a year gives {years(c1Years)}
             </span>
             {rates.map((c) => (
               <span key={c.id}>
-                <i style={{ background: GREEN }} />
-                {c.id}: {c.perYear.toFixed(0)} handler/år (linje; kandidatens sande edge kendes ikke)
+                <Swatch color={INK} />
+                {c.id}: {dk(c.perYear, 0)} trades a year (line; the candidate&apos;s true edge is not known)
               </span>
             ))}
           </div>
         </div>
-        <div className="lab-surf-side">
-          <MiniChart
-            title={`ÅR MOD HANDLER/ÅR · EDGE ${C1_EDGE}R`}
-            x={dg.rates.map((r) => `${Math.round(r)}`)}
-            series={[{ name: "år til afgørelse", v: dg.rates.map((r) => yearsToDecision(C1_EDGE, r)), color: "red" }]}
-            yLog
-            xMarks={[{ i: rateIdx(C1_RATE), label: `C1 ${C1_RATE}/år` }]}
-            fmt={(v) => (v >= 10 ? `${Math.round(v)}` : v.toFixed(1))}
-            cursor={hover?.j ?? null}
-          />
-          <MiniChart
-            title={`ÅR MOD EDGE · ${hover ? Math.round(near(hover.j)) : C1_RATE} HANDLER/ÅR`}
-            x={dg.edges.map((e) => e.toFixed(3))}
-            series={[{ name: "år til afgørelse", v: dg.edges.map((e) => yearsToDecision(e, hover ? near(hover.j) : C1_RATE)), color: "red" }]}
-            yLog
-            xMarks={[{ i: edgeIdx(C1_EDGE), label: "C1 edge" }]}
-            fmt={(v) => (v >= 10 ? `${Math.round(v)}` : v.toFixed(1))}
-            cursor={hover?.i ?? null}
-          />
+        <div className="lb-surf-s">
+          <Part title="Years against trades per year" note={`edge ${plain(C1_EDGE)} R`}>
+            <Profile
+              label={`Years to a decision by trades per year at an edge of ${plain(C1_EDGE)} R`}
+              x={dg.rates.map((r) => `${Math.round(r)}`)}
+              xName="Trades per year"
+              series={[{ name: "Years", v: dg.rates.map((r) => yearsToDecision(C1_EDGE, r)), main: true }]}
+              log
+              marks={[{ i: rateIdx(C1_RATE), label: `C1 ${C1_RATE}/year` }]}
+              fmt={yearNum}
+              height={210}
+              cursor={hover?.j ?? null}
+            />
+          </Part>
+          <Part title="Years against edge" note={`${hover ? Math.round(near(hover.j)) : C1_RATE} trades per year`}>
+            <Profile
+              label="Years to a decision by the true edge per trade"
+              x={dg.edges.map((e) => dk(e, 3))}
+              xName="Edge"
+              series={[{ name: "Years", v: dg.edges.map((e) => yearsToDecision(e, hover ? near(hover.j) : C1_RATE)), main: true }]}
+              log
+              marks={[{ i: edgeIdx(C1_EDGE), label: "C1 edge" }]}
+              fmt={yearNum}
+              height={210}
+              cursor={hover?.i ?? null}
+            />
+          </Part>
         </div>
       </div>
-      <p className="note lab-why">
-        Flaskehalsen er frekvensen: med C1&apos;s edge tager en afgørelse ca. {yearsText(c1Years)} ved {C1_RATE} handler om året, men ca.{" "}
-        {yearsText(yearsToDecision(C1_EDGE, 100))} ved 100. Hver kurve antager, at edge er den sande; er den mindre, tager det længere.
+      <p className="lb-say">
+        The bottleneck is the frequency: with C1&apos;s edge a decision takes about {years(c1Years)} at {C1_RATE} trades a year, but about{" "}
+        {years(yearsToDecision(C1_EDGE, 100))} at 100. Each curve assumes that the edge is the true one; if it is smaller, it takes longer.
       </p>
-      <details className="lab-fallback">
-        <summary>Vis som tabel</summary>
-        <div className="lab-tbl-wrap">
-          <table className="tbl lab-tbl">
-            <caption className="dim">År til en SPRT-afgørelse (H0: μ = 0 mod H1: μ = edge; σ {DECISION_SPRT.sigma}R, α = β = {DECISION_SPRT.alpha})</caption>
+      <details className="lb-more">
+        <summary>Show as a table</summary>
+        <div className="scr-x">
+          <table className="tbl static">
+            <caption className="dim">Years to an SPRT decision (H0: μ = 0 against H1: μ = edge; σ {plain(DECISION_SPRT.sigma)} R, α = β = {plain(DECISION_SPRT.alpha)})</caption>
             <thead>
               <tr>
-                <th scope="col">Handler/år</th>
+                <th scope="col">Trades/year</th>
                 {[0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.08, 0.1].map((e) => (
                   <th key={e} scope="col">
-                    {e.toFixed(2)}R
+                    {dk(e, 2)} R
                   </th>
                 ))}
               </tr>
@@ -327,7 +346,7 @@ function DecisionSurface(props: { candidates: LabCandidate[]; settings: SurfaceS
                 <tr key={r} className={cls(r === C1_RATE && "on")}>
                   <th scope="row">{r === C1_RATE ? `${r} (C1)` : r}</th>
                   {[0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.08, 0.1].map((e) => (
-                    <td key={e}>{yearsText(yearsToDecision(e, r))}</td>
+                    <td key={e}>{years(yearsToDecision(e, r))}</td>
                   ))}
                 </tr>
               ))}
@@ -335,7 +354,7 @@ function DecisionSurface(props: { candidates: LabCandidate[]; settings: SurfaceS
           </table>
         </div>
         <button className="btn sm" onClick={csv}>
-          ⤓ CSV (hele gitteret)
+          CSV (the whole grid)
         </button>
       </details>
     </>
@@ -343,114 +362,89 @@ function DecisionSurface(props: { candidates: LabCandidate[]; settings: SurfaceS
 }
 
 // ── 3) Forløb ──────────────────────────────────────────────────────────────
-/** log-LR-sti fra historikken, men kun når der er ét punkt pr. observation (ellers kan den ikke regnes ærligt). */
-export function llrPath(c: LabCandidate): number[] | null {
-  const s = c.rule.sprt;
-  const h = c.history ?? [];
-  if (!s || h.length < 2 || h.length !== c.progress.n) return null;
-  const k = (s.mu1 - s.mu0) / (s.sigma * s.sigma);
-  return h.map((p, i) => (i + 1) * k * (p.cumMean - (s.mu0 + s.mu1) / 2));
-}
-
 export function ForloebTab({ c, surface, surfaceBusy }: { c: LabCandidate | null; surface: SurfaceLoad | null; surfaceBusy: boolean }) {
-  if (!c) return <Empty title="INGEN KANDIDAT VALGT" text="Vælg en kandidat i det gule felt eller under 90) Kandidater." />;
+  if (!c) return <Idle title="No candidate chosen" text="Choose a candidate in the Candidate field." />;
   const h = c.history ?? [];
   return (
-    <div className="lab-flow">
-      {h.length < 2 && c.status !== "skygge" ? (
-        <Empty title={`${STATUS_LABEL[c.status]} · INTET FORWARD-FORLØB`} text={`${c.id} er afgjort af Quant; der kommer ikke flere observationer. Begrundelsen står på oversigten.`} />
-      ) : h.length < 2 ? (
-        <Empty
-          title="INGEN FORWARD-DATA ENDNU"
-          text={`${c.id} har ${c.progress.n} ${obsWord(c, c.progress.n)} efter forseglingen den ${dayYear(c.sealedUtc.slice(0, 10))}. Forløbet tegnes, når Quant har de første observationer.`}
+    <>
+      <Candidate c={c} />
+      {h.length < 2 ? (
+        <Idle
+          title={c.status === "skygge" ? "No forward data yet" : `${STATUS_LABEL[c.status]}, no forward progress`}
+          text={
+            c.status === "skygge"
+              ? `${c.id} has ${c.progress.n} ${obsWord(c, c.progress.n)} after the seal on ${dayYear(c.sealedUtc.slice(0, 10))}. The curves are drawn when Quant has the first observations.`
+              : `${c.id} is decided by Quant; there will be no more observations. The reason is at the top.`
+          }
         />
       ) : (
         <ForwardCharts c={c} />
       )}
-      <LookProgress c={c} />
-      <p className="note">{waitText(c)}</p>
       <PreSealChart c={c} surface={surface} busy={surfaceBusy} />
-    </div>
+    </>
   );
 }
 
 function ForwardCharts({ c }: { c: LabCandidate }) {
   const h = c.history ?? [];
-  const d = h.map((p) => p.date);
+  const x = axisDays(h.map((p) => p.date));
   const s = c.rule.sprt;
   const path = llrPath(c);
   const b = s ? bounds(s) : null;
   return (
-    <>
-      <MiniChart
-        title={`${c.id} · LØBENDE GENNEMSNIT (${UNIT_LABEL[c.unit]})`}
-        x={d}
-        series={[{ name: "gennemsnit", v: h.map((p) => p.cumMean), color: "red" }]}
-        refs={s ? [{ y: s.mu0, label: `μ0 ${fmtVal(s.mu0, c.unit)}` }, { y: s.mu1, label: `μ1 ${fmtVal(s.mu1, c.unit)}` }] : [{ y: 0, label: "0" }]}
-        fmt={(v) => fmtVal(v, c.unit)}
-        height={220}
-      />
+    <div className="lb-two">
+      <Part title="Running average" note={UNIT_FULL[c.unit]}>
+        <Profile
+          label={`${c.id}: running average in ${UNIT_FULL[c.unit]}`}
+          x={x}
+          series={[{ name: "Average", v: h.map((p) => p.cumMean), main: true }]}
+          refs={
+            s
+              ? [
+                  { y: s.mu0, label: `μ0 ${val(s.mu0, c.unit)}`, kind: s.mu0 === 0 ? "zero" : "limit" },
+                  { y: s.mu1, label: `μ1 ${val(s.mu1, c.unit)}`, kind: "target" },
+                ]
+              : [{ y: 0, label: "0", kind: "zero" }]
+          }
+          fmt={(v) => val(v, c.unit)}
+          height={230}
+        />
+      </Part>
       {s && b ? (
         path ? (
-          <MiniChart
-            title={`${c.id} · LOG-LR MOD GRÆNSERNE`}
-            x={d}
-            series={[{ name: "log-LR", v: path, color: "red" }]}
-            refs={[
-              { y: b.upper, label: `A ${fmtSigned(b.upper)} · accepter μ1` },
-              { y: 0, label: "0" },
-              { y: b.lower, label: `B ${fmtSigned(b.lower)} · accepter μ0` },
-            ]}
-            fmt={(v) => fmtSigned(v)}
-            height={220}
-          />
+          <Part title="log-LR against the limits" note="by date">
+            <Profile
+              label={`${c.id}: log-LR between stop B ${signed(b.lower, 2)} and target A ${signed(b.upper, 2)}`}
+              x={x}
+              series={[{ name: "log-LR", v: path, main: true }]}
+              refs={[
+                { y: b.upper, label: `A ${signed(b.upper, 2)}, accept μ1`, kind: "target" },
+                { y: 0, label: "0", kind: "zero" },
+                { y: b.lower, label: `B ${signed(b.lower, 2)}, accept μ0`, kind: "limit" },
+              ]}
+              fmt={sharpe}
+              height={230}
+            />
+          </Part>
         ) : (
-          <Empty title="LOG-LR-STIEN KAN IKKE TEGNES" text="Historikken har ikke ét punkt pr. observation, så stien kan ikke regnes ærligt. Den nuværende log-LR står på oversigten." />
+          <Idle title="The log-LR path cannot be drawn" text="The history does not have one point per observation, so the path cannot be calculated honestly. The current log-LR is at the top." />
         )
       ) : (
-        <MiniChart
-          title={`${c.id} · LØBENDE t (KUN t VED ET KIG TÆLLER)`}
-          x={d}
-          series={[{ name: "t", v: h.map((p) => p.t), color: "red" }]}
-          refs={[
-            { y: c.rule.threshold, label: `grænse ${c.rule.threshold}` },
-            { y: 0, label: "0" },
-          ]}
-          fmt={(v) => fmtSigned(v)}
-          height={220}
-        />
+        <Part title="Running t" note="only t at a look counts">
+          <Profile
+            label={`${c.id}: running t against the limit ${plain(c.rule.threshold)}`}
+            x={x}
+            series={[{ name: "t", v: h.map((p) => p.t), main: true }]}
+            refs={[
+              { y: c.rule.threshold, label: `Limit ${plain(c.rule.threshold)}`, kind: "target" },
+              { y: 0, label: "0", kind: "zero" },
+            ]}
+            fmt={sharpe}
+            height={230}
+          />
+          <p className="note">When the curve crosses the limit between two looks, it means nothing.</p>
+        </Part>
       )}
-    </>
-  );
-}
-
-/** Fremdrift mod næste kig (kun kig-regler i skygge; en SPRT kan afgøres efter hver observation). */
-function LookProgress({ c }: { c: LabCandidate }) {
-  if (c.status !== "skygge" || c.rule.sprt || !(c.progress.nextLookAt > 0)) return null;
-  const { n, nChanged, looksUsed, nextLookAt } = c.progress;
-  const bars: { label: string; have: number; need: number; unit: string }[] = [
-    { label: looksUsed === 0 ? "FREM TIL FØRSTE KIG" : `FREM TIL KIG ${looksUsed + 1}`, have: n, need: nextLookAt, unit: obsWord(c, nextLookAt) },
-  ];
-  if (c.rule.minChanged !== undefined && nChanged !== undefined)
-    bars.push({ label: "ÆNDREDE EXITS (KRAV)", have: nChanged, need: c.rule.minChanged, unit: "ændrede exits" });
-  return (
-    <div className="lab-prog-wrap">
-      {bars.map((b) => {
-        const f = Math.max(0, Math.min(1, b.need > 0 ? b.have / b.need : 0));
-        return (
-          <div key={b.label} className="lab-prog">
-            <div className="lab-prog-h">
-              <span>{b.label}</span>
-              <b>
-                {b.have} / {b.need} {b.unit}
-              </b>
-            </div>
-            <div className="lab-g-track" role="progressbar" aria-label={b.label} aria-valuemin={0} aria-valuemax={b.need} aria-valuenow={b.have}>
-              <i className="lab-prog-fill" style={{ width: `${(f * 100).toFixed(1)}%` }} />
-            </div>
-          </div>
-        );
-      })}
     </div>
   );
 }
@@ -461,43 +455,35 @@ function PreSealChart({ c, surface, busy }: { c: LabCandidate; surface: SurfaceL
   const row = data ? sealedStreamOf(c.id, data.streams) : -1;
   const pre = useMemo(() => (data && row >= 0 ? preSealSeries(data, row, c.sealedUtc) : null), [data, row, c.sealedUtc]);
   const sealDay = dayYear(c.sealedUtc.slice(0, 10));
-  if (!surface) return <p className="note dim">{busy ? "Serveren har travlt; historikken før forseglingen hentes om lidt …" : "Henter historikken før forseglingen …"}</p>;
-  if (!data) return <p className="note dim">Historikken før forseglingen kan ikke vises: Sharpe-overfladen er ikke udgivet{surface.state === "error" ? ` (${surface.error})` : ""}.</p>;
-  if (!pre) return <p className="note dim">{noStreamText(c.id)}</p>;
+  if (!surface) return <p className="lb-say">{busy ? "The server is busy; the history before the seal is loaded shortly…" : "Loading the history before the seal…"}</p>;
+  if (!data) return <p className="lb-say">The history before the seal cannot be shown: the Sharpe surface is not published{surface.state === "error" ? ` (${surface.error})` : ""}.</p>;
+  if (!pre) return <p className="lb-say">{noStreamText(c.id)}</p>;
   const st = data.streams[row];
   const ctrl = c1Row(data.streams);
   return (
-    <>
-      <MiniChart
-        title={`${st.id} · FØR FORSEGLING · TÆLLER IKKE`}
-        x={pre.x}
-        series={[
-          { name: `${st.id} ${st.label}`, v: pre.stream, color: "dim" },
-          ...(pre.ctrl ? [{ name: `${data.streams[ctrl].id} ${data.streams[ctrl].label}`, v: pre.ctrl, color: "blue" as const, markers: false, dashed: true }] : []),
-        ]}
-        refs={[{ y: 0, label: "0" }]}
-        xMarks={[{ i: pre.sealAt, label: `FORSEGLET ${sealDay} · forward →`, side: "left" }]}
-        fmt={(v) => v.toFixed(2)}
-        height={220}
+    <Part title={`${st.id} before the seal`} note="does not count in the decision">
+      <Profile
+        label={`${st.id} ${st.label}: rolling 12-month Sharpe before the seal on ${sealDay}`}
+        x={pre.x.map((m) => (/^\d{4}-\d{2}$/.test(m) ? monthYear(m) : m))}
+        series={[...(pre.ctrl ? [{ name: data.streams[ctrl].id, v: pre.ctrl }] : []), { name: st.id, v: pre.stream, main: true }]}
+        refs={[{ y: 0, label: "0", kind: "zero" }]}
+        marks={[{ i: pre.sealAt, label: `Sealed ${sealDay}`, left: true }]}
+        fmt={sharpe}
+        height={230}
       />
-      <p className="note dim">
-        Grå: {st.id} {st.label}, rullende 12-måneders Sharpe fra Quants overflade (data til {data.months[data.months.length - 1]}).
-        {pre.ctrl ? " Blå stiplet: C1 som i dag." : ""} Alt til venstre for stregen ligger før forseglingen den {sealDay} og tæller ikke i
-        beslutningen. Til højre for stregen tegnes intet her
-        {c.status === "skygge" ? "; forward-forløbet står øverst, når Quant har de første observationer." : "."}
+      <p className="note">
+        White: {st.id} {st.label}, rolling 12-month Sharpe from Quant&apos;s surface (data to {monthYear(data.months[data.months.length - 1])}).
+        {pre.ctrl ? " Grey: C1 as traded today." : ""} Everything to the left of the line is before the seal on {sealDay} and does not count in the
+        decision. Nothing is drawn here to the right of the line
+        {c.status === "skygge" ? "; the forward progress is at the top when Quant has the first observations." : "."}
       </p>
-    </>
+    </Part>
   );
 }
 
 // ── 4) Beslutningstid ──────────────────────────────────────────────────────
-// v2: C1 er den hvide hovedkurve; de andre er grå, og hver anden er stiplet, så de kan skelnes uden farve
-const EDGE_CURVES: { e: number; color: "red" | "amber" | "blue" | "green"; dashed?: boolean }[] = [
-  { e: 0.02, color: "green", dashed: true },
-  { e: C1_EDGE, color: "red" },
-  { e: 0.06, color: "blue" },
-  { e: 0.1, color: "amber", dashed: true },
-];
+// C1's edge er hovedkurven. De andre er grå med navnet ved enden.
+const EDGES = [0.02, C1_EDGE, 0.06, 0.1];
 
 /** Lodrette mærker, der ville ligge oven i hinanden (under ét gitterfelt fra hinanden), samles til ét med fælles tekst. */
 export function mergeMarks(marks: { i: number; label: string }[], minGap = 1): { i: number; label: string }[] {
@@ -514,18 +500,18 @@ export function TidTab({ candidates }: { candidates: LabCandidate[] }) {
   const list = sortCandidates(candidates);
   const rates = Array.from({ length: 37 }, (_, i) => 10 + i * 2.5);
   return (
-    <div className="lab-tid">
-      <div className="lab-tbl-wrap">
-        <table className="tbl lab-tbl">
+    <>
+      <div className="scr-x lb-pad">
+        <table className="tbl static">
           <thead>
             <tr>
-              <th scope="col">Kandidat</th>
-              <th scope="col">Status</th>
-              <th scope="col">Regel</th>
+              <th scope="col">Candidate</th>
+              <th scope="col" className="l">Status</th>
+              <th scope="col" className="l">Rule</th>
               <th scope="col">Rate</th>
-              <th scope="col">n nu</th>
-              <th scope="col">Næste beslutning</th>
-              <th scope="col">Tid dertil</th>
+              <th scope="col">n now</th>
+              <th scope="col">Next decision</th>
+              <th scope="col">Time to it</th>
             </tr>
           </thead>
           <tbody>
@@ -538,11 +524,11 @@ export function TidTab({ candidates }: { candidates: LabCandidate[] }) {
               return (
                 <tr key={c.id}>
                   <th scope="row">{c.id}</th>
-                  <td>{STATUS_LABEL[c.status]}</td>
-                  <td>{s ? `SPRT (${UNIT_LABEL[c.unit]})` : `t ≥ ${c.rule.threshold} ved kig`}</td>
-                  <td>{rate ? `${Number.isInteger(rate) || rate >= 20 ? Math.round(rate) : rate.toFixed(1)} ${unitWord}/år` : "–"}</td>
+                  <td className="l">{STATUS_LABEL[c.status]}</td>
+                  <td className="l">{s ? `SPRT (${UNIT_FULL[c.unit]})` : `t ≥ ${plain(c.rule.threshold)} at a look`}</td>
+                  <td>{rate ? `${Number.isInteger(rate) || rate >= 20 ? Math.round(rate) : dk(rate, 1)} ${unitWord} a year` : "–"}</td>
                   <td>{c.progress.n}</td>
-                  <td>{c.status !== "skygge" ? "afgjort" : s && e ? `typisk efter ca. ${fmtCount(Math.max(e.h0, e.h1))} ${unitWord}` : `n = ${c.progress.nextLookAt}`}</td>
+                  <td>{c.status !== "skygge" ? "decided" : s && e ? `typically after about ${dk(Math.max(e.h0, e.h1), 0)} ${unitWord}` : `n = ${c.progress.nextLookAt}`}</td>
                   <td>
                     {c.status !== "skygge"
                       ? "–"
@@ -556,92 +542,92 @@ export function TidTab({ candidates }: { candidates: LabCandidate[] }) {
           </tbody>
         </table>
       </div>
-      <ul className="lab-waits">
+      <ul className="lb-waits">
         {list.map((c) => (
           <li key={c.id}>
             <b>{c.id}</b> {waitText(c)}
           </li>
         ))}
       </ul>
-      <MiniChart
-        title="ÅR TIL EN SPRT-AFGØRELSE MOD HANDLER PR. ÅR"
-        x={rates.map((r) => `${Math.round(r)}`)}
-        series={EDGE_CURVES.map((c) => ({ name: `edge ${c.e.toFixed(3)}R`, v: rates.map((r) => yearsToDecision(c.e, r)), color: c.color, dashed: c.dashed, markers: c.e === C1_EDGE }))}
-        yLog
-        xMarks={mergeMarks([
-          { i: (C1_RATE - 10) / 2.5, label: `C1 ${C1_RATE}/år` },
-          ...candidateRates(candidates)
-            .filter((c) => c.perYear >= 10 && c.perYear <= 100)
-            .map((c) => ({ i: (c.perYear - 10) / 2.5, label: c.id })),
-        ])}
-        fmt={(v) => (v >= 10 ? `${Math.round(v)}` : v.toFixed(1))}
-        height={240}
-      />
+      <Part title="Years to an SPRT decision" note="against trades per year, for four sizes of the true edge">
+        <Profile
+          label="Years to an SPRT decision against trades per year"
+          x={rates.map((r) => `${Math.round(r)}`)}
+          xName="Trades per year"
+          series={EDGES.map((e) => ({ name: `edge ${dk(e, 3)} R`, v: rates.map((r) => yearsToDecision(e, r)), main: e === C1_EDGE }))}
+          log
+          marks={mergeMarks([
+            { i: (C1_RATE - 10) / 2.5, label: `C1 ${C1_RATE}/year` },
+            ...candidateRates(candidates)
+              .filter((c) => c.perYear >= 10 && c.perYear <= 100)
+              .map((c) => ({ i: (c.perYear - 10) / 2.5, label: c.id })),
+          ])}
+          fmt={yearNum}
+          height={300}
+        />
       <p className="note">
-        Walds tilnærmelse med de forseglede parametre fra C1&apos;s forward-monitor (σ {MONITOR.sigma}R, α = β = {MONITOR.alpha}), hvis edge er den sande.
-        Kurverne viser, hvorfor en afgørelse typisk tager år: ved C1&apos;s edge og {C1_RATE} handler om året ca. {yearsText(yearsToDecision(C1_EDGE, C1_RATE))}.
-        Kandidaternes egne regler (kig og grænser) står i tabellen; det er dem, der gælder.
+        Wald&apos;s approximation with the sealed parameters from C1&apos;s forward monitor (σ {plain(MONITOR.sigma)} R, α = β = {plain(MONITOR.alpha)}), if the edge is the true one.
+        The curves show why a decision typically takes years: at C1&apos;s edge and {C1_RATE} trades a year about {years(yearsToDecision(C1_EDGE, C1_RATE))}.
+        The candidates&apos; own rules (looks and limits) are in the table; those are the ones that apply.
       </p>
-    </div>
+      </Part>
+    </>
   );
 }
 
 // ── 5) Runde 4 ─────────────────────────────────────────────────────────────
 export function Runde4Tab({ r4, candidates }: { r4: Round4Summary | null; candidates: LabCandidate[] }) {
-  if (!r4) return <Empty title="RUNDE 4-RESULTATERNE MANGLER" text="research/results-round4-insample.json kunne ikke læses i dette build." />;
+  if (!r4) return <Idle title="The round 4 results are missing" text="research/results-round4-insample.json could not be read in this build." />;
   const max = Math.max(0.5, ...r4.rows.map((r) => Math.abs(r.sharpe)), Math.abs(r4.control.sharpe));
   const cand = new Set(candidates.map((c) => c.id.replace(/^R4-/, "")));
   const pct = (v: number) => `${((Math.abs(v) / max) * 50).toFixed(1)}%`;
-  const Mark = ({ ok }: { ok: boolean }) => <span className={cls("lab-gate", ok ? "ok" : "no")}>{ok ? "✓" : "✗"}</span>;
+  const Mark = ({ ok }: { ok: boolean }) => <span className={cls("lb-gate", ok && "ok")} role="img" aria-label={ok ? "passes" : "does not pass"}>{ok ? "✓" : "✗"}</span>;
   return (
-    <div className="lab-r4">
-      <div className="stat-row lab-stats">
-        <div className="stat">
-          <div className="l">IN-SAMPLE</div>
-          <div className="v lab-ci">
-            {r4.evalFrom ?? "–"} → {r4.evalTo ?? "–"}
-          </div>
+    <>
+      <dl className="lb-facts">
+        <div>
+          <dt>In sample</dt>
+          <dd>
+            {r4.evalFrom ? dayYear(r4.evalFrom) : "–"} to {r4.evalTo ? dayYear(r4.evalTo) : "–"}
+          </dd>
         </div>
-        <div className="stat">
-          <div className="l">ADOPTERBARE (QUANT)</div>
-          <div className="v">
-            {r4.eligibleCount} <small>/ {r4.rows.filter((r) => r.id !== "T01").length}</small>
-          </div>
+        <div>
+          <dt>Adoptable (Quant)</dt>
+          <dd>
+            {r4.eligibleCount} of {r4.rows.filter((r) => r.id !== "T01").length}
+          </dd>
         </div>
-        <div className="stat">
-          <div className="l">GLOBAL PBO</div>
-          <div className="v">{isNum(r4.pbo) ? r4.pbo.toFixed(3) : "–"}</div>
-          <div className="unc">grænse &lt; {GATES.pbo}</div>
+        <div>
+          <dt>Global PBO, limit below {plain(GATES.pbo)}</dt>
+          <dd>{isNum(r4.pbo) ? dk(r4.pbo, 3) : "–"}</dd>
         </div>
-        <div className="stat">
-          <div className="l">C1-BAREN (M4)</div>
-          <div className="v">{(r4.c1Bar * 100).toFixed(2)} %</div>
-          <div className="unc">bedste af T01 og kontrollen</div>
+        <div>
+          <dt>The C1 bar (M4), the best of T01 and the control</dt>
+          <dd>{dk(r4.c1Bar * 100, 2)}%</dd>
         </div>
-        <div className="stat">
-          <div className="l">C1 SOM I DAG</div>
-          <div className="v">Sharpe {r4.control.sharpe.toFixed(2)}</div>
-          <div className="unc">kontrol, uden for N</div>
+        <div>
+          <dt>C1 as traded today, control outside N</dt>
+          <dd>Sharpe {dk(r4.control.sharpe, 2)}</dd>
         </div>
-      </div>
-      <p className="note">
-        En strøm er kun adopterbar, hvis ALLE grænser holder: Romano-Wolf p &lt; {GATES.rwP} · DSR (N = 23) ≥ {GATES.dsr} · global PBO &lt; {GATES.pbo} · M4 over
-        C1-baren. ✓/✗ er tallene mod grænserne; den samlede afgørelse er Quants.
+      </dl>
+      <p className="lb-say">
+        A stream is only adoptable if it passes every limit: Romano-Wolf p &lt; {plain(GATES.rwP)}, DSR (N = 23) ≥ {plain(GATES.dsr)}, global PBO &lt; {plain(GATES.pbo)} and M4 above the
+        C1 bar. ✓/✗ are the numbers against the limits; the overall decision is Quant&apos;s.
       </p>
-      <div className="lab-tbl-wrap">
-        <table className="tbl lab-tbl lab-r4-tbl">
+      <div className="scr-x lb-pad">
+        <table className="tbl static lb-r4">
           <thead>
             <tr>
-              <th scope="col">Strøm</th>
-              <th scope="col">Familie</th>
-              <th scope="col" className="lab-bar-h">
-                Sharpe (in-sample)
+              <th scope="col">Stream</th>
+              <th scope="col" className="l">Family</th>
+              <th scope="col" className="lb-bar-h">
+                Sharpe (in sample)
               </th>
               <th scope="col">RW p</th>
               <th scope="col">DSR</th>
               <th scope="col">M4</th>
-              <th scope="col">Handler/år</th>
-              <th scope="col">Adopterbar</th>
+              <th scope="col">Trades/year</th>
+              <th scope="col">Adoptable</th>
             </tr>
           </thead>
           <tbody>
@@ -651,32 +637,32 @@ export function Runde4Tab({ r4, candidates }: { r4: Round4Summary | null; candid
                 <tr key={r.id} className={cls(cand.has(r.id) && "on")}>
                   <th scope="row">
                     {r.id} <span className="dim">{r.label}</span>
-                    {cand.has(r.id) && <span className="chip lab-tag lab-cand">KANDIDAT</span>}
+                    {cand.has(r.id) && <span className="chip">Candidate</span>}
                   </th>
-                  <td>{FAMILY_LABEL[r.family] ?? r.family}</td>
-                  <td className="lab-bar">
-                    <span className="lab-bar-axis" />
-                    <span className={cls("lab-bar-v", r.sharpe >= 0 ? "pos" : "neg")} style={{ width: pct(r.sharpe) }} />
-                    <span className="lab-bar-t">{r.sharpe.toFixed(2)}</span>
+                  <td className="l">{FAMILY_LABEL[r.family] ?? r.family}</td>
+                  <td className="lb-bar">
+                    <i className="lb-bar-0" />
+                    <i className={cls("lb-bar-v", r.sharpe < 0 && "neg")} style={{ width: pct(r.sharpe) }} />
+                    <span>{sharpe(r.sharpe)}</span>
                   </td>
                   <td>
-                    {r.rwP.toFixed(2)} <Mark ok={g.rw} />
+                    {dk(r.rwP, 2)} <Mark ok={g.rw} />
                   </td>
                   <td>
-                    {r.dsr23.toFixed(2)} <Mark ok={g.dsr} />
+                    {dk(r.dsr23, 2)} <Mark ok={g.dsr} />
                   </td>
                   <td>
-                    {(r.m4 * 100).toFixed(2)} % <Mark ok={g.m4} />
+                    {dk(r.m4 * 100, 2)}% <Mark ok={g.m4} />
                   </td>
                   <td>{isNum(r.tradesPerYear) ? Math.round(r.tradesPerYear) : "–"}</td>
-                  <td>{r.eligible ? <b className="amber">JA</b> : <span className="dim">nej</span>}</td>
+                  <td>{r.eligible ? <b className="white">yes</b> : <span className="dim">no</span>}</td>
                 </tr>
               );
             })}
           </tbody>
         </table>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -690,17 +676,17 @@ export interface Seal {
 
 export function sealsOf(r4: Round4Summary | null, candidates: LabCandidate[]): Seal[] {
   const out: Seal[] = [];
-  if (r4?.protocolSha256) out.push({ file: "research/protocol-round4.json", what: "Runde 4-protokol (regler før data)", sha256: r4.protocolSha256, sealedUtc: null });
-  if (r4?.frozenSha256) out.push({ file: "research/round4-frozen.json", what: "Frosne kandidater og in-sample-resultater (før hold-out)", sha256: r4.frozenSha256, sealedUtc: null });
-  out.push({ file: "research/forward-monitor.json", what: "C1's forward-monitor (SPRT og KS)", sha256: MONITOR.sealSha256, sealedUtc: null });
+  if (r4?.protocolSha256) out.push({ file: "research/protocol-round4.json", what: "Round 4 protocol (rules before data)", sha256: r4.protocolSha256, sealedUtc: null });
+  if (r4?.frozenSha256) out.push({ file: "research/round4-frozen.json", what: "Frozen candidates and in-sample results (before the hold-out)", sha256: r4.frozenSha256, sealedUtc: null });
+  out.push({ file: "research/forward-monitor.json", what: "C1's forward monitor (SPRT and KS)", sha256: MONITOR.sealSha256, sealedUtc: null });
   for (const c of sortCandidates(candidates)) {
     const known = out.find((s) => s.sha256 === c.sealHash);
     if (known) {
-      known.what += ` · ${c.id}`;
+      known.what += `, ${c.id}`;
       known.sealedUtc ??= c.sealedUtc;
     } else
       out.push({
-        file: c.sealHash.startsWith("838c5280") ? "research/forward-candidates.json" : "kandidatens forsegling",
+        file: c.sealHash.startsWith("838c5280") ? "research/forward-candidates.json" : "the candidate's seal",
         what: c.id,
         sha256: c.sealHash,
         sealedUtc: c.sealedUtc,
@@ -711,16 +697,16 @@ export function sealsOf(r4: Round4Summary | null, candidates: LabCandidate[]): S
 
 export function ProtokolTab({ seals, texts }: { seals: Seal[]; texts: ProtocolText[] }) {
   return (
-    <div className="lab-proto">
-      <div className="lab-tbl-wrap">
-        <table className="tbl lab-tbl lab-seals">
-          <caption className="dim">Segl: sha256 af filerne, som de var, da reglerne blev låst. En ny version kræver en ny fil med ny dato.</caption>
+    <>
+      <div className="scr-x lb-pad">
+        <table className="tbl static lb-seals">
+          <caption className="dim">Seals: sha256 of the files as they were when the rules were locked. A new version needs a new file with a new date.</caption>
           <thead>
             <tr>
-              <th scope="col">Fil</th>
-              <th scope="col">Indhold</th>
+              <th scope="col">File</th>
+              <th scope="col">Content</th>
               <th scope="col">sha256</th>
-              <th scope="col">Forseglet (UTC)</th>
+              <th scope="col">Sealed (UTC)</th>
             </tr>
           </thead>
           <tbody>
@@ -729,24 +715,26 @@ export function ProtokolTab({ seals, texts }: { seals: Seal[]; texts: ProtocolTe
                 <th scope="row">{s.file}</th>
                 <td>{s.what}</td>
                 <td>
-                  <code className="lab-hash">{s.sha256}</code>
+                  <code className="lb-hash">{s.sha256}</code>
                 </td>
-                <td>{s.sealedUtc ? s.sealedUtc.replace("T", " ").slice(0, 16) : "–"}</td>
+                <td>{s.sealedUtc ? `${dayYear(s.sealedUtc.slice(0, 10))} ${s.sealedUtc.slice(11, 16)}` : "–"}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <div className="lab-rules">
+      {texts.some((t) => t.translated) && (
+        <p className="lb-say">The sealed protocol is written in Danish. The rules below are translated from it, and the Danish text in the file is the one that applies.</p>
+      )}
+      <div className="lb-rules">
         {texts.map((t) => (
-          <section key={t.key} className="lab-rule" id={`regel-${t.key}`}>
+          <section key={t.key} id={`regel-${t.key}`}>
             <h3>{t.title}</h3>
-            <div className="dim lab-rule-f">{t.file}</div>
+            <div className="dim">{t.file}</div>
             <p>{t.text}</p>
           </section>
         ))}
       </div>
-    </div>
+    </>
   );
 }
-

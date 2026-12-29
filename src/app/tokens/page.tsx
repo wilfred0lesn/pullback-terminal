@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { PageFrame } from "@/components/PageFrame";
+import { Boot } from "@/components/sheet/Boot";
 import TokensTerminal from "@/components/tokens/TokensTerminal";
 import { requireSession } from "@/lib/auth";
 import { getTokenUsage } from "@/lib/tokens/store";
 import { getUser } from "@/lib/users";
 
-export const metadata: Metadata = { title: "FTMO-QS · Tokens" };
+export const metadata: Metadata = { title: "Pullback Terminal · Tokens" };
 
 // Forbruget er ejerens eget: inviterede brugere får siden uden tal
 async function Loader() {
@@ -16,27 +17,9 @@ async function Loader() {
   return <TokensTerminal owner={owner} usage={owner ? await getTokenUsage() : null} />;
 }
 
-function Boot() {
-  return (
-    <div className="boot">
-      <div className="boot-box">
-        <div className="panel-h">
-          <span className="t">FTMO-QS · TOKENS</span>
-        </div>
-        <div className="boot-b">
-          <div className="dim">Henter tokenforbrug…</div>
-          <div>
-            <span className="amber">&gt;</span> <span className="boot-cursor" />
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export default function Page() {
   return (
-    <PageFrame fallback={<Boot />}>
+    <PageFrame fallback={<Boot title="Tokens" lines={["Loading token usage…"]} />}>
       <Loader />
     </PageFrame>
   );

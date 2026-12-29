@@ -31,60 +31,60 @@ export function LaunchBar(props: {
   const { ws, layout } = props;
   const step = (label: string, n: number, set: (v: number) => void) => (
     <span className="stepper" role="group" aria-label={label}>
-      <button type="button" disabled={n <= 1} onClick={() => set(n - 1)} aria-label={`Færre ${label}`}>
+      <button type="button" disabled={n <= 1} onClick={() => set(n - 1)} aria-label={`Fewer ${label}`}>
         −
       </button>
       <b>{n}</b>
-      <button type="button" disabled={n >= MAX_SPLIT} onClick={() => set(n + 1)} aria-label={`Flere ${label}`}>
+      <button type="button" disabled={n >= MAX_SPLIT} onClick={() => set(n + 1)} aria-label={`More ${label}`}>
         +
       </button>
     </span>
   );
   return (
     <div className="padbar" role="toolbar" aria-label="Launchpad">
-      <span className="lbl">LAUNCHPAD</span>
-      <span className="seg" role="group" aria-label="Skærmbillede">
+      <span className="lbl">Launchpad</span>
+      <span className="seg" role="group" aria-label="Own screen">
         <button type="button" className={cls(ws === 0 && "on")} aria-pressed={ws === 0} onClick={() => props.onWs(0)}>
-          STANDARD
+          Standard
         </button>
         {WORKSPACES.map((n) => (
-          <button key={n} type="button" className={cls(ws === n && "on")} aria-pressed={ws === n} onClick={() => props.onWs(n)} title={`Skærmbillede ${n}`}>
+          <button key={n} type="button" className={cls(ws === n && "on")} aria-pressed={ws === n} onClick={() => props.onWs(n)} title={`Screen ${n}`}>
             {n}
           </button>
         ))}
       </span>
       {ws > 0 && (
         <>
-          <span className="lbl">RÆKKER</span>
-          {step("rækker", layout.rows.length, (v) => props.onChange(regrid(layout, v, layout.cols.length)))}
-          <span className="lbl">KOLONNER</span>
-          {step("kolonner", layout.cols.length, (v) => props.onChange(regrid(layout, layout.rows.length, v)))}
+          <span className="lbl">Rows</span>
+          {step("rows", layout.rows.length, (v) => props.onChange(regrid(layout, v, layout.cols.length)))}
+          <span className="lbl">Columns</span>
+          {step("columns", layout.cols.length, (v) => props.onChange(regrid(layout, layout.rows.length, v)))}
           <button type="button" className={cls("btn sm", props.editing && "pri")} aria-pressed={props.editing} onClick={() => props.onEditing(!props.editing)}>
-            {props.editing ? "✓ FÆRDIG" : "✎ VÆLG BOKSE"}
+            {props.editing ? "Done" : "Choose panels"}
           </button>
-          <button type="button" className={cls("btn sm", layout.compact && "pri")} aria-pressed={layout.compact} onClick={() => props.onChange({ ...layout, compact: !layout.compact })} title="Skjul toplinjen og kursbåndet">
-            KOMPAKT
+          <button type="button" className={cls("btn sm", layout.compact && "pri")} aria-pressed={layout.compact} onClick={() => props.onChange({ ...layout, compact: !layout.compact })} title="Hide the account's numbers at the top, so the panels get more room">
+            Compact
           </button>
-          <button type="button" className="btn sm" onClick={props.onReset} title="Tilbage til startopsætningen for dette skærmbillede">
-            NULSTIL
+          <button type="button" className="btn sm" onClick={props.onReset} title="Back to the starting layout for this screen">
+            Reset
           </button>
           <span className="sp" />
-          <button type="button" className="btn sm" onClick={props.onPopout} title="Åbn dette skærmbillede i et nyt vindue, som du kan trække over på en anden skærm">
-            ↗ NYT VINDUE
+          <button type="button" className="btn sm" onClick={props.onPopout} title="Open this screen in a new window that you can drag to another display">
+            ↗ New window
           </button>
-          <button type="button" className="btn sm" onClick={toggleFullscreen} title="Fyld hele skærmen med dette skærmbillede (Esc afslutter)">
-            ⛶ FULD SKÆRM
+          <button type="button" className="btn sm" onClick={toggleFullscreen} title="Fill the whole display with this screen (Esc ends it)">
+            ⛶ Full screen
           </button>
         </>
       )}
-      {ws === 0 && <span className="hint">Vælg 1–4 for dine egne skærmbilleder: flere charts, nyheder og TV side om side, også på flere skærme.</span>}
+      {ws === 0 && <span className="hint">Choose 1–4 for your own screens: several charts, news and TV side by side, also on several displays.</span>}
     </div>
   );
 }
 
 // ── Gitteret ──────────────────────────────────────────────────────────────
-/** Mellemrum mellem felterne i px (samme som gap i .pad) */
-const GAP = 6;
+/** Hårstregen mellem felterne i px (samme som gap i .pad) */
+const GAP = 1;
 
 interface Drag {
   axis: "cols" | "rows";
@@ -120,7 +120,7 @@ export function Launchpad(props: {
     const base = draftRef.current ?? props.layout;
     const pos = d.axis === "cols" ? e.clientX : e.clientY;
     // Pladsen felterne deler: gitteret uden kant og mellemrum, så skillelinjen følger musen præcist
-    const size = (d.axis === "cols" ? r.width : r.height) - 12 - GAP * (base[d.axis].length - 1);
+    const size = (d.axis === "cols" ? r.width : r.height) - GAP * (base[d.axis].length - 1);
     if (!(size > 0)) return;
     const delta = (pos - d.last) / size;
     d.last = pos;
@@ -143,13 +143,13 @@ export function Launchpad(props: {
     props.onChange({ ...props.layout, [axis]: dragSplit(props.layout[axis], index, dir * 0.02) });
   };
 
-  // Midten af mellemrummet efter felt i: 6px kant + andelen af pladsen uden mellemrum + de mellemrum der ligger før
+  // Midten af mellemrummet efter felt i: andelen af pladsen uden mellemrum + de mellemrum der ligger før
   const edges = (fr: number[]) => {
     const out: string[] = [];
     let acc = 0;
     for (let i = 0; i < fr.length - 1; i++) {
       acc += fr[i];
-      out.push(`calc(${6 + GAP * i + GAP / 2}px + (100% - ${12 + GAP * (fr.length - 1)}px) * ${Math.round(acc * 1e5) / 1e5})`);
+      out.push(`calc(${GAP * i + GAP / 2}px + (100% - ${GAP * (fr.length - 1)}px) * ${Math.round(acc * 1e5) / 1e5})`);
     }
     return out;
   };
@@ -160,7 +160,7 @@ export function Launchpad(props: {
         <div key={i} className="tile">
           {props.editing && (
             <div className="tile-edit">
-              <select className="inp" aria-label={`Boks i felt ${i + 1}`} value={tile.w} onChange={(e) => props.onChange(setTile(props.layout, i, { w: e.target.value as WidgetId }))}>
+              <select className="inp" aria-label={`Panel in field ${i + 1}`} value={tile.w} onChange={(e) => props.onChange(setTile(props.layout, i, { w: e.target.value as WidgetId }))}>
                 {WIDGETS.map((w) => (
                   <option key={w.id} value={w.id}>
                     {w.name}
@@ -168,7 +168,7 @@ export function Launchpad(props: {
                 ))}
               </select>
               {tile.w === "chart" && (
-                <select className="inp" aria-label={`Par i felt ${i + 1}`} value={tile.sym ?? props.syms[0] ?? ""} onChange={(e) => props.onChange(setTile(props.layout, i, { sym: e.target.value }))}>
+                <select className="inp" aria-label={`Pair in field ${i + 1}`} value={tile.sym ?? props.syms[0] ?? ""} onChange={(e) => props.onChange(setTile(props.layout, i, { sym: e.target.value }))}>
                   {props.syms.map((s) => (
                     <option key={s} value={s}>
                       {s}
@@ -188,7 +188,7 @@ export function Launchpad(props: {
           style={{ left: x }}
           role="separator"
           aria-orientation="vertical"
-          aria-label={`Skillelinje mellem kolonne ${i + 1} og ${i + 2}`}
+          aria-label={`Divider between column ${i + 1} and ${i + 2}`}
           tabIndex={0}
           onPointerDown={start("cols", i)}
           onPointerMove={move}
@@ -204,7 +204,7 @@ export function Launchpad(props: {
           style={{ top: y }}
           role="separator"
           aria-orientation="horizontal"
-          aria-label={`Skillelinje mellem række ${i + 1} og ${i + 2}`}
+          aria-label={`Divider between row ${i + 1} and ${i + 2}`}
           tabIndex={0}
           onPointerDown={start("rows", i)}
           onPointerMove={move}

@@ -71,12 +71,12 @@ export type FavResult = { ok: true; syms: string[] } | { ok: false; error: strin
 
 export async function addFavorite(uid: string | null, input: unknown): Promise<FavResult> {
   const raw = typeof input === "string" ? input : "";
-  if (raw.trim().toUpperCase() === EQ_BENCHMARK.sym) return { ok: false, error: "SPY er benchmark og er altid med", status: 400 };
+  if (raw.trim().toUpperCase() === EQ_BENCHMARK.sym) return { ok: false, error: "SPY is the benchmark and is always included", status: 400 };
   const u = eqLookup(raw);
-  if (!u) return { ok: false, error: "Ukendt symbol", status: 400 };
+  if (!u) return { ok: false, error: "Unknown symbol", status: 400 };
   const syms = await getFavorites(uid);
   if (syms.includes(u.sym)) return { ok: true, syms };
-  if (syms.length >= FAV_MAX) return { ok: false, error: `Højst ${FAV_MAX} aktier på listen`, status: 400 };
+  if (syms.length >= FAV_MAX) return { ok: false, error: `At most ${FAV_MAX} stocks on the list`, status: 400 };
   const next = [...syms, u.sym];
   await save(uid, next);
   return { ok: true, syms: next };
@@ -84,9 +84,9 @@ export async function addFavorite(uid: string | null, input: unknown): Promise<F
 
 export async function removeFavorite(uid: string | null, input: unknown): Promise<FavResult> {
   const raw = typeof input === "string" ? input.trim().toUpperCase() : "";
-  if (raw === EQ_BENCHMARK.sym) return { ok: false, error: "SPY er benchmark og kan ikke fjernes", status: 400 };
+  if (raw === EQ_BENCHMARK.sym) return { ok: false, error: "SPY is the benchmark and cannot be removed", status: 400 };
   const u = eqLookup(raw);
-  if (!u) return { ok: false, error: "Ukendt symbol", status: 400 };
+  if (!u) return { ok: false, error: "Unknown symbol", status: 400 };
   const syms = await getFavorites(uid);
   const next = syms.filter((s) => s !== u.sym);
   if (next.length !== syms.length) await save(uid, next);

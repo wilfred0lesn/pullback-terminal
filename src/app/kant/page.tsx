@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { PageFrame } from "@/components/PageFrame";
+import { Boot } from "@/components/sheet/Boot";
 import PersonalTerminal from "@/components/personal/PersonalTerminal";
 import { requireSession } from "@/lib/auth";
 import { getUser } from "@/lib/users";
 
-export const metadata: Metadata = { title: "FTMO-QS · Min kant" };
+export const metadata: Metadata = { title: "Pullback Terminal · My Edge" };
 
 async function Loader({
   searchParams,
@@ -21,27 +22,9 @@ async function Loader({
   return <PersonalTerminal mock={mock} />;
 }
 
-function Boot() {
-  return (
-    <div className="boot">
-      <div className="boot-box">
-        <div className="panel-h">
-          <span className="t">FTMO-QS · MIN KANT</span>
-        </div>
-        <div className="boot-b">
-          <div className="dim">Indlæser dine handler…</div>
-          <div>
-            <span className="amber">&gt;</span> <span className="boot-cursor" />
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export default function Page({ searchParams }: PageProps<"/kant">) {
   return (
-    <PageFrame fallback={<Boot />}>
+    <PageFrame fallback={<Boot title="My Edge" lines={["Loading your trades…"]} />}>
       <Loader searchParams={searchParams} />
     </PageFrame>
   );

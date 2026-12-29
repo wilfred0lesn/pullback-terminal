@@ -69,17 +69,17 @@ function makeTrades(n: number, seed = 42): PersonalTrade[] {
 const CURRENT_ACCOUNTS: CurrentAccountRow[] = [
   {
     id: "mock-a",
-    name: "TESTDATA 10K",
+    name: "TEST DATA 10K",
     settings: { phase: "Verification", acctSize: 10000, balance: 10240 },
   },
   {
     id: "mock-b",
-    name: "TESTDATA 25K",
+    name: "TEST DATA 25K",
     settings: { phase: "Challenge", acctSize: 25000, balance: 24890 },
   },
   {
     id: "mock-c",
-    name: "TESTDATA NY",
+    name: "TEST DATA NEW",
     settings: { phase: "Challenge", acctSize: 10000, balance: 10000 },
   },
 ];
@@ -211,7 +211,7 @@ export const mockApi = {
       trades: makeTrades(state.trades.length + added),
       importedAt: new Date().toISOString(),
     };
-    const rejected = lines > 3 ? [{ line: 4, reason: "Mangler lukketid" }] : [];
+    const rejected = lines > 3 ? [{ line: 4, reason: "Close time is missing" }] : [];
     return delay({
       ok: true,
       added,

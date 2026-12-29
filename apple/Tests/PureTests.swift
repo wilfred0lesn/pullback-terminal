@@ -72,8 +72,8 @@ func fixture(_ name: String) throws -> Dashboard {
         T.equal(Fmt.price(nil, digits: 5), "–")
         T.equal(Fmt.price(15432.1, digits: 3), "15432.100")
         T.equal(Fmt.lots(0.16), "0.16")
-        T.equal(Fmt.r(0.35), "+0.35R")
-        T.equal(Fmt.r(-1), "-1.00R")
+        T.equal(Fmt.r(0.35), "+0.35 R")
+        T.equal(Fmt.r(-1), "-1.00 R")
         T.equal(Fmt.side(1) + Fmt.side(-1), "BuySell")
         // Som toFixed i browseren
         T.equal(Fmt.fixed(0.125, 2), "0.13")
@@ -109,9 +109,9 @@ func fixture(_ name: String) throws -> Dashboard {
         }
         for s in ["", "10,00,000", "1,234.567.890", "1.234,567,890", "ti"] { T.check(Fmt.parseMoney(s) == nil, "\(s) skal afvises, fik \(Fmt.parseMoney(s) ?? 0)") }
     }
-    await T.run("alle serverens tekster er oversat") {
+    await T.run("en ældre servers danske tekster er stadig oversat") {
         struct Row: Decodable { let text, from: String }
-        let rows = try JSONDecoder().decode([Row].self, from: Data(contentsOf: fixtures.appendingPathComponent("server-texts.json")))
+        let rows = try JSONDecoder().decode([Row].self, from: Data(contentsOf: fixtures.appendingPathComponent("server-texts-da.json")))
         T.check(rows.count >= 60, "for få tekster: \(rows.count)")
         func numbers(_ s: String) -> [String] {
             // Klokkeslæt skrives 23:00 på engelsk; ellers skal hvert tal være uændret
@@ -130,6 +130,21 @@ func fixture(_ name: String) throws -> Dashboard {
             let hits = rows.filter { $0.text.contains(da) }
             T.check(!hits.isEmpty && hits.allSatisfy { ServerText.english($0.text).contains(en) }, "\(da) → \(en)")
         }
+    }
+    await T.run("serverens tekster er på engelsk eller oversat") {
+        struct Row: Decodable { let text, from: String }
+        let rows = try JSONDecoder().decode([Row].self, from: Data(contentsOf: fixtures.appendingPathComponent("server-texts.json")))
+        T.check(rows.count >= 60, "for få tekster: \(rows.count)")
+        for r in rows {
+            let e = ServerText.english(r.text)
+            T.check(!looksDanish(e), "dansk (\(r.from)): \(e)")
+            if !looksDanish(r.text) { T.equal(e, r.text, "engelsk røres ikke") }
+        }
+        for en in ["not proven", "Not a guarantee", "uncertain", "not certain", "may differ", "without floating", "equity in MT5", "not during the rollover"] {
+            T.check(rows.contains { ServerText.english($0.text).contains(en) }, "forbeholdet er væk: \(en)")
+        }
+        // Tal og klokkeslæt i ny og gammel form
+        for s in ["23:00", "1.08350", "0.85", "1.23", "−0.83%", "$1,545", "29 Dec 00:30"] { T.equal(ServerText.english(s), s) }
     }
     await T.run("ukendt servertekst vises som den er") {
         for s in ["En helt ny besked fra serveren.", "", "snapshot: connection refused", "Horisont: de næste mange handler.", "Tidsstop (10 bars) og noget nyt", "Exit når close > 1.08 — men kun måske"] { T.equal(ServerText.english(s), s) }
@@ -154,7 +169,7 @@ func fixture(_ name: String) throws -> Dashboard {
                 }
             }
         }
-        T.equal(Screen.allCases.map(\.title), ["Overview", "Signals", "Accounts", "Lot Calculator", "Stocks", "Crypto", "News", "My Edge", "Lab", "Simulators", "Token Usage", "Settings"])
+        T.equal(Screen.allCases.map(\.title), ["Overview", "Signals", "Accounts", "Lot Calculator", "Stocks", "Crypto", "News", "My Edge", "Lab", "Simulators", "Tokens", "Settings"])
     }
 }
 
@@ -317,14 +332,14 @@ struct Golden: Decodable {
     await T.run("dommen: handlen er på den anden konto") {
         let pair = [account("A"), account("B", positions: [held])]
         T.equal(verdict(pair).word, "Wait")
-        T.equal(verdict(pair).sentence, "No trades open on A. One is open on B. Nothing to do before the close.")
+        T.equal(verdict(pair).sentence, "No trades open on A. One is open on B. Nothing to do before the daily close.")
         T.check(!verdict(pair).urgent, "rolig")
         T.equal(verdict(pair, selected: 1).word, "Hold")
-        T.equal(verdict(pair, selected: 1).sentence, "One trade is open on B. Nothing to do before the close.")
+        T.equal(verdict(pair, selected: 1).sentence, "One trade is open on B. Nothing to do before the daily close.")
         let both = [account("A", positions: [held]), account("B", positions: [position("3", "hold"), position("4", "hold")])]
-        T.equal(verdict(both).sentence, "One trade is open on A. Two are open on B. Nothing to do before the close.")
+        T.equal(verdict(both).sentence, "One trade is open on A. Two are open on B. Nothing to do before the daily close.")
         T.equal(verdict([account("A"), account("B")]).sentence, "No trades are open, and there are no new signals.")
-        T.equal(verdict([account("A", positions: [held])]).sentence, "One trade is open. Nothing to do before the close.", "én konto nævnes ikke")
+        T.equal(verdict([account("A", positions: [held])]).sentence, "One trade is open. Nothing to do before the daily close.", "én konto nævnes ikke")
     }
     await T.run("dommen: den anden konto skal lukke en handel") {
         let v = verdict([account("A", positions: [held]), account("B", positions: [exit])])
@@ -336,7 +351,7 @@ struct Golden: Decodable {
         let pair = [account("A", positions: [exit]), account("B", room: -60)]
         let v = verdict(pair)
         T.equal(v.word, "Stop")
-        T.equal(v.sentence, "The daily loss limit is reached on B. The account is at $9,080. The limit is $9,140.")
+        T.equal(v.sentence, "The loss limit is broken. B: there is no room left today. Do not open new trades. The account is at $9,080. The limit is $9,140.")
         T.equal(v.more.map(\.title), ["Close USDJPY, 0.20 lots sold on A"], "lukningen på den valgte konto er stadig med")
         T.equal(verdict(pair, updated: now.addingTimeInterval(-301)).word, "Check", "gamle tal går forud")
     }
@@ -354,8 +369,8 @@ struct Golden: Decodable {
 func signal(_ sym: String, _ side: Int = 1, day: String = "2026-12-07") -> SignalToday {
     SignalToday(sym: sym, side: side, sig: side, signalDay: day, entryRef: 1.09, stop: 1.0835, dist: 0.0065, digits: 5, pip: 0.0001, tpZone: 1.1, timeStopDay: nil)
 }
-func position(_ id: String, _ status: String, _ why: String = "") -> PositionItem {
-    PositionItem(tradeId: id, sym: "USDJPY", side: -1, lots: 0.2, entryPx: 154, stopPx: 155, riskUsd: 100, openedAt: "2026-12-01", nowPx: nil, pnlUsd: nil, r: nil, status: status, why: why, exitAtClose: false, pendingReason: nil)
+func position(_ id: String, _ status: String, _ why: String = "", stop: Double = 155) -> PositionItem {
+    PositionItem(tradeId: id, sym: "USDJPY", side: -1, lots: 0.2, entryPx: 154, stopPx: stop, riskUsd: 100, openedAt: "2026-12-01", nowPx: nil, pnlUsd: nil, r: nil, status: status, why: why, exitAtClose: false, pendingReason: nil)
 }
 func board(signals: Section<[SignalToday]> = .ok([]), positions: Section<[PositionItem]> = .ok([]), sized: [AccountSignal] = []) -> Dashboard {
     let i = Instant(ms: 0, dkClock: "", dkStamp: "")
@@ -393,6 +408,33 @@ func board(signals: Section<[SignalToday]> = .ok([]), positions: Section<[Positi
         let e = AlertRules.events(old: hold, new: board(positions: .ok([position("1", "exit", "Tidsstop (10 bars)")])), oldMt5: nil, newMt5: nil, now: tuesday)[0]
         T.equal(e.body, "Sell position, 0.20 lots. Time stop (10 bars)")
     }
+    await T.run("en åben handel uden stop er et skridt og en besked") {
+        let hold = board(positions: .ok([position("1", "hold")])), bare = board(positions: .ok([position("1", "hold", stop: 0)]))
+        T.equal(ids(hold, bare), ["bare-a-1"])
+        T.equal(ids(bare, bare), [], "kun én gang"); T.equal(ids(bare, hold), [])
+        let i = Todo.items(bare, mt5: nil, updated: tuesday, now: tuesday).first
+        T.equal(i?.title, "No stop on USDJPY")
+        T.check(i?.kind == .bare && i?.alarm == true && i?.needsYou == true, "rødt skridt")
+        T.check(!Todo.items(hold, mt5: nil, updated: tuesday, now: tuesday).contains { $0.kind == .bare || $0.alarm }, "med stop er der intet")
+        let v = Verdict.make(Todo.items(bare, mt5: nil, updated: tuesday, now: tuesday), accounts: bare.accounts.value!, selected: bare.accounts.value![0], session: nil)
+        T.check(v.urgent, v.word)
+        let both = Todo.items(board(positions: .ok([position("1", "exit", "x"), position("2", "hold", stop: 0)])), mt5: nil, updated: tuesday, now: tuesday)
+        T.equal(both.map(\.kind).filter { $0 == .bare || $0 == .close }, [.bare, .close], "stoppet før lukningen")
+        // Serveren melder "stop", når et salg uden stop måles mod 0. Der er intet stop at tjekke, så kun det manglende stop meldes.
+        let zero = board(positions: .ok([position("1", "stop", "Stoppet ser ud til at være ramt", stop: 0)])), said = AlertRules.events(old: hold, new: zero, oldMt5: nil, newMt5: nil, now: tuesday)
+        T.equal(said.map(\.id), ["bare-a-1"], "kun én besked"); T.check(said.first?.title.hasSuffix("No stop on USDJPY") == true && said.first?.body.contains("0.20 lots has no stop") == true, said.first?.body ?? "")
+        T.equal(Todo.items(zero, mt5: nil, updated: tuesday, now: tuesday).map(\.kind).filter { $0 == .bare || $0 == .close }, [.bare], "intet stop at tjekke")
+        let p = zero.accounts.value![0].positions.value![0]
+        T.check(p.bare && p.step == "hold" && p.reason.isEmpty, "stoppet er ikke ramt, det mangler")
+        // En lukning går stadig igennem, også uden stop
+        T.equal(Todo.items(board(positions: .ok([position("1", "exit", "x", stop: 0)])), mt5: nil, updated: tuesday, now: tuesday).map(\.kind).filter { $0 == .bare || $0 == .close }, [.bare, .close])
+    }
+    await T.run("det, der ikke kunne hentes, står ikke som ingen handler") {
+        T.equal(board().unseen, nil)
+        T.equal(board(positions: .error(code: "db", message: "x")).unseen, "Open trades could not be loaded. Check MT5.")
+        T.equal(board(signals: .error(code: "db", message: "x")).unseen, "Signals could not be loaded.")
+        T.equal(board(signals: .error(code: "db", message: "x"), positions: .error(code: "db", message: "x")).unseen, "Open trades and signals could not be loaded. Check MT5.")
+    }
     await T.run("mt5-beskeder: friskhed, handelsdag og fast id") {
         func w(_ now: Date, _ age: Double = 60, algo: Bool? = true) -> Mt5Watch { Mt5Watch(v: 1, at: (now.timeIntervalSince1970 - age) * 1000, running: true, algo: algo, ea: true) }
         T.equal(ids(nil, nil, w(tuesday)), [])
@@ -415,33 +457,16 @@ func board(signals: Section<[SignalToday]> = .ok([]), positions: Section<[Positi
     }
 }
 
-// MARK: Webvisningens adresser
+// MARK: Terminalens egen adresse
 
 @MainActor func webRuleTests() async {
-    await T.run("webvisning: egen vært, andre værter og login") {
+    await T.run("omdirigering: egen vært og login") {
         let base = URL(string: "https://terminal.test")!
-        func d(_ s: String, main: Bool = true) -> WebRules.Decision { WebRules.decide(URL(string: s), base: base, mainFrame: main) }
-        for s in ["https://terminal.test/lab", "https://terminal.test:443/", "https://TERMINAL.test/kant?x=1#y"] { T.equal(d(s), .allow, s) }
-        for s in ["https://terminal.test/login", "https://terminal.test/register", "https://terminal.test/login?next=/lab"] { T.equal(d(s), .login, s) }
-        for s in ["http://terminal.test/", "https://terminal.test:8443/", "https://terminal.test.evil.test/", "https://evil.test/login", "https://sub.terminal.test/"] { T.equal(d(s), .external, s) }
-        for s in ["https://bob:x@terminal.test/", "javascript:alert(1)", "file:///etc/hosts", "data:text/html,x", "about:blank", "mailto:x@y.test"] { T.equal(d(s), .block, s) }
-        T.equal(WebRules.decide(nil, base: base, mainFrame: true), .block)
-    }
-    await T.run("webvisning: indlejrede rammer") {
-        let base = URL(string: "https://terminal.test")!
-        func d(_ s: String) -> WebRules.Decision { WebRules.decide(URL(string: s), base: base, mainFrame: false) }
-        for s in ["about:blank", "about:srcdoc", "https://www.youtube-nocookie.com/embed/x", "https://terminal.test/login"] { T.equal(d(s), .allow, s) }
-        for s in ["https://www.youtube.com/embed/x", "http://www.youtube-nocookie.com/", "https://evil.test/", "about:config"] { T.equal(d(s), .block, s) }
-    }
-    await T.run("webvisning: filer og samme side") {
-        let base = URL(string: "https://terminal.test")!
-        func may(_ s: String) -> Bool { WebRules.mayDownload(URL(string: s), base: base) }
-        T.check(may("blob:https://terminal.test/abc") && may("https://terminal.test/x.csv"), "egne filer")
-        T.check(!may("blob:https://evil.test/abc") && !may("https://evil.test/x.csv") && !may("data:text/csv,a"), "andres filer")
-        func same(_ a: String, _ b: String) -> Bool { WebRules.samePage(URL(string: a), URL(string: b)) }
-        T.check(same("https://terminal.test/a#x", "https://terminal.test/a") && !same("https://terminal.test/a", "https://terminal.test/b"), "samme side")
-        T.check(!WebRules.samePage(nil, nil), "ukendt adresse er ikke samme side")
-        T.equal(WebRules.fileName("../../x/trades 2026.csv"), "trades 2026.csv")
-        for s in [nil, "", " ", "/", ".zshrc", "a/.."] { T.equal(WebRules.fileName(s), "file", s ?? "nil") }
+        func own(_ s: String) -> Bool { WebRules.sameOrigin(URL(string: s), base) }
+        for s in ["https://terminal.test/lab", "https://terminal.test:443/", "https://TERMINAL.test/login?x=1#y"] { T.check(own(s), s) }
+        for s in ["http://terminal.test/", "https://terminal.test:8443/", "https://terminal.test.evil.test/", "https://evil.test/login", "https://sub.terminal.test/", "javascript:alert(1)", "file:///login", "about:blank"] { T.check(!own(s), s) }
+        T.check(!WebRules.sameOrigin(nil, base), "ingen adresse")
+        for s in ["https://terminal.test/login", "https://terminal.test/register", "https://terminal.test/login?next=/lab"] { T.check(WebRules.isLogin(URL(string: s)!), s) }
+        for s in ["https://terminal.test/", "https://terminal.test/login/x", "https://terminal.test/?a=/login"] { T.check(!WebRules.isLogin(URL(string: s)!), s) }
     }
 }

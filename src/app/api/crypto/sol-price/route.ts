@@ -19,7 +19,7 @@ async function day(d: string): Promise<[number, number][]> {
       await sleep(600 * (i + 1));
     }
   }
-  if (!Array.isArray(rows)) throw new Error("ingen kurser");
+  if (!Array.isArray(rows)) throw new Error("no prices");
   const out = rows
     .filter((r): r is number[] => Array.isArray(r) && r.length >= 5 && r.every((x) => typeof x === "number" && Number.isFinite(x)) && r[4] > 0)
     .map((r) => [r[0], r[4]] as [number, number])
@@ -39,13 +39,13 @@ export async function GET(req: NextRequest) {
   const days = [...new Set((req.nextUrl.searchParams.get("days") ?? "").split(","))];
   const today = new Date().toISOString().slice(0, 10);
   if (!days.length || days.length > MAX_DAYS || days.some((d) => !/^20\d\d-\d\d-\d\d$/.test(d) || Number.isNaN(Date.parse(d)) || d < "2020-04-10" || d > today)) {
-    return NextResponse.json({ ok: false, error: "Ugyldige dage" }, { status: 400, headers: NO_STORE });
+    return NextResponse.json({ ok: false, error: "Invalid days" }, { status: 400, headers: NO_STORE });
   }
   const prices: Record<string, [number, number][]> = {};
   try {
     for (const d of days) prices[d] = await day(d);
   } catch {
-    return NextResponse.json({ ok: false, error: "Kurserne kunne ikke hentes" }, { status: 502, headers: NO_STORE });
+    return NextResponse.json({ ok: false, error: "The prices could not be loaded" }, { status: 502, headers: NO_STORE });
   }
   return NextResponse.json({ ok: true, source: "Coinbase SOL-USD", prices }, { headers: NO_STORE });
 }

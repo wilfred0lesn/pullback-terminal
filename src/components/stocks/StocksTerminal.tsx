@@ -4,38 +4,36 @@
 // Højre: varmekort / screener / brancher / bevægelser (prods visninger) eller én aktie (DES) med Quants analyser.
 // Analyserne er beskrivende — ingen handelssignaler. FX-terminalen er urørt bortset fra fanerne og koderne.
 
-import { dialogOpen } from "@/lib/dialog";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { EqPeriod, EqRow, EqSnapshot } from "@/lib/equity/types";
 import { EQ_BENCHMARK, EQ_UNIVERSE } from "@/lib/equity/universe";
-import { EQ_PERIODS, pctText } from "@/lib/equity/view";
-import { clock, cls, day, move } from "@/lib/format";
+import { EQ_PERIODS } from "@/lib/equity/view";
+import { cls, day, dk, move } from "@/lib/format";
 import type { AnalysisPanel as Analysis } from "@/lib/quant/equity/types";
 import { Spark } from "../charts";
-import { CommandLine } from "../CommandLine";
 import { HeatMap, Movers, pickSnapshot, Screener, Sectors, Seg, Stock, TABS, useJson } from "../equity";
 import { Modal } from "../modals";
 import { Panel } from "../panels";
-import { useTypeToCommand } from "../useTypeToCommand";
 import { BUSY_TEXT, BusyError, isAbort, politeFetch, type PoliteOpts } from "@/lib/politeFetch";
 import { AnalysisCard } from "./AnalysisViews";
+import { glide } from "../personal/format";
+import { pctDa } from "./tal";
 import { STOCK_CMDS, parseStockCmd, suggestStock, type StockView } from "./commands";
-import { Mt5Live } from "../labui/Mt5Live";
-import { ScreenTabs } from "./ScreenTabs";
+import { Fact, Sheet, Tabs } from "../sheet";
 
 const MAX_FAV = 20;
 const BENCH = EQ_BENCHMARK.sym;
 /** Quants rækkefølge; ukendte id'er fra serveren vises bagefter */
 const ANALYSIS_ORDER = ["perf", "market", "vol", "dist", "sharpe", "trend", "regime"];
 const ANALYSIS_SKELETON: [string, string][] = [
-  ["perf", "Afkast og drawdown"],
-  ["market", "Markedsrisiko mod SPY"],
-  ["vol", "Volatilitet og GARCH-prognose"],
-  ["dist", "Fordeling og halerisiko"],
-  ["sharpe", "Sharpe med usikkerhed"],
-  ["trend", "Trend og random walk-test"],
-  ["regime", "Volatilitetsregime (HMM)"],
+  ["perf", "Return and drawdown"],
+  ["market", "Market risk against SPY"],
+  ["vol", "Volatility and GARCH forecast"],
+  ["dist", "Distribution and tail risk"],
+  ["sharpe", "Sharpe with uncertainty"],
+  ["trend", "Trend and random walk test"],
+  ["regime", "Volatility regime (HMM)"],
 ];
 
 type Load<T> = { state: "loading" } | { state: "error"; error: string } | { state: "ok"; data: T };
@@ -56,13 +54,13 @@ async function api<T>(url: string, init?: RequestInit, opts?: PoliteOpts): Promi
     res = await politeFetch(url, { cache: "no-store", ...init, headers: { "Content-Type": "application/json", ...init?.headers } }, opts);
   } catch (e) {
     if (isAbort(e)) throw e;
-    throw new Error("Ingen forbindelse til serveren.");
+    throw new Error("No connection to the server.");
   }
   if (res.status === 429) throw new BusyError();
   const body = (await res.json().catch(() => null)) as (T & { ok?: boolean; error?: string }) | null;
-  if (res.status === 401) throw new Error("Sessionen er udløbet. Log ind igen.");
-  if (res.status === 404 && !body) throw new Error("Funktionen er ikke sat op på serveren endnu.");
-  if (!body || body.ok !== true) throw new Error(body?.error || `Serverfejl (${res.status}).`);
+  if (res.status === 401) throw new Error("Your session has expired. Sign in again.");
+  if (res.status === 404 && !body) throw new Error("This function is not set up on the server yet.");
+  if (!body || body.ok !== true) throw new Error(body?.error || `Server error (${res.status}).`);
   return body;
 }
 
@@ -74,7 +72,9 @@ const nameOf = (s: string) => UNIVERSE.find((u) => u.sym === s)?.name ?? s;
 
 export default function StocksTerminal({ initialSym, initialView }: { initialSym: string | null; initialView: StockView | null }) {
   const router = useRouter();
-  const snapLoad = useJson<EqSnapshot | null>("/api/equity/snapshot", pickSnapshot);
+  // Et nyt forsøg er en ny adresse, så useJson henter igen
+  const [tries, setTries] = useState(0);
+  const snapLoad = useJson<EqSnapshot | null>(tries ? `/api/equity/snapshot?try=${tries}` : "/api/equity/snapshot", pickSnapshot);
   const snap = snapLoad.state === "ok" ? snapLoad.data : null;
   const [favs, setFavs] = useState<Load<Favs>>({ state: "loading" });
   const [sym, setSym] = useState<string | null>(initialSym && known(initialSym) ? initialSym : null);
@@ -84,36 +84,6 @@ export default function StocksTerminal({ initialSym, initialView }: { initialSym
   const [msg, setMsg] = useState<{ text: string; warn?: boolean } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [help, setHelp] = useState(false);
-  const [now, setNow] = useState<number | null>(null);
-  const cmdRef = useRef<HTMLInputElement>(null);
-  // Skriv hvor som helst på siden → kommandolinjen får fokus og forslag ("/" fokuserer uden at skrive)
-  useTypeToCommand(cmdRef, isSlash);
-
-  useEffect(() => {
-    const tick = () => setNow(Date.now());
-    const t0 = window.setTimeout(tick, 0);
-    const t = window.setInterval(tick, 1000);
-    return () => {
-      window.clearTimeout(t0);
-      window.clearInterval(t);
-    };
-  }, []);
-
-  // "/" fokuserer kommandolinjen, som i FX-terminalen. ⌘K åbner søgningen i menuen.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      const typing = !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
-      if (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        if (dialogOpen()) return;
-        e.preventDefault();
-        cmdRef.current?.focus();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
   // Adressen følger visningen, så et link/bogmærke åbner det samme (?s=AAPL eller ?v=map)
   useEffect(() => {
     try {
@@ -150,14 +120,14 @@ export default function StocksTerminal({ initialSym, initialView }: { initialSym
   const count = favs.state === "ok" ? favs.data.items.filter((i) => !i.benchmark).length : 0;
 
   const add = async (s: string) => {
-    if (!known(s)) return flash(`${s} er ikke i terminalens aktieunivers.`, true);
-    if (favSyms.includes(s)) return flash(`${s} er allerede blandt favoritterne.`);
-    if (count >= MAX_FAV) return flash(`Højst ${MAX_FAV} favoritter. Fjern en først.`, true);
+    if (!known(s)) return flash(`${s} is not among the terminal's stocks.`, true);
+    if (favSyms.includes(s)) return flash(`${s} is already a favourite.`);
+    if (count >= MAX_FAV) return flash(`At most ${MAX_FAV} favourites. Remove one first.`, true);
     setBusy(s);
     try {
       await api("/api/equity/watchlist", { method: "POST", body: JSON.stringify({ sym: s }) });
       await reloadFavs();
-      flash(`${s} tilføjet til favoritter.`);
+      flash(`${s} added to favourites.`);
     } catch (e) {
       flash((e as Error).message, !(e instanceof BusyError));
     } finally {
@@ -165,13 +135,13 @@ export default function StocksTerminal({ initialSym, initialView }: { initialSym
     }
   };
   const remove = async (s: string) => {
-    if (s === BENCH) return flash(`${BENCH} er benchmark og kan ikke fjernes.`, true);
-    if (!favSyms.includes(s)) return flash(`${s} er ikke blandt favoritterne.`);
+    if (s === BENCH) return flash(`${BENCH} is the benchmark and cannot be removed.`, true);
+    if (!favSyms.includes(s)) return flash(`${s} is not a favourite.`);
     setBusy(s);
     try {
       await api(`/api/equity/watchlist?sym=${encodeURIComponent(s)}`, { method: "DELETE" });
       await reloadFavs();
-      flash(`${s} fjernet fra favoritter.`);
+      flash(`${s} removed from favourites.`);
     } catch (e) {
       flash((e as Error).message, !(e instanceof BusyError));
     } finally {
@@ -179,7 +149,7 @@ export default function StocksTerminal({ initialSym, initialView }: { initialSym
     }
   };
 
-  const goto = (id: string) => window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+  const goto = (id: string) => window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: glide(), block: "start" }), 60);
   const show = (s: string) => {
     setSym(s);
     goto("st-main");
@@ -211,7 +181,7 @@ export default function StocksTerminal({ initialSym, initialView }: { initialSym
       case "help":
         return setHelp(true);
       default:
-        flash(`Ukendt kommando: ${c.text}. Skriv HJÆLP for alle koder.`, true);
+        flash(`Unknown command: ${c.text}. Type HELP for all codes.`, true);
     }
   };
   const accepts = (raw: string) => {
@@ -220,129 +190,68 @@ export default function StocksTerminal({ initialSym, initialView }: { initialSym
   };
 
   const row = sym && snap ? (snap.rows.find((r) => r.sym === sym) ?? null) : null;
-  const code = TABS.find(([t]) => t === view)?.[2] ?? "IMAP";
+  const [, name, code] = TABS.find(([t]) => t === view) ?? TABS[0];
 
   return (
-    <div className="term stocks fx2 p2">
-      <header className="topbar">
-        <div className="brand">
-          <div className="brand-badge">QS</div>
-          <div>
-            <div className="brand-name">FTMO-QS · AKTIER</div>
-            <div className="brand-sub">BESKRIVENDE ANALYSE</div>
-          </div>
-        </div>
-        <ScreenTabs active="aktier" />
-        <div className="kpis">
-          <div className="kpi">
-            <span className="kpi-l">{sym ? "AKTIE" : "VISNING"}</span>
-            <span className="kpi-v amber">{sym ?? code}</span>
-          </div>
-          {row && (
-            <>
-              <div className="kpi">
-                <span className="kpi-l">KURS · {row.ccy}</span>
-                <span className="kpi-v">{row.px.toFixed(2)}</span>
-              </div>
-              <div className="kpi">
-                <span className="kpi-l">1 DAG</span>
-                <span className={cls("kpi-v", move(row.chg.d1))}>{pctText(row.chg.d1)}</span>
-              </div>
-            </>
-          )}
-          <div className="kpi">
-            <span className="kpi-l">CLOSE</span>
-            <span className="kpi-v">{snap ? day(snap.lastClosed) : "–"}</span>
-          </div>
-          <div className="kpi">
-            <span className="kpi-l">FAVORITTER</span>
-            <span className="kpi-v">
-              {count}/{MAX_FAV}
-            </span>
-          </div>
-        </div>
-        <div className="clocks">
-          <div className="clock opt">
-            <span className="kpi-l">NYC</span>
-            <span className="kpi-v">{now ? clock(now, "America/New_York", false) : "--:--"}</span>
-          </div>
-          <div className="clock clock-main">
-            <span className="kpi-l">KBH</span>
-            <span className="kpi-v">{now ? clock(now, "Europe/Copenhagen") : "--:--:--"}</span>
-          </div>
-        </div>
-      </header>
-
-      <Mt5Live />
-
-      <nav className="fnbar" aria-label="Visninger">
-        <button className="fn" onClick={() => goto("st-watch")}>
-          <b>★</b>FAVORITTER
-        </button>
-        {TABS.map(([t, text, c]) => (
-          <button
-            key={t}
-            className="fn"
-            aria-pressed={!sym && view === t}
-            onClick={() => {
+    <>
+      <Sheet
+        page="aktier"
+        className="stocks"
+        title="Stocks"
+        sub={snap ? `Daily prices for ${snap.rows.length} US stocks, updated once a day after the New York close. Descriptions of the market, not signals` : snapLoad.state === "error" ? snapLoad.error : snapLoad.state === "loading" ? "Loading stock data…" : "Daily prices for US stocks, updated once a day after the New York close"}
+        facts={
+          <>
+            {row && (
+              <>
+                <Fact k={`${row.sym} in ${row.ccy}`}>{dk(row.px, 2)}</Fact>
+                <Fact k="1 day" tone={move(row.chg.d1)}>
+                  {pctDa(row.chg.d1)}
+                </Fact>
+              </>
+            )}
+            <Fact k="Latest close" sub={snap?.source}>
+              {snap ? day(snap.lastClosed) : "–"}
+            </Fact>
+            <Fact k="Favourites">
+              {favs.state === "ok" ? `${count} of ${MAX_FAV}` : "–"}
+            </Fact>
+          </>
+        }
+        tabs={
+          <Tabs<StockView>
+            label="Views"
+            value={sym ? null : view}
+            onPick={(t) => {
               setSym(null);
               setView(t);
             }}
-            title={`${c} <GO>`}
-          >
-            <b>{c}</b> {text}
-          </button>
-        ))}
-        <button className="fn" onClick={() => setHelp(true)}>
-          <b>?)</b>HJÆLP
-        </button>
-        <CommandLine
-          syms={favSyms}
-          onRun={runCmd}
-          inputRef={cmdRef}
-          suggestFn={(r) => suggestStock(r, UNIVERSE)}
-          accepts={accepts}
-          placeholder="AAPL · ADD MSFT · DEL TSLA · IMAP · EQS · FX · HJÆLP"
-        />
-      </nav>
-
-      <div className={cls("banner", msg?.warn ? "warn" : "idle")} role="status">
-        <span className="tag">AKTIER</span>
-        <span className="grow">
-          {msg?.text ??
-            (snap
-              ? `Dagskurser for ${snap.rows.length} amerikanske aktier, opdateres én gang dagligt efter close i New York.`
-              : snapLoad.state === "error"
-                ? snapLoad.error
-                : "Henter aktiedata…")}
-        </span>
-        {snap && (
-          <span className="dim">
-            {snap.source} · close {day(snap.lastClosed)}
-          </span>
-        )}
-      </div>
-
-      <main className="grid">
+            items={TABS.map(([id, name, c]) => ({ id, name, code: c }))}
+          />
+        }
+        commands={{ run: runCmd, accepts, suggest: (r) => suggestStock(r, UNIVERSE), placeholder: "stock, sheet or function" }}
+        msg={msg}
+        onHelp={() => setHelp(true)}
+      >
+        <div className={cls("grid", view === "screen" && !sym && "is-wide")}>
         <div className="stack col-3 st-side">
           <FavPanel favs={favs} snap={snap} sel={sym} busy={busy} count={count} onPick={show} onAdd={add} onRemove={remove} onRetry={reloadFavs} />
           {favs.state === "ok" && <StructurePanel a={favs.data.structure} n={count} />}
         </div>
         <div className="stack col-9" id="st-main">
           {snapLoad.state === "loading" ? (
-            <Panel title="AKTIER">
-              <Loading text="Henter aktiedata…" />
+            <Panel title="Stocks">
+              <Loading text="Loading stock data…" />
             </Panel>
           ) : snapLoad.state === "error" ? (
-            <Panel title="AKTIER">
-              <ErrorBox text={snapLoad.error} />
+            <Panel title="Stocks">
+              <ErrorBox text={snapLoad.error} onRetry={() => setTries((n) => n + 1)} />
             </Panel>
           ) : !snap ? (
-            <Panel title="AKTIER">
-              <Empty big="INGEN DATA" text="Der er ingen aktiedata endnu. De hentes efter næste børsluk i USA." />
+            <Panel title="Stocks">
+              <Empty big="No data" text="There is no stock data yet. It is loaded after the next US market close." />
             </Panel>
           ) : sym && row ? (
-            <Panel title={`DES · ${row.sym}`} meta={row.name} className="st-des">
+            <Panel title={row.sym} meta={row.name} className="st-des">
               <Stock
                 snap={snap}
                 row={row}
@@ -354,24 +263,25 @@ export default function StocksTerminal({ initialSym, initialView }: { initialSym
               </Stock>
             </Panel>
           ) : sym === BENCH ? (
-            <Panel title={`DES · ${BENCH}`} meta={EQ_BENCHMARK.name}>
+            <Panel title={BENCH} meta={EQ_BENCHMARK.name}>
               <div className="scr-bar">
                 <button className="btn sm" onClick={() => setSym(null)}>
-                  ← TILBAGE
+                  Back
                 </button>
-                <span className="dim">{BENCH} er benchmark for markedsrisiko og indgår ikke i varmekort og screener.</span>
+                <span className="dim">{BENCH} is the benchmark for market risk and is not part of the heat map and the screener.</span>
               </div>
               <Analyses sym={BENCH} />
             </Panel>
           ) : sym ? (
-            <Panel title="AKTIER">
-              <ErrorBox text={`Der er ingen data for ${sym} i dag.`} onRetry={() => setSym(null)} retryText="SE ALLE AKTIER" />
+            <Panel title="Stocks">
+              <ErrorBox text={`There is no data for ${sym} today.`} onRetry={() => setSym(null)} retryText="See all stocks" />
             </Panel>
           ) : (
             <Panel
-              title={`AKTIER · ${code}`}
+              title={name}
+              meta={`type ${code}`}
               className="st-views"
-              right={view !== "screen" ? <Seg value={period} label="Periode" options={EQ_PERIODS} onChange={setPeriod} /> : undefined}
+              right={view !== "screen" ? <Seg value={period} label="Period" options={EQ_PERIODS} onChange={setPeriod} /> : undefined}
             >
               {view === "map" && <HeatMap snap={snap} period={period} onPick={show} />}
               {view === "screen" && <Screener snap={snap} sector={sector} onSector={setSector} onPick={show} />}
@@ -389,52 +299,50 @@ export default function StocksTerminal({ initialSym, initialView }: { initialSym
             </Panel>
           )}
         </div>
-      </main>
+        </div>
+      </Sheet>
 
       {help && <HelpModal onClose={() => setHelp(false)} />}
-    </div>
+    </>
   );
 }
-
-const isSlash = (k: string) => k === "/";
 
 function FavToggle(props: { sym: string; on: boolean; busy: boolean; full: boolean; onAdd: (s: string) => void; onRemove: (s: string) => void }) {
   if (props.sym === BENCH) return null;
   return (
     <button
-      className={cls("btn sm", props.on && "pri")}
+      className="btn sm"
       disabled={props.busy || (!props.on && props.full)}
       onClick={() => (props.on ? props.onRemove(props.sym) : props.onAdd(props.sym))}
-      title={props.on ? "Fjern fra favoritter" : props.full ? `Højst ${MAX_FAV} favoritter` : "Tilføj til favoritter"}
+      title={props.on ? "Remove from favourites" : props.full ? `At most ${MAX_FAV} favourites` : "Add to favourites"}
       aria-pressed={props.on}
     >
-      {props.on ? "★ FAVORIT" : "☆ FAVORIT"}
+      {props.on ? "Remove favourite" : "Add favourite"}
     </button>
   );
 }
 
 function Loading({ text }: { text: string }) {
   return (
-    <div className="empty st-fill" role="status">
-      <span className="st-spin" aria-hidden />
+    <div className="empty" role="status">
       {text}
     </div>
   );
 }
 function Empty({ big, text }: { big: string; text: string }) {
   return (
-    <div className="empty st-fill">
-      <div className="big-idle">{big}</div>
-      <div>{text}</div>
+    <div className="empty">
+      <div className="big">{big}</div>
+      <p>{text}</p>
     </div>
   );
 }
-function ErrorBox({ text, onRetry, retryText = "PRØV IGEN" }: { text: string; onRetry?: () => void; retryText?: string }) {
+function ErrorBox({ text, onRetry, retryText = "Try again" }: { text: string; onRetry?: () => void; retryText?: string }) {
   // Serveren har travlt (429): en rolig besked, ikke en fejl
   const busy = text === BUSY_TEXT;
   return (
-    <div className="empty st-fill" role={busy ? "status" : "alert"}>
-      <div className={busy ? "dim" : "dn"}>{text}</div>
+    <div className="empty" role={busy ? "status" : "alert"}>
+      <p className={busy ? undefined : "white"}>{text}</p>
       {onRetry && (
         <button className="btn sm" onClick={onRetry}>
           {retryText}
@@ -458,24 +366,24 @@ function FavPanel(props: {
 }) {
   const { favs } = props;
   return (
-    <Panel id="st-watch" className="st-watch-p" title="FAVORITTER" meta={`${props.count}/${MAX_FAV} + ${BENCH}`} bodyClass="flush">
+    <Panel id="st-watch" className="st-watch-p" title="Favourites" meta={favs.state === "ok" ? `${props.count} of ${MAX_FAV}, and ${BENCH}` : favs.state === "error" ? "could not be loaded" : "loading…"} bodyClass="flush">
       <SymbolSearch onAdd={props.onAdd} full={props.count >= MAX_FAV} taken={favs.state === "ok" ? favs.data.items.map((i) => i.sym) : []} />
       {favs.state === "loading" ? (
-        <Loading text="Henter favoritter…" />
+        <Loading text="Loading favourites…" />
       ) : favs.state === "error" ? (
         <ErrorBox text={favs.error} onRetry={props.onRetry} />
       ) : favs.data.items.length === 0 ? (
-        <Empty big="INGEN FAVORITTER" text="Søg efter en aktie ovenfor, eller skriv ADD AAPL." />
+        <Empty big="No favourites" text="Search for a stock above, or type ADD AAPL." />
       ) : (
         <div className="st-watch-scroll">
           <table className="tbl st-watch">
             <thead>
               <tr>
-                <th>SYMBOL</th>
-                <th>KURS</th>
+                <th>Symbol</th>
+                <th>Price</th>
                 <th>1D</th>
-                <th className="st-opt" aria-label="Minigraf" />
-                <th aria-label="Fjern" />
+                <th className="st-opt" aria-label="Small chart" />
+                <th aria-label="Remove" />
               </tr>
             </thead>
             <tbody>
@@ -504,26 +412,26 @@ function FavRow({ it, row, sel, busy, onPick, onRemove }: { it: FavItem; row: Eq
       <td className="l">
         <button className="st-sym" onClick={() => onPick(it.sym)} title={nameOf(it.sym)}>
           <b className="white">{it.sym}</b>
-          {it.benchmark && <span className="st-bm">BENCHMARK</span>}
+          {it.benchmark && <span className="st-bm">Benchmark</span>}
           <span className="st-name">{row?.name ?? nameOf(it.sym)}</span>
         </button>
       </td>
-      <td>{row ? row.px.toFixed(2) : <span className="dim">–</span>}</td>
-      <td className={move(row?.chg.d1)}>{row ? pctText(row.chg.d1) : "–"}</td>
+      <td>{row ? dk(row.px, 2) : <span className="dim">–</span>}</td>
+      <td className={move(row?.chg.d1)}>{row ? pctDa(row.chg.d1) : "–"}</td>
       <td className="st-opt">{row && row.spark.length > 1 ? <Spark data={row.spark} w={60} h={16} /> : null}</td>
       <td>
         {!it.benchmark && (
           <button
             className="st-x"
             disabled={busy}
-            aria-label={`Fjern ${it.sym}`}
-            title={`Fjern ${it.sym}`}
+            aria-label={`Remove ${it.sym}`}
+            title={`Remove ${it.sym}`}
             onClick={(e) => {
               e.stopPropagation();
               onRemove(it.sym);
             }}
           >
-            {busy ? "…" : "✕"}
+            {busy ? "…" : "×"}
           </button>
         )}
       </td>
@@ -575,17 +483,17 @@ function SymbolSearch({ onAdd, full, taken }: { onAdd: (s: string) => void; full
               setQ("");
             }
           }}
-          placeholder={full ? `Fuld (${MAX_FAV}): fjern en først` : "Søg og tilføj: symbol eller navn"}
-          aria-label="Søg efter aktie"
+          placeholder={full ? `Full (${MAX_FAV}): remove one first` : "Search and add: symbol or company"}
+          aria-label="Search for a stock"
           disabled={full}
           spellCheck={false}
           autoComplete="off"
         />
       </form>
       {k && (
-        <ul className="st-hits" role="listbox" aria-label="Søgeresultater">
+        <ul className="st-hits" role="listbox" aria-label="Search results">
           {hits.length === 0 ? (
-            <li className="dim">Ingen aktier i universet matcher “{q.trim()}”</li>
+            <li className="dim">No stock in the terminal matches “{q.trim()}”</li>
           ) : (
             hits.map((h, i) => (
               <li
@@ -601,7 +509,7 @@ function SymbolSearch({ onAdd, full, taken }: { onAdd: (s: string) => void; full
                 <b>{h.sym}</b>
                 <span className="st-name">{h.name}</span>
                 <span className="dim">{h.exchange}</span>
-                <kbd>+ TILFØJ</kbd>
+                <kbd>+ Add</kbd>
               </li>
             ))
           )}
@@ -633,29 +541,29 @@ function Analyses({ sym }: { sym: string }) {
     return () => ac.abort();
   }, [sym, key]);
   const load: Load<AnalysisResp> = res && res.key === key ? res.load : { state: "loading" };
-  const loadingText = waitKey === key ? "Serveren har travlt. Vent et øjeblik…" : "Beregner…";
+  const loadingText = waitKey === key ? "The server is busy. One moment…" : "Calculating…";
 
   return (
-    <section id="st-ana" className="st-ana" aria-label="Analyser">
-      <h3 className="eq-h">ANALYSER · BESKRIVENDE STATISTIK PÅ DAGSKURSER</h3>
+    <section id="st-ana" className="st-ana" aria-label="Analyses">
+      <h3 className="eq-h">Analyses: descriptive statistics on daily prices</h3>
       {load.state === "loading" ? (
-        <div className="st-grid">
+        <div className="sa-grid">
           {ANALYSIS_SKELETON.map(([id, title]) => (
-            <Panel key={id} title={title.toUpperCase()} className="st-a">
+            <Panel key={id} title={title} className="st-a">
               <Loading text={loadingText} />
             </Panel>
           ))}
         </div>
       ) : load.state === "error" ? (
-        <Panel title="ANALYSER">
+        <Panel title="Analyses">
           <ErrorBox text={load.error} onRetry={() => setTries((n) => n + 1)} />
         </Panel>
       ) : load.data.analyses.length === 0 ? (
-        <Panel title="ANALYSER">
-          <Empty big="INGEN ANALYSER" text={`Der er endnu ikke nok kurshistorik til at beregne analyser for ${sym}.`} />
+        <Panel title="Analyses">
+          <Empty big="No analyses" text={`There is not enough price history yet to calculate analyses for ${sym}.`} />
         </Panel>
       ) : (
-        <div className="st-grid">
+        <div className="sa-grid">
           {[...load.data.analyses]
             .sort((a, b) => rank(a.id) - rank(b.id))
             .map((a) => (
@@ -674,31 +582,30 @@ const rank = (id: string) => {
 function StructurePanel({ a, n }: { a: Analysis | undefined; n: number }) {
   if (!a) {
     return (
-      <Panel title="FAVORITTERNES STRUKTUR" className="st-struct">
-        <div className="st-insuf">
-          <div className="dim">{n < 3 ? "Kræver mindst 3 favoritter." : "Beregnes ved næste daglige opdatering."}</div>
+      <Panel title="Structure of the favourites (PCA)" className="st-struct">
+        <div className="sa-idle">
+          <div className="dim">{n < 3 ? "Needs at least 3 favourites." : "Calculated at the next daily update."}</div>
         </div>
       </Panel>
     );
   }
-  return <AnalysisCard a={a} file="favoritter" extra="st-struct" />;
+  return <AnalysisCard a={a} file="favourites" extra="st-struct" />;
 }
 
 function HelpModal({ onClose }: { onClose: () => void }) {
   return (
-    <Modal title="HJÆLP · AKTIESIDEN" onClose={onClose}>
+    <Modal title="Help for Stocks" onClose={onClose}>
       <div className="help">
         <p>
-          Begynd bare at skrive hvor som helst på siden, så får den gule kommandolinje fokus og viser forslag. Enter = &lt;GO&gt;. Er det skrevne ikke selv en
-          gyldig kode, køres det øverste forslag. Esc rydder linjen.
+          Just start typing anywhere on the page. The command line at the bottom shows suggestions, and Enter runs the top one if what you typed is not a valid code itself. Esc clears the line.
         </p>
-        <table className="tbl static">
+        <table className="tbl static help-codes">
           <tbody>
             <tr>
               <td className="l">
                 <b>AAPL</b>
               </td>
-              <td className="l">Vis aktien (chart, nøgletal og analyser). Den behøver ikke være favorit.</td>
+              <td className="l">Show the stock (chart, key numbers and analyses). It does not have to be a favourite.</td>
             </tr>
             {STOCK_CMDS.map((c) => (
               <tr key={c.code}>
@@ -710,14 +617,12 @@ function HelpModal({ onClose }: { onClose: () => void }) {
             ))}
           </tbody>
         </table>
-        <h4>Om analyserne</h4>
+        <h4>About the analyses</h4>
         <p>
-          Analyserne er beskrivende statistik på dagskurser. Tal i [klammer] er 95 %-intervaller, ± er standardfejl. Intet i analyserne er et købs- eller salgssignal,
-          og FX-modellen bruger ikke aktiedata.
+          The analyses are descriptive statistics on daily prices. Numbers in brackets are 95% intervals, ± is the standard error. Nothing in the analyses is a buy or sell signal, and the FX model does not use stock data.
         </p>
         <p className="dim">
-          Favoritterne gemmes på din bruger i databasen og følger med til alle dine enheder. {BENCH} er altid med som benchmark. Kun aktier i terminalens univers (
-          {EQ_UNIVERSE.length} amerikanske aktier) kan vælges.
+          Favourites are stored on your user in the database and follow you to all your devices. {BENCH} is always included as the benchmark. Only the terminal&apos;s own stocks ({EQ_UNIVERSE.length} US stocks) can be chosen.
         </p>
       </div>
     </Modal>

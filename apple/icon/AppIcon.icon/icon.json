@@ -2,23 +2,23 @@
   "fill-specializations": [
     {
       "value": {
-        "solid": "srgb:0.00000,0.00000,0.00000,1.00000"
+        "solid": "srgb:0.02353,0.02353,0.02353,1.00000"
       }
     },
     {
       "appearance": "dark",
       "value": {
-        "solid": "srgb:0.00000,0.00000,0.00000,1.00000"
+        "solid": "srgb:0.02353,0.02353,0.02353,1.00000"
       }
     }
   ],
   "groups": [
     {
-      "name": "Aircraft",
+      "name": "Dimension",
       "layers": [
         {
-          "name": "aircraft",
-          "image-name": "aircraft.svg",
+          "name": "dimension",
+          "image-name": "dimension.svg",
           "glass": false
         }
       ],
@@ -33,11 +33,11 @@
       }
     },
     {
-      "name": "Floor",
+      "name": "Entry",
       "layers": [
         {
-          "name": "floor",
-          "image-name": "floor.svg",
+          "name": "entry",
+          "image-name": "entry.svg",
           "glass": false
         }
       ],
@@ -52,11 +52,11 @@
       }
     },
     {
-      "name": "Terrain",
+      "name": "Trade",
       "layers": [
         {
-          "name": "terrain",
-          "image-name": "terrain.svg",
+          "name": "trade",
+          "image-name": "trade.svg",
           "glass": false
         }
       ],

@@ -1,4 +1,4 @@
-// Båndet: en handel på en skala med streger for hver 0,1R. Samme skala til alle handler, så de kan sammenlignes.
+// En handel målt på langs i R: stop, entry og kursen nu. Samme skala til alle handler, så de kan sammenlignes.
 // Stoppet er altid -1R til venstre, og gevinst er altid mod højre, også når der er solgt.
 import SwiftUI
 
@@ -34,7 +34,7 @@ struct TradeTape: View {
                     if let now, let n { price(now, "Now").layoutValue(key: Spot.self, value: Self.at(n)) }
                     if let exit, let e { price(exit, "Expected exit").layoutValue(key: Spot.self, value: Self.at(e)) }
                     if let n {
-                        Text(Self.left(n)).qsMono(12, .semibold).foregroundStyle(n <= -1 ? QS.down : QS.bone).fixedSize().layoutValue(key: Spot.self, value: 1)
+                        Text(Self.left(n)).qsMono(13).foregroundStyle(n <= -1 ? QS.down : QS.bone).fixedSize().layoutValue(key: Spot.self, value: 1)
                     }
                 }
             }
@@ -52,12 +52,12 @@ struct TradeTape: View {
         }
     }
 
-    private static func left(_ r: Double) -> String { r <= -1 ? "At or past the stop" : "\(Fmt.number(r + 1, digits: 1))R to stop" }
+    private static func left(_ r: Double) -> String { r <= -1 ? "At or past the stop" : "\(Fmt.number(r + 1, digits: 1)) R to stop" }
 
     private func price(_ v: Double, _ name: String, _ color: Color = QS.dim) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(Fmt.price(v, digits: digits)).qsMono(12, .semibold)
-            Text(name).qsText(11, .medium).foregroundStyle(color)
+            Text(Fmt.price(v, digits: digits)).qsMono(13)
+            Text(name).qsLabel().foregroundStyle(color)
         }
         .fixedSize()
     }
@@ -75,27 +75,19 @@ struct TradeTape: View {
 
         var body: some View {
             Canvas { c, s in
-                let mid = s.height / 2, size: CGFloat = 6
+                let pen = Pen(c: c), m = s.height / 2
                 func x(_ r: Double) -> CGFloat { 1.5 + CGFloat(TradeTape.at(r)) * (s.width - 3) }
-                // Flyet er kursen nu. For et signal er det et tomt omrids ved indgangen.
-                let off = now.map { $0 > TradeTape.far || $0 < -1 } ?? false
-                let spot = now ?? (held ? nil : 0)
-                let plane = spot.map { v in off && v > 0 ? s.width - AircraftMark.nose * size : max(AircraftMark.tail * size, min(s.width - AircraftMark.nose * size, x(v))) }
-                let free = plane.map { ($0 - AircraftMark.tail * size - 4)...($0 + AircraftMark.nose * size + 4) }
-                let reached = now ?? 0
-                for k in 1...Int((TradeTape.far + 1) * 10) {
-                    let r = -1 + Double(k) / 10, whole = k % 10 == 0, xx = x(r)
-                    if let free, free.contains(xx) { continue }
-                    let h: CGFloat = whole ? 9 : 4.5
-                    c.fill(Path(CGRect(x: xx - 0.5, y: mid - h, width: 1, height: h * 2)), with: .color(r <= reached ? QS.bone.opacity(0.9) : QS.faint))
-                }
-                c.fill(Path(CGRect(x: 0, y: mid - 12, width: 3, height: 24)), with: .color(QS.down))
-                if let exit {
-                    c.fill(Path(CGRect(x: x(exit) - 1.5, y: mid - 12, width: 3, height: 24)), with: .color(QS.bone))
-                }
-                if let plane, let spot {
-                    let p = AircraftMark.path(at: CGPoint(x: plane, y: mid), size: size)
-                    if now == nil { c.stroke(p, with: .color(QS.bone), lineWidth: 1.2) } else { c.fill(p, with: .color(spot <= -1 ? QS.down : QS.bone)) }
+                let loss = CGRect(x: x(-1), y: m - 6, width: x(0) - x(-1), height: 12)
+                pen.hatch(loss, held ? Pen.loss : Pen.faded, gap: 5)
+                pen.box(loss, held ? QS.bone : QS.dim)
+                pen.h(m + 6, x(0), s.width - 1, QS.edge)
+                for k in 1...4 { pen.v(x(Double(k) / 2), m + (k % 2 == 0 ? 1 : 3), m + 6, QS.dim) }
+                // Stoppet og entry er handlen selv
+                for r in [-1.0, 0] { pen.v(x(r), m - 11, m + 11, held ? QS.bone : QS.dim, 2) }
+                if let exit { pen.v(x(exit), m - 11, m + 11, QS.bone, dash: QS.ahead) }
+                if let now {
+                    if now > 0 { pen.box(CGRect(x: x(0), y: m - 6, width: x(now) - x(0), height: 12), nil, fill: Color(hex: 0xD6D6D6)) }
+                    pen.dot(CGPoint(x: x(now), y: m), 4)
                 }
             }
         }

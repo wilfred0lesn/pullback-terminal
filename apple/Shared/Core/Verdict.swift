@@ -9,7 +9,7 @@ struct Verdict: Equatable {
     var urgent = false
     /// Det øvrige, vigtigste først
     var more: [TodoItem] = []
-    /// En tabsgrænse er nået eller ville blive brudt
+    /// En tabsgrænse er nået, eller en åben handel har intet stop
     var breach = false
 
     static func make(_ items: [TodoItem], accounts: [DashboardAccount], selected: DashboardAccount?, session: SessionInfo?) -> Verdict {
@@ -23,14 +23,14 @@ struct Verdict: Equatable {
         default: "Check"
         }
         let signal = if case .signal = i.kind { true } else { false }
-        return Verdict(word: word, sentence: "\(i.title). \(i.detail)", urgent: !signal, more: items.filter { $0.id != i.id })
+        return Verdict(word: word, sentence: "\(i.title). \(i.detail)", urgent: !signal, more: items.filter { $0.id != i.id }, breach: i.alarm)
     }
 
     /// Intet at gøre nogen steder. Sætningen handler om den valgte konto og nævner handler på de andre.
     private static func calm(_ items: [TodoItem], accounts: [DashboardAccount], selected: DashboardAccount?, session: SessionInfo?) -> Verdict {
         func open(_ a: DashboardAccount) -> Int { a.positions.value?.count ?? 0 }
         func count(_ n: Int) -> String { n == 1 ? "One" : ["Two", "Three", "Four", "Five"].dropFirst(n - 2).first ?? "\(n)" }
-        let end = session?.activeRollover != nil ? "during rollover" : session?.marketOpen == false ? "while the market is closed" : "before the close"
+        let end = session?.activeRollover != nil ? "during rollover" : session?.marketOpen == false ? "while the market is closed" : "before the daily close"
         let mine = selected.map(open) ?? 0, many = accounts.count > 1
         let others = accounts.filter { $0.id != selected?.id && open($0) > 0 }
         if mine == 0, others.isEmpty {

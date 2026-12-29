@@ -76,10 +76,20 @@ struct ModelSnapshot: Decodable, Sendable {
         let exitTrig: Double?
         /// Dagen i gang
         let live: Live?
+        /// Trendscoren −1 til +1: `regime` ved den seneste lukning (vælger gruppen i dag), `score` ved næste lukning
+        let regime: Double?, score: Double?
+        /// Køb lukker under `longTrig`, og salg lukker over `shortTrig`, hvis trenden tillader det. Prisen er grænsen ved næste lukning.
+        let longTrig: Double?, shortTrig: Double?
+        /// En dags normale udsving i pris
+        let atr: Double?
+        /// Modellens signal på den lukkede dag og dens position nu: 1, −1 eller 0
+        let sig: Int?, pos: Int?
+        /// Modellens egen åbne handel, når `pos` ikke er 0
+        let entryPx: Double?, stop: Double?
 
         struct Live: Decodable, Sendable { let day: String; let o, h, l, c: Double; let z: Double? }
 
-        private enum Key: String, CodingKey { case sym, pip, digits, stopDistNext, usdPerUnit, chart, exitTrig, live }
+        private enum Key: String, CodingKey { case sym, pip, digits, stopDistNext, usdPerUnit, chart, exitTrig, live, regime, score, longTrig, shortTrig, atr, sig, pos, entryPx, stop }
         private struct Chart: Decodable { let d: [String]; let o, h, l, c: [Double]; let m10, z: [Double?]; let m5: [Double?]?; let mk: [[Int]] }
         init(from decoder: Decoder) throws {
             let k = try decoder.container(keyedBy: Key.self), x = try k.decode(Chart.self, forKey: .chart)
@@ -97,6 +107,15 @@ struct ModelSnapshot: Decodable, Sendable {
             exitMean = x.m5.flatMap { $0.count == n ? $0 : nil } ?? []
             exitTrig = k.maybe(.exitTrig)
             live = k.maybe(.live)
+            regime = k.maybe(.regime)
+            score = k.maybe(.score)
+            longTrig = k.maybe(.longTrig)
+            shortTrig = k.maybe(.shortTrig)
+            atr = k.maybe(.atr)
+            sig = k.maybe(.sig)
+            pos = k.maybe(.pos)
+            entryPx = k.maybe(.entryPx)
+            stop = k.maybe(.stop)
             marks = x.mk.filter { $0.count == 2 && (0..<n).contains($0[0]) }
         }
     }
@@ -133,12 +152,21 @@ struct ModelSnapshot: Decodable, Sendable {
     let pairs: [Pair]
     let names: [String]
     let trades: [Trade]
+    /// Så stor skal trendscoren være, før der er en trend
+    let regimeThr: Double?
+    /// Parrenes samvariation over 60 dage
+    let corr: Correlation?
+    /// Valutaernes styrke: den gennemsnitlige trendscore, stærkeste først
+    let strength: [Strength]
     /// Par og handler, der ikke kunne læses
     let unread: Int
 
-    private enum Key: String, CodingKey { case asof, lastClosed, source, params, syms, model }
+    struct Correlation: Decodable, Sendable { let syms: [String]; let m: [[Double?]] }
+    struct Strength: Decodable, Sendable { let ccy: String; let v: Double }
+
+    private enum Key: String, CodingKey { case asof, lastClosed, source, params, syms, model, corr, strength }
     private enum ModelKey: String, CodingKey { case syms, trades }
-    private struct Params: Decodable { let stopAtr: Double; let zIn: Double? }
+    private struct Params: Decodable { let stopAtr: Double; let zIn: Double?; let regimeThr: Double? }
     init(from decoder: Decoder) throws {
         let k = try decoder.container(keyedBy: Key.self), m = try k.nestedContainer(keyedBy: ModelKey.self, forKey: .model)
         guard let last = DayNo.parse(try k.decode(String.self, forKey: .lastClosed)) else { throw DecodingError.dataCorruptedError(forKey: .lastClosed, in: k, debugDescription: "day") }
@@ -148,6 +176,11 @@ struct ModelSnapshot: Decodable, Sendable {
         let params = try k.decode(Params.self, forKey: .params)
         stopAtr = params.stopAtr
         zIn = params.zIn
+        regimeThr = params.regimeThr
+        let c: Correlation? = k.maybe(.corr)
+        corr = c.flatMap { c in c.m.count == c.syms.count && c.m.allSatisfy { $0.count == c.syms.count } ? c : nil }
+        let v: Lossy<Strength>? = k.maybe(.strength)
+        strength = (v?.items ?? []).sorted { $0.v > $1.v }
         let p = try k.decode(Lossy<Pair>.self, forKey: .syms), t = try m.decode(Lossy<Trade>.self, forKey: .trades), names = try m.decode([String].self, forKey: .syms)
         pairs = p.items
         self.names = names
@@ -156,6 +189,56 @@ struct ModelSnapshot: Decodable, Sendable {
     }
 
     func name(_ t: Trade) -> String { names[t.pair] }
+    func pair(_ sym: String) -> Pair? { pairs.first { $0.sym == sym } }
+
+    /// Som trendOf på nettet: scoren skal være større end grænsen. nil, når serveren ikke har sendt den.
+    func trend(_ score: Double?) -> Int? {
+        guard let score, let regimeThr else { return nil }
+        return abs(score) <= regimeThr ? 0 : score > 0 ? 1 : -1
+    }
+}
+
+/// Et par mod sin signalgrænse, som markRow på nettet. Trenden i dag vælger gruppen, og trenden ved næste lukning vælger grænsen.
+struct PairMark: Identifiable, Sendable {
+    let pair: ModelSnapshot.Pair
+    let trend: Int?, next: Int?
+    /// Afstanden til gennemsnittet lige nu, i ATR
+    let z: Double?
+    /// Grænsen, som næste lukning skal forbi. nil uden trend, og når modellen allerede har en position eller et signal.
+    let limit: Double?
+    /// Fra kursen til grænsen. Negativ, når kursen er forbi den.
+    let pips: Double?
+    var id: String { pair.sym }
+    var price: Double { pair.live?.c ?? pair.c.last ?? 0 }
+    var flat: Bool { (pair.sig ?? 0) == 0 && (pair.pos ?? 0) == 0 }
+
+    init(_ p: ModelSnapshot.Pair, _ snap: ModelSnapshot) {
+        pair = p
+        trend = snap.trend(p.regime)
+        next = snap.trend(p.score)
+        z = p.live?.z ?? p.z.last ?? nil
+        let free = (p.sig ?? 0) == 0 && (p.pos ?? 0) == 0, side = next ?? 0
+        limit = free && side != 0 ? (side > 0 ? p.longTrig : p.shortTrig) : nil
+        let now = p.live?.c ?? p.c.last
+        pips = limit.flatMap { l in now.map { ($0 - l) * Double(side) / p.pip } }
+    }
+
+    /// Grænsen på den side, trenden ved næste lukning tillader, også når modellen allerede er inde
+    var side: Double? { next == 1 ? pair.longTrig : next == -1 ? pair.shortTrig : nil }
+
+    /// Grænsen, kursen er tættest på: trendens side, og uden en trend den side, kursen ligger på. Som limitOf på nettet.
+    var closest: Double? { side ?? ((pair.z.last ?? nil) ?? 0 < 0 ? pair.longTrig : pair.shortTrig) }
+
+    /// Tættest på et signal først, målt i ATR, så store og små par kan sammenlignes
+    var nearness: Double {
+        if (pair.sig ?? 0) != 0 { return 0 }
+        if let pips, let atr = pair.atr, atr > 0 { return max(0, pips * pair.pip / atr) }
+        return next == 0 ? 50 + abs(z ?? 0) : 90
+    }
+
+    static func all(_ snap: ModelSnapshot) -> [PairMark] { snap.pairs.map { PairMark($0, snap) } }
+    /// Det flade par, der er tættest på et signal, som trenden tillader
+    static func nearest(_ snap: ModelSnapshot) -> PairMark? { all(snap).filter { $0.pips != nil }.min { $0.nearness < $1.nearness } }
 }
 
 /// Omkostning pr. side i pips, som COST_PIPS i src/lib/config.ts. Kun til de to maskiners regnestykker.

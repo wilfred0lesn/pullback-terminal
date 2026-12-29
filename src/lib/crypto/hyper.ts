@@ -22,7 +22,7 @@ export const PERPS = 16;
 /** BTC, ETH og SOL plus de mønter, der har rykket sig mest det seneste døgn, blandt dem der kan handles billigt */
 export function pickPerps(json: unknown, n = PERPS, minVol = 5e6): Perp[] {
   const [m, c] = json as [{ universe: { name: string; maxLeverage: number; isDelisted?: boolean }[] }, { dayNtlVlm: string; prevDayPx: string; markPx: string | null; funding: string }[]];
-  if (!Array.isArray(m?.universe) || !Array.isArray(c)) throw new Error("ukendt svar");
+  if (!Array.isArray(m?.universe) || !Array.isArray(c)) throw new Error("unknown response");
   const all = m.universe
     .map((u, i) => ({ sym: u.name, lev: u.maxLeverage, vol: Number(c[i]?.dayNtlVlm), chg: Number(c[i]?.markPx) / Number(c[i]?.prevDayPx) - 1, fund: Number(c[i]?.funding), del: u.isDelisted }))
     .filter((x) => !x.del && x.lev > 0 && x.vol > 0 && Number.isFinite(x.chg) && Number.isFinite(x.fund));
@@ -79,7 +79,7 @@ export class HyperFeed {
         const r = await fetch(INFO, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ type: "metaAndAssetCtxs" }), signal: AbortSignal.timeout(10000) });
         if (!r.ok) throw new Error(String(r.status));
         this.perps = pickPerps(await r.json());
-        if (!this.perps.length) throw new Error("ingen mønter");
+        if (!this.perps.length) throw new Error("no coins");
         for (const p of this.perps) this.books.set(p.sym, new Book());
         if (this.closed) return;
         this.ready(this.perps);

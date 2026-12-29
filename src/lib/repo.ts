@@ -46,7 +46,7 @@ export interface Repo {
 function supabaseRepo(uid: string | null): Repo {
   const ids = async () => (await store.listAccounts(uid)).map((a) => a.id);
   const own = async (accountId: string) => {
-    if (!(await ids()).includes(accountId)) throw new Error("Kontoen findes ikke");
+    if (!(await ids()).includes(accountId)) throw new Error("The account does not exist");
   };
   const ownTrade = async (id: string) => (await store.listTrades(await ids())).some((t) => t.id === id);
   return {
@@ -70,7 +70,7 @@ function supabaseRepo(uid: string | null): Repo {
       return store.closeTrade(id, patch);
     },
     async deleteTrade(id) {
-      if (!(await ownTrade(id))) throw new Error("Handlen findes ikke");
+      if (!(await ownTrade(id))) throw new Error("The trade does not exist");
       return store.deleteTrade(id);
     },
     getBalanceHistory: async () => store.getBalanceHistory(await ids()),
@@ -146,7 +146,7 @@ function localRepo(uid: string | null): Repo {
   async saveAccount(id, name, a, reason) {
     const s = readLocal();
     const acc = s.accounts.find((x) => x.id === id && mine(x));
-    if (!acc) throw new Error("Kontoen findes ikke");
+    if (!acc) throw new Error("The account does not exist");
     if (Math.abs(acc.settings.balance - a.balance) > 0.004) {
       s.balances.push({ account_id: id, ts: new Date().toISOString(), balance: a.balance, reason });
     }
@@ -167,7 +167,7 @@ function localRepo(uid: string | null): Repo {
   },
   async insertTrade(t) {
     const s = readLocal();
-    if (!myIds(s).has(t.account_id)) throw new Error("Kontoen findes ikke");
+    if (!myIds(s).has(t.account_id)) throw new Error("The account does not exist");
     s.trades.unshift({
       id: crypto.randomUUID(),
       ...t,

@@ -1,25 +1,27 @@
-// Kommandolinjen på MIN KANT: IMPORT, KONTO, OVERBLIK, SAMMENLIGN, MODEL, ADVARSLER, PASS, HANDLER, SLET, FX, AKT, LAB, HJÆLP.
+// Kommandolinjen på MIN KANT: IMPORT, ACCOUNT, OVERVIEW, COMPARE, MODEL, WARNINGS, PASS, TRADES, DELETE, TERMINAL, STOCKS, LAB, HELP. De gamle danske koder virker stadig som aliaser.
 
 import type { Suggestion } from "@/lib/functions";
 
 export type KantCmdId =
   | "IMPORT"
-  | "KONTO"
-  | "OVERBLIK"
-  | "SAMMENLIGN"
+  | "ACCOUNT"
+  | "OVERVIEW"
+  | "COMPARE"
   | "MODEL"
-  | "ADVARSLER"
+  | "WARNINGS"
   | "PASS"
-  | "HANDLER"
-  | "SLET"
-  | "FX"
-  | "AKT"
+  | "TRADES"
+  | "DELETE"
+  | "TERMINAL"
+  | "STOCKS"
   | "LAB"
-  | "HJÆLP";
+  | "HELP";
 
 interface Cmd {
   code: KantCmdId;
   alias: string[];
+  /** De gamle danske koder: virker stadig, men vises ikke */
+  old?: string[];
   name: string;
   desc: string;
 }
@@ -27,88 +29,101 @@ interface Cmd {
 export const KANT_CMDS: Cmd[] = [
   {
     code: "IMPORT",
-    alias: ["IMP", "UPLOAD", "CSV", "INDLÆS"],
-    name: "Importér journal",
-    desc: "Indlæs FTMO's trading-journal.csv (højst 1 MB)",
+    alias: ["IMP", "UPLOAD", "CSV"],
+    old: ["INDLÆS"],
+    name: "Import journal",
+    desc: "Import FTMO's trading-journal.csv (at most 1 MB)",
   },
   {
-    code: "KONTO",
-    alias: ["ACCOUNT", "ACC"],
-    name: "Konto",
-    desc: "Kontostørrelse, fase og FTMO's tabsgrænser",
+    code: "ACCOUNT",
+    alias: ["ACC"],
+    old: ["KONTO"],
+    name: "Account",
+    desc: "Account size, phase and FTMO's loss limits",
   },
   {
-    code: "OVERBLIK",
-    alias: ["KANT", "EDGE", "STAT"],
-    name: "Overblik",
-    desc: "E[R], vinderandel, profit factor og risiko pr. handel",
+    code: "OVERVIEW",
+    alias: ["EDGE", "STAT"],
+    old: ["KANT", "OVERBLIK"],
+    name: "Overview",
+    desc: "E[R], win rate, profit factor and risk per trade",
   },
   {
-    code: "SAMMENLIGN",
-    alias: ["SML", "VS", "COMPARE", "NU"],
-    name: "Sammenlign",
-    desc: "Journalen over for de lukkede handler på en konto, du handler nu",
+    code: "COMPARE",
+    alias: ["VS", "NOW"],
+    old: ["NU", "SML", "SAMMENLIGN"],
+    name: "Compare",
+    desc: "The journal against the closed trades on an account you trade now",
   },
   {
     code: "MODEL",
-    alias: ["C1", "MOD", "SIGNALER"],
-    name: "Dig mod modellen",
-    desc: "Dine handler over for modellens i samme periode",
+    alias: ["C1", "MOD", "SIGNALS"],
+    old: ["SIGNALER"],
+    name: "You against the model",
+    desc: "Your trades against the model's in the same period",
   },
   {
-    code: "ADVARSLER",
-    alias: ["WARN", "ADV", "RISIKO"],
-    name: "Advarsler",
-    desc: "Risiko over 2 %, dage over dagligt tab, handler uden SL",
+    code: "WARNINGS",
+    alias: ["WARN", "RISK"],
+    old: ["ADV", "RISIKO", "ADVARSLER"],
+    name: "Warnings",
+    desc: "Risk above 2%, days above the daily loss limit, trades without a stop",
   },
   {
     code: "PASS",
     alias: ["PASSCHANCE"],
-    name: "Pass-chance",
-    desc: "Chancen for at bestå fase 1 inden 6 måneder ved forskellig edge og risiko",
+    name: "Chance to pass",
+    desc: "The chance to pass Challenge within 6 months at different edge and risk",
   },
   {
-    code: "HANDLER",
-    alias: ["TRADES", "LISTE", "JOURNAL"],
-    name: "Handler",
-    desc: "Alle importerede handler med R pr. handel",
+    code: "TRADES",
+    alias: ["LIST", "JOURNAL"],
+    old: ["LISTE", "HANDLER"],
+    name: "Trades",
+    desc: "All trades with R per trade",
   },
   {
-    code: "SLET",
-    alias: ["DELETE", "RYD"],
-    name: "Slet mine data",
-    desc: "Sletter alle dine importerede handler (kræver bekræftelse)",
+    code: "DELETE",
+    alias: ["CLEAR"],
+    old: ["RYD", "SLET"],
+    name: "Delete my data",
+    desc: "Deletes all your imported trades (asks you to confirm)",
   },
   {
-    code: "FX",
-    alias: ["TERMINAL", "FXT", "HJEM"],
-    name: "FX-terminal",
-    desc: "Tilbage til FX-terminalen",
+    code: "TERMINAL",
+    alias: ["FX", "FXT", "HOME"],
+    old: ["HJEM"],
+    name: "Terminal",
+    desc: "Back to the terminal",
   },
   {
-    code: "AKT",
-    alias: ["AKTIER", "EQ", "AKTIESIDE"],
-    name: "Aktiesiden",
-    desc: "Gå til aktiesiden",
+    code: "STOCKS",
+    alias: ["EQ"],
+    old: ["AKT", "AKTIER", "AKTIESIDE"],
+    name: "Stocks",
+    desc: "Go to Stocks",
   },
   {
     code: "LAB",
-    alias: ["SKYGGE", "KANDIDATER"],
+    alias: ["SHADOW", "CANDIDATES"],
+    old: ["SKYGGE", "KANDIDATER"],
     name: "Lab",
-    desc: "Kandidater i skyggedrift, 3D-overflader og runde 4",
+    desc: "Candidates in shadow trading, 3D surfaces and round 4",
   },
   {
-    code: "HJÆLP",
-    alias: ["HELP", "HJAELP", "?", "H"],
-    name: "Hjælp",
-    desc: "Alle koder på MIN KANT",
+    code: "HELP",
+    alias: ["?", "H"],
+    old: ["HJÆLP", "HJAELP"],
+    name: "Help",
+    desc: "All codes on My Edge",
   },
 ];
 
+const spellings = (c: Cmd) => [...c.alias, ...(c.old ?? [])];
 const BY_WORD = new Map<string, Cmd>(
   KANT_CMDS.flatMap((c) => [
     [c.code, c] as [string, Cmd],
-    ...c.alias.map((a) => [a, c] as [string, Cmd]),
+    ...spellings(c).map((a) => [a, c] as [string, Cmd]),
   ]),
 );
 
@@ -133,7 +148,7 @@ export function suggestKant(raw: string, max = 8): Suggestion[] {
   const text = clean(raw);
   if (!text) return [];
   return KANT_CMDS.filter(
-    (c) => c.code.startsWith(text) || c.alias.some((a) => a.startsWith(text)),
+    (c) => c.code.startsWith(text) || spellings(c).some((a) => a.startsWith(text)),
   )
     .slice(0, max)
     .map((c) => ({

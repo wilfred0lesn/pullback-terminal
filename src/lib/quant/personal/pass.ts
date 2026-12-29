@@ -116,11 +116,11 @@ export function passGrid(at: AnalyzedTrade[], opts: PassOpts): PassGrid | null {
   const med = rp.length ? rp[rp.length >> 1] : null;
   const chosenRisk = med == null ? null : riskPcts.reduce((a, b) => (Math.abs(b - med) < Math.abs(a - med) ? b : a));
   const parts = [
-    `${n} handler med kendt risiko, gennemsnit ${meanR >= 0 ? "+" : ""}${meanR.toFixed(2)}R, ca. ${(lambda * TRADING_DAYS_PER_MONTH).toFixed(1)} handler pr. måned.`,
-    "Hver handel risikerer en fast procent af kontostørrelsen. Edge 50 % er standardbuddet, fordi få handler næsten altid overvurderer kanten. Edge 0 % viser, hvad held alene giver.",
-    "Handler i samme dag simuleres én ad gangen (ikke samtidigt), og FTMO's minimum på 4 handelsdage er ikke modelleret.",
+    `${n} trades with known risk, average ${meanR >= 0 ? "+" : "−"}${Math.abs(meanR).toFixed(2)} R, about ${(lambda * TRADING_DAYS_PER_MONTH).toFixed(1)} trades a month.`,
+    "Each trade risks a fixed percentage of the account size. Edge 50% is the standard estimate, because few trades almost always overstate the edge. Edge 0% shows what luck alone gives.",
+    "Trades on the same day are simulated one at a time (not simultaneously), and FTMO's minimum of 4 trading days is not modelled.",
   ];
-  if (n < 30) parts.unshift(`For få handler til at kende din kant (${n}). Tabellen viser, hvad der sker HVIS din historik er repræsentativ, ikke hvad du kan forvente.`);
+  if (n < 30) parts.unshift(`Too few trades to know your edge (${n}). The table shows what happens IF your history is representative, not what you can expect.`);
   return {
     horizonMonths,
     edgeFracs,

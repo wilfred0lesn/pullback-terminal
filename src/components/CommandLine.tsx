@@ -1,25 +1,24 @@
 "use client";
 
-// Kommandolinje i Bloomberg-stil: skriv en funktionskode eller et par, få forslag mens du skriver, Enter = <GO>.
+// Kommandolinjen: skriv et par, et nummer, et blad eller en funktionskode, og få forslag imens. Enter kører.
 // Enter kører det skrevne; er det ikke selv en gyldig kode/et gyldigt symbol, køres det øverste forslag.
 
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { cls } from "@/lib/format";
-import { suggest, type Suggestion } from "@/lib/functions";
+import type { Suggestion } from "@/lib/functions";
+
+const never = () => () => {};
 
 export function CommandLine({
-  syms,
   onRun,
   inputRef,
   suggestFn,
   accepts,
-  placeholder = "FXC · ECO · EURUSD HP · BAL 9150.20 · HJÆLP",
+  placeholder,
 }: {
-  syms: string[];
   onRun: (text: string) => void;
   inputRef: RefObject<HTMLInputElement | null>;
-  /** Egne forslag (aktiesiden); standard er FX-terminalens funktioner og par */
-  suggestFn?: (raw: string) => Suggestion[];
+  suggestFn: (raw: string) => Suggestion[];
   /** Er teksten selv en gyldig kommando? Hvis ikke, vælger Enter det øverste forslag. */
   accepts?: (text: string) => boolean;
   placeholder?: string;
@@ -27,14 +26,17 @@ export function CommandLine({
   const [value, setValue] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
-  const [box, setBox] = useState<{ left: number; top: number; width: number } | null>(null);
+  const [box, setBox] = useState<{ left: number; width: number; top?: number; bottom?: number } | null>(null);
+  const ready = useSyncExternalStore(never, () => true, () => false);
   const form = useRef<HTMLFormElement>(null);
-  const sugg = (raw: string) => (suggestFn ? suggestFn(raw) : suggest(raw, syms));
-  const list = open ? sugg(value) : [];
+  const list = open ? suggestFn(value) : [];
 
   const place = () => {
     const r = form.current?.getBoundingClientRect();
-    if (r) setBox({ left: r.left, top: r.bottom, width: Math.max(260, r.width) });
+    if (!r) return;
+    // Linjen ligger nederst på computeren og øverst på telefonen: listen åbner derhen, hvor der er plads
+    const up = r.top > window.innerHeight / 2;
+    setBox({ left: r.left, width: Math.min(window.innerWidth - r.left, Math.max(300, r.width)), ...(up ? { bottom: window.innerHeight - r.top } : { top: r.bottom }) });
   };
   const close = () => {
     setOpen(false);
@@ -65,16 +67,19 @@ export function CommandLine({
       onSubmit={(e) => {
         e.preventDefault();
         if (active >= 0 && list[active]) return run(list[active].run);
-        const top = value.trim() && accepts && !accepts(value) ? sugg(value)[0] : undefined;
+        const top = value.trim() && accepts && !accepts(value) ? suggestFn(value)[0] : undefined;
         run(top ? top.run : value);
       }}
     >
-      <span>&gt;</span>
+      {/* Før siden er vågnet, er knappen slået fra. Så sender Enter ikke formularen af sig selv, og teksten bliver stående. */}
+      <button type="submit" hidden disabled={!ready} />
+      <span aria-hidden>/</span>
       <input
         ref={inputRef}
         value={value}
         onChange={(e) => {
-          setValue(e.target.value);
+          // "/" er genvejen til feltet og aldrig en del af en kommando
+          setValue(e.target.value.replace(/^\s*\/+/, ""));
           setActive(-1);
           setOpen(true);
           place();
@@ -102,7 +107,7 @@ export function CommandLine({
           }
         }}
         placeholder={placeholder}
-        aria-label="Kommandolinje"
+        aria-label="Command line"
         role="combobox"
         aria-expanded={list.length > 0}
         aria-controls="cmd-sug"
@@ -110,9 +115,8 @@ export function CommandLine({
         spellCheck={false}
         autoComplete="off"
       />
-      <kbd>GO</kbd>
       {list.length > 0 && box && (
-        <ul id="cmd-sug" className="cmd-sug" role="listbox" style={{ left: box.left, top: box.top, width: box.width }}>
+        <ul id="cmd-sug" className="cmd-sug" role="listbox" style={box}>
           {list.map((s, i) => (
             <li
               key={s.run}
@@ -126,7 +130,6 @@ export function CommandLine({
             >
               <b>{s.code}</b>
               <span>{s.name}</span>
-              <kbd>GO</kbd>
             </li>
           ))}
         </ul>

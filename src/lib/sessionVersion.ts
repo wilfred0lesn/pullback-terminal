@@ -39,7 +39,7 @@ export function userSessionState(uid: string): Promise<UserSessionState> {
 export async function revokeSessions(uid: string): Promise<void> {
   const cur = await load(uid);
   if (!cur.exists) return;
-  if (Date.now() < columnMissingUntil) throw new Error("Kolonnen session_version findes ikke endnu");
+  if (Date.now() < columnMissingUntil) throw new Error("The session_version column does not exist yet");
   must(await db().from("users").update({ session_version: cur.sv + 1 }).eq("id", uid), "revoke sessions");
   memo.delete(`u:${uid}`);
 }

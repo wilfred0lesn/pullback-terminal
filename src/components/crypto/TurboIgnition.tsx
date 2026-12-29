@@ -122,14 +122,13 @@ export function TurboIgnition({ gear, onBoom, onDone }: { gear: number; onBoom: 
     }
     const css = getComputedStyle(c);
     const v = (n: string) => css.getPropertyValue(n).trim();
-    const INK = v("--ob-ink");
-    const MUTE = v("--ob-mute");
-    const LIVE = v("--ob-live");
-    const AMBER = v("--ob-amber");
-    const BAD = v("--ob-bad");
-    const OFF = v("--ob-off");
+    const INK = v("--white");
+    const DIM = v("--dim");
+    const EDGE = v("--line-2");
+    const BG = v("--bg");
     const FONT = css.fontFamily;
-    const heat = (k: number) => (k > 0.82 ? BAD : k > 0.55 ? AMBER : LIVE);
+    // Aldrig under 12 px
+    const font = (px: number) => `${Math.max(12, px)}px ${FONT}`;
 
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     let w = 0;
@@ -154,57 +153,42 @@ export function TurboIgnition({ gear, onBoom, onDone }: { gear: number; onBoom: 
     const dial = (x: CanvasRenderingContext2D, t: number, speed: number) => {
       const k = speed / MAX;
       const a = A0 + SWEEP * Math.min(1.07, k);
-      const col = heat(k);
-      // Glød bag skiven
-      const glow = x.createRadialGradient(0, 0, R * 0.2, 0, 0, R * 1.7);
-      glow.addColorStop(0, col);
-      glow.addColorStop(1, "transparent");
-      x.globalAlpha = 0.07 + 0.25 * k ** 3;
-      x.fillStyle = glow;
-      x.fillRect(-R * 2, -R * 2, R * 4, R * 4);
-      x.globalAlpha = 1;
-      x.fillStyle = "#050607";
+      x.fillStyle = BG;
       x.beginPath();
       x.arc(0, 0, R * 1.02, 0, FULL);
       x.fill();
-      x.strokeStyle = OFF;
-      x.lineWidth = R * 0.012;
+      x.strokeStyle = EDGE;
+      x.lineWidth = 1;
       x.stroke();
-      // Skalaen er terminalens firkantede segmenter; de tændes, når nålen passerer
+      // Skalaen er streger; de bliver hvide, når nålen passerer
       for (let i = 0; i < TICKS; i++) {
         const q = i / (TICKS - 1);
-        const on = q <= k;
         x.save();
         x.rotate(A0 + SWEEP * q);
-        x.fillStyle = on ? heat(q) : OFF;
-        if (on) {
-          x.shadowColor = heat(q);
-          x.shadowBlur = R * 0.05;
-        }
-        x.fillRect(R * 0.84, -R * 0.016, R * 0.115, R * 0.032);
+        x.fillStyle = q <= k ? INK : EDGE;
+        const long = i % 8 === 0;
+        x.fillRect(R * (long ? 0.8 : 0.86), -1, R * (long ? 0.155 : 0.095), 2);
         x.restore();
       }
       x.textAlign = "center";
       x.textBaseline = "middle";
-      x.font = `500 ${R * 0.085}px ${FONT}`;
+      x.font = font(R * 0.085);
       for (let s = 0; s <= MAX; s += 40) {
         const b = A0 + (SWEEP * s) / MAX;
-        x.fillStyle = s <= speed ? INK : MUTE;
+        x.fillStyle = s <= speed ? INK : DIM;
         x.fillText(String(s), Math.cos(b) * R * 0.7, Math.sin(b) * R * 0.7);
       }
-      // Nålens efterglød
+      // Nålens spor
       trail.forEach((b, i) => {
         x.save();
         x.rotate(b);
         x.globalAlpha = (0.22 * (i + 1)) / trail.length;
-        x.fillStyle = col;
+        x.fillStyle = INK;
         x.fillRect(R * 0.14, -R * 0.01, R * 0.66, R * 0.02);
         x.restore();
       });
       x.save();
       x.rotate(a);
-      x.shadowColor = col;
-      x.shadowBlur = R * 0.12;
       x.fillStyle = INK;
       x.beginPath();
       x.moveTo(-R * 0.12, -R * 0.022);
@@ -213,19 +197,19 @@ export function TurboIgnition({ gear, onBoom, onDone }: { gear: number; onBoom: 
       x.lineTo(-R * 0.12, R * 0.022);
       x.fill();
       x.restore();
-      x.fillStyle = "#050607";
-      x.strokeStyle = col;
-      x.lineWidth = R * 0.016;
+      x.fillStyle = BG;
+      x.strokeStyle = INK;
+      x.lineWidth = 2;
       x.beginPath();
       x.arc(0, 0, R * 0.075, 0, FULL);
       x.fill();
       x.stroke();
       x.fillStyle = INK;
-      x.font = `600 ${R * 0.25}px ${FONT}`;
+      x.font = font(R * 0.25);
       x.fillText(String(Math.round(speed)), 0, R * 0.36);
-      x.fillStyle = col;
-      x.font = `600 ${R * 0.075}px ${FONT}`;
-      x.fillText(k > 1 ? "OVERBELASTET" : `TURBO ${gear}X`, 0, R * 0.56);
+      x.fillStyle = INK;
+      x.font = font(R * 0.075);
+      x.fillText(k > 1 ? "Overloaded" : `Turbo ${gear}x`, 0, R * 0.56);
       // Glasset slår revner
       const broke = Math.max(0, (t - 2.15) / (BOOM - 2.15));
       if (broke > 0) {
@@ -264,7 +248,7 @@ export function TurboIgnition({ gear, onBoom, onDone }: { gear: number; onBoom: 
         g.save();
         // Fartstriber ud fra midten
         g.translate(w / 2, h / 2);
-        g.strokeStyle = heat(k);
+        g.strokeStyle = DIM;
         for (let i = 0; i < 46; i++) {
           const a = i * 2.399;
           const far = ((i * 0.137 + t * (0.5 + 2.2 * k)) % 1) ** 1.6;
@@ -299,8 +283,10 @@ export function TurboIgnition({ gear, onBoom, onDone }: { gear: number; onBoom: 
         x.translate(R * 1.1, R * 1.1);
         dial(x, BOOM, 352);
         bits = shatter(R);
-        fire = sparks(R, [INK, AMBER, AMBER, BAD, LIVE]);
+        fire = sparks(R, [INK, DIM]);
         boom();
+        // Siden er til syne igen, så et klik skal ramme den og ikke skårene
+        c.style.pointerEvents = "none";
       }
       // Mørket letter, så radaren kommer til syne bag skårene
       g.fillStyle = `rgba(0,0,0,${0.94 * Math.max(0, 1 - e / 1.1) ** 1.5})`;
@@ -308,26 +294,13 @@ export function TurboIgnition({ gear, onBoom, onDone }: { gear: number; onBoom: 
       g.save();
       const kick = R * 0.12 * Math.exp(-e * 5);
       g.translate(w / 2 + rnd(-kick, kick), h / 2 + rnd(-kick, kick));
-      // Ildkuglen
-      if (e < 0.75) {
-        const q = e / 0.75;
-        const r = R * (0.5 + 2.3 * (1 - (1 - q) ** 3));
-        const ball = g.createRadialGradient(0, 0, 0, 0, 0, r);
-        ball.addColorStop(0, "#fff6e4");
-        ball.addColorStop(0.25, AMBER);
-        ball.addColorStop(0.6, BAD);
-        ball.addColorStop(1, "transparent");
-        g.globalAlpha = (1 - q) ** 1.6 * 0.95;
-        g.fillStyle = ball;
-        g.fillRect(-r, -r, r * 2, r * 2);
-      }
       // Trykbølger
-      for (const [late, speed, col] of [[0, 5.2, INK], [0.09, 3.6, AMBER]] as const) {
+      for (const [late, speed, col] of [[0, 5.2, INK], [0.09, 3.6, DIM]] as const) {
         const q = e - late;
         if (q <= 0 || q > 0.9) continue;
         g.globalAlpha = (1 - q / 0.9) ** 2;
         g.strokeStyle = col;
-        g.lineWidth = R * 0.07 * (1 - q / 0.9) + 1;
+        g.lineWidth = 2;
         g.beginPath();
         g.arc(0, 0, R * (0.4 + speed * q), 0, FULL);
         g.stroke();
@@ -353,8 +326,7 @@ export function TurboIgnition({ gear, onBoom, onDone }: { gear: number; onBoom: 
         g.stroke();
         g.restore();
       }
-      g.globalCompositeOperation = "lighter";
-      g.lineCap = "round";
+      g.lineCap = "butt";
       for (const s of fire) {
         const left = 1 - e / s.life;
         if (left <= 0) continue;
@@ -373,12 +345,11 @@ export function TurboIgnition({ gear, onBoom, onDone }: { gear: number; onBoom: 
       }
       g.restore();
       g.globalAlpha = 1;
-      g.globalCompositeOperation = "source-over";
     };
     raf = requestAnimationFrame(frame);
     const key = (ev: KeyboardEvent) => {
       if (ev.key === "Escape" || ev.key === "Enter" || ev.key === " ") {
-        ev.preventDefault();
+        if (!snap) ev.preventDefault();
         finish();
       }
     };
@@ -395,5 +366,5 @@ export function TurboIgnition({ gear, onBoom, onDone }: { gear: number; onBoom: 
     };
   }, [gear]);
 
-  return <canvas ref={ref} className="cr-boom" aria-hidden />;
+  return <canvas ref={ref} className="ct-boom" aria-hidden />;
 }

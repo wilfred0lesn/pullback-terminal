@@ -73,12 +73,17 @@ const PATTERNS: [RegExp, string][] = [
   [/^For mange forsøg\. Prøv igen om (\d+) minutter\.$/, "Too many attempts. Try again in $1 minutes."],
 ];
 
-/** Engelsk udgave af en kendt dansk tekst, ellers null */
+/** Serveren sender nu engelsk; en ældre server sender dansk. En tekst slipper kun uændret igennem, når den tydeligt er engelsk og intet dansk indeholder. */
+const DANISH = /[æøå]|\b(og|er|ikke|det|den|til|af|en|et|som|kan|handler|dansk|ingen|mangler|fejl|efter|fra|med|ved|tjek|luk)\b/i;
+const ENGLISH = /\b(the|in|onto|this|is|are|not|of|and|with|when|has|no|time|could|before|trades?|after|invalid|wrong|waiting|missing|again)\b/i;
+const isEnglish = (s: string) => ENGLISH.test(s) && !DANISH.test(s);
+
+/** Engelsk udgave af en kendt dansk tekst (en engelsk tekst er uændret), ellers null */
 export function english(danish: string): string | null {
   const s = danish.trim();
   if (Object.hasOwn(EXACT, s)) return EXACT[s];
   for (const [re, to] of PATTERNS) if (re.test(s)) return s.replace(re, to);
-  return null;
+  return isEnglish(s) ? s : null;
 }
 
 /** Engelsk etiket til en sektion uden data, når dens egen tekst er ukendt. Bygger kun på serverens kode. */

@@ -69,13 +69,13 @@ export async function exchange(code: string, origin: string): Promise<LiProfile>
     signal: AbortSignal.timeout(8000),
   });
   const tj = (await tok.json().catch(() => ({}))) as { access_token?: unknown };
-  if (!tok.ok || typeof tj.access_token !== "string") throw new Error("LinkedIn afviste login");
+  if (!tok.ok || typeof tj.access_token !== "string") throw new Error("LinkedIn rejected the login");
   const info = await fetch("https://api.linkedin.com/v2/userinfo", {
     headers: { Authorization: `Bearer ${tj.access_token}` },
     signal: AbortSignal.timeout(8000),
   });
   const ij = (await info.json().catch(() => ({}))) as { sub?: unknown; name?: unknown; picture?: unknown };
-  if (!info.ok || typeof ij.sub !== "string" || !ij.sub || ij.sub.length > 100) throw new Error("LinkedIn gav ingen profil");
+  if (!info.ok || typeof ij.sub !== "string" || !ij.sub || ij.sub.length > 100) throw new Error("LinkedIn returned no profile");
   const name = typeof ij.name === "string" ? ij.name : "";
   return { sub: ij.sub, name, avatar: await fetchAvatar(ij.picture) };
 }

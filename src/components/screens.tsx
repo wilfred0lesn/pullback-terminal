@@ -6,7 +6,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { SYMBOL_MAP } from "@/lib/config";
 import type { EcoEvent, Impact } from "@/lib/data/calendar";
-import { cls, countdown, day, dayYear, isNum, lots, num, pct, px, rMult, signed, signedUsd, stamp, move, tone } from "@/lib/format";
+import { cls, countdown, day, dayYear, dk, isNum, lots, num, pct, px, rMult, signed, signedUsd, stamp, move, tone } from "@/lib/format";
 import { FUNCTIONS, type FnId } from "@/lib/functions";
 import {
   barsOf,
@@ -28,9 +28,13 @@ import {
 import { rStatsCI, type RStatsCI } from "@/lib/quant/riskref";
 import type { Snapshot } from "@/lib/snapshot";
 import type { TradeRow } from "@/lib/store";
-import { Spark } from "./charts";
+import { EquityChart } from "./charts";
+import { Drawing, Line, Side, Span } from "./drawing";
+import { Profile } from "./drawing/Profile";
+import { Vectors } from "./marked/Relations";
 import { Modal } from "./modals";
 import { Panel } from "./panels";
+import { codeText, exitReason } from "./storedText";
 
 // ── Fælles ────────────────────────────────────────────────────────────────
 /** 95 %-interval eller standardfejl under et tal (F5: usikkerheden står ved tallet). Under 10 handler: intet interval. */
@@ -38,8 +42,9 @@ function Unc({ ci, se, d = 3, hint }: { ci?: [number, number] | null; se?: numbe
   if (!ci && !isNum(se)) return null;
   return (
     <div className="unc" title={hint}>
-      {ci ? `[${ci[0].toFixed(d)} – ${ci[1].toFixed(d)}]` : ""}
-      {isNum(se) ? ` ± ${se.toFixed(d)} SE` : ""}
+      {ci ? `${num(ci[0], d)} to ${num(ci[1], d)}` : ""}
+      {ci && isNum(se) && <br />}
+      {isNum(se) ? `standard error ${num(se, d)}` : ""}
     </div>
   );
 }
@@ -72,27 +77,48 @@ function Bar(props: { children: ReactNode }) {
   return <div className="scr-bar">{props.children}</div>;
 }
 
-const PERIOD_OPTS = PERIODS.map((p) => [p.id, p.id] as const);
+const PERIOD_NAME: Record<Period, string> = { "1D": "1D", "1U": "1W", "1M": "1M", "3M": "3M", "1Å": "1Y" };
+const PERIOD_OPTS = PERIODS.map((p) => [p.id, PERIOD_NAME[p.id]] as const);
 const pctText = (x: number, d = 2) => (isNum(x) ? `${signed(x * 100, d)}%` : "–");
-const heat = (v: number, max: number) => {
-  if (!isNum(v) || !(max > 0)) return "transparent";
-  const a = Math.min(1, Math.abs(v) / max);
-  return v >= 0 ? `rgba(217,148,74,${0.05 + a * 0.5})` : `rgba(99,179,209,${0.05 + a * 0.5})`;
-};
-const REASON_TEXT: Record<string, string> = { mean: "SMA", time: "TID", stop: "STOP" };
+const REASON_TEXT: Record<string, string> = { mean: "Average", time: "Time", stop: "Stop" };
+const KURV = "KURV";
+
+/** Et snit i R med sit 95 %-spænd. Midterlinjen er nul: dækker spændet den, kan resultatet være held. */
+function SpanFact({ value, ci }: { value: number; ci: readonly [number, number] | null | undefined }) {
+  if (!ci || !isNum(value)) return null;
+  const far = Math.max(Math.abs(ci[0]), Math.abs(ci[1]), Math.abs(value)) * 1.1 || 1;
+  return (
+    <Drawing className="scr-span" height={30} label={`Average ${rMult(value, 3)}, 95 percent range ${num(ci[0], 3)} to ${num(ci[1], 3)}`}>
+      {({ w }) => (
+        <>
+          <Line x1={0} x2={w} y1={15} y2={15} kind="hair" />
+          <Line x1={w / 2} x2={w / 2} y1={1} y2={29} kind="centre" />
+          <Span x0={0} x1={w} y={15} h={8} min={-far} max={far} lo={ci[0]} hi={ci[1]} marks={[{ v: value, kind: "value" }]} />
+        </>
+      )}
+    </Drawing>
+  );
+}
 
 // ── FXC / WCRS ────────────────────────────────────────────────────────────
 type Fx = ReturnType<typeof crossMatrix>;
+
+/** Ændringen som en streg fra midten: fyldt til højre er op, hul til venstre er ned */
+const Shift = ({ v }: { v: number }) => (
+  <i className="fx-v">
+    <i className={cls(v < 0 && "is-hollow")} style={v < 0 ? { right: "50%", width: `${-v * 50}%` } : { left: "50%", width: `${v * 50}%` }} />
+  </i>
+);
 
 function FxMatrix(props: { fx: Fx; maxAbs: number; onSelect: (sym: string) => void }) {
   const { fx, maxAbs } = props;
   return (
     <div className="scr-x">
-      <table className="fx" aria-label="Krydskursmatrix">
+      <table className="fx" aria-label="Cross rate matrix">
         <thead>
           <tr>
             <th className="corner">
-              BASIS ↓ <span className="faint">/</span> MOD →
+              Row against column
             </th>
             {fx.ccys.map((c) => (
               <th key={c}>{c}</th>
@@ -107,15 +133,16 @@ function FxMatrix(props: { fx: Fx; maxAbs: number; onSelect: (sym: string) => vo
                 c === null ? (
                   <td key={j} className="diag" />
                 ) : (
-                  <td key={j} style={{ background: heat(c.chg, maxAbs) }}>
+                  <td key={j}>
                     <button
                       type="button"
                       disabled={!c.sym}
-                      title={c.sym ? `${c.sym}${c.inverted ? " (noteret omvendt)" : ""} · vis i chart` : `${b}/${fx.ccys[j]} handles ikke i terminalen`}
+                      title={c.sym ? `${c.sym}${c.inverted ? " (quoted the other way round)" : ""} · show on Terminal` : `${b}/${fx.ccys[j]} is not traded in the terminal`}
                       onClick={() => c.sym && props.onSelect(c.sym)}
                     >
                       <span className={cls("rate", c.sym && !c.inverted && "own")}>{rateText(c.rate)}</span>
                       <span className={move(c.chg)}>{pctText(c.chg)}</span>
+                      <Shift v={isNum(c.chg) ? c.chg / maxAbs : 0} />
                     </button>
                   </td>
                 ),
@@ -135,13 +162,13 @@ export function FxcPanel(props: { snap: Snapshot; onSelect: (sym: string) => voi
   const maxAbs = useMemo(() => Math.max(1e-9, ...fx.cells.flat().map((c) => (c && isNum(c.chg) ? Math.abs(c.chg) : 0))), [fx]);
   return (
     <Panel
-      title="KRYDSKURSER"
-      meta="række mod kolonne"
+      title="Cross rates"
+      meta="row against column"
       className={props.className ?? "col-7"}
       bodyClass="flush"
       right={
         <>
-          <Seg label="Periode" value={period} options={PERIOD_OPTS} onChange={setPeriod} />
+          <Seg label="Period" value={period} options={PERIOD_OPTS} onChange={setPeriod} />
           <button className="btn sm" onClick={props.onOpen}>
             FXC
           </button>
@@ -156,31 +183,30 @@ export function FxcPanel(props: { snap: Snapshot; onSelect: (sym: string) => voi
 export function FxcScreen(props: { snap: Snapshot; initialTab: "matrix" | "rank"; onSelect: (sym: string) => void; onClose: () => void }) {
   const [tab, setTab] = useState(props.initialTab);
   const [period, setPeriod] = useState<Period>("1D");
-  const [base, setBase] = useState("KURV");
+  const [base, setBase] = useState(KURV);
   const bars = barsOf(period);
   const fx = useMemo(() => crossMatrix(props.snap, bars), [props.snap, bars]);
   const ranks = useMemo(() => rankedReturns(props.snap, base, bars), [props.snap, base, bars]);
   const maxAbs = useMemo(() => Math.max(1e-9, ...fx.cells.flat().map((c) => (c && isNum(c.chg) ? Math.abs(c.chg) : 0))), [fx]);
-  const maxRank = Math.max(1e-9, ...ranks.map((r) => Math.abs(r.ret)));
   const label = PERIODS.find((p) => p.id === period)?.label ?? "";
   return (
-    <Modal title={tab === "matrix" ? "FXC · KRYDSKURSER" : "WCRS · RANGEREDE AFKAST"} size="xl" onClose={props.onClose}>
+    <Modal title={tab === "matrix" ? "FXC · cross rates" : "WCRS · ranked returns"} size="xl" onClose={props.onClose}>
       <Bar>
         <Seg
-          label="Visning"
+          label="View"
           value={tab}
           options={[
-            ["matrix", "FXC MATRIX"],
-            ["rank", "WCRS RANGERET"],
+            ["matrix", "All crosses"],
+            ["rank", "Ranked"],
           ]}
           onChange={setTab}
         />
-        <span className="scr-l">PERIODE</span>
-        <Seg label="Periode" value={period} options={PERIOD_OPTS} onChange={setPeriod} />
+        <span className="scr-l">Period</span>
+        <Seg label="Period" value={period} options={PERIOD_OPTS} onChange={setPeriod} />
         {tab === "rank" && (
           <>
-            <span className="scr-l">MOD</span>
-            <Seg label="Basis" value={base} options={[["KURV", "KURV"] as const, ...fx.ccys.map((c) => [c, c] as const)]} onChange={setBase} />
+            <span className="scr-l">Against</span>
+            <Seg label="Base" value={base} options={[[KURV, "Basket"] as const, ...fx.ccys.map((c) => [c, c] as const)]} onChange={setBase} />
           </>
         )}
       </Bar>
@@ -188,31 +214,19 @@ export function FxcScreen(props: { snap: Snapshot; initialTab: "matrix" | "rank"
         <>
           <FxMatrix fx={fx} maxAbs={maxAbs} onSelect={props.onSelect} />
           <div className="note">
-            Læs række mod kolonne: EUR-rækken under JPY er EURJPY. Farven viser ændringen over {label}. Kurser med hvid skrift handles i
-            terminalen; klik for at åbne chartet. De øvrige kryds er regnet ud fra dollarparrene.
+            Read row against column: the EUR row under JPY is EURJPY. The bar shows the change over {label}. Prices in white are traded in the terminal. Click one to see the pair on Terminal. The other crosses are calculated from the dollar pairs.
           </div>
         </>
       ) : (
         <>
-          <div className="rank" role="list" aria-label="Valutaer rangeret efter afkast">
-            {ranks.map((r) => {
-              const w = (Math.abs(r.ret) / maxRank) * 50;
-              return (
-                <span key={r.ccy} role="listitem" style={{ display: "contents" }}>
-                  <span className="white b">{r.ccy}</span>
-                  <div className="rank-bar">
-                    <i style={{ left: r.ret >= 0 ? "50%" : `${50 - w}%`, width: `${w}%`, background: r.ret >= 0 ? "var(--long)" : "var(--short)" }} />
-                  </div>
-                  <span className={cls("r b", move(r.ret))}>{pctText(r.ret)}</span>
-                </span>
-              );
-            })}
+          <div className="scr-vec">
+            <Vectors rows={ranks.map((r) => ({ ccy: r.ccy, v: r.ret * 100 }))} format={(v) => `${signed(v, 2)}%`} label={`Return over ${label}`} />
           </div>
           <div className="note">
-            {base === "KURV"
-              ? `Hver valutas gennemsnitlige afkast mod de 7 andre over ${label}. Øverst = stærkest.`
-              : `Afkast mod ${base} over ${label}. Positiv = valutaen er steget mod ${base}.`}{" "}
-            Det er realiseret afkast; VALUTASTYRKE-panelet viser modellens trendscore.
+            {base === KURV
+              ? `Each currency's average return against the 7 others over ${label}. Top = strongest.`
+              : `Return against ${base} over ${label}. Positive = the currency has risen against ${base}.`}{" "}
+            This is realised return. Currency strength on Market shows the model&apos;s trend score.
           </div>
         </>
       )}
@@ -234,9 +248,9 @@ export function CorrScreen(props: { snap: Snapshot; sel: string; onSelect: (sym:
   const lo = [...peers].sort((a, b) => a.v - b.v).slice(0, 5);
   const hv = hover ? m[hover[0]]?.[hover[1]] : null;
   return (
-    <Modal title="CORR · KORRELATIONSMATRIX" size="xl" onClose={props.onClose}>
+    <Modal title="CORR · correlation matrix" size="xl" onClose={props.onClose}>
       <Bar>
-        <span className="scr-l">60 DAGES DAGLIGE AFKAST</span>
+        <span className="scr-l">60 days of daily returns</span>
         <span className="sp" />
         <span className="scr-info">
           {hover ? (
@@ -245,15 +259,15 @@ export function CorrScreen(props: { snap: Snapshot; sel: string; onSelect: (sym:
               <span className={cls("b", move(hv))}>{signed(hv, 2)}</span>
             </>
           ) : (
-            <span className="dim">Peg på et felt for at se parret. Klik på en række for at vælge par.</span>
+            <span className="dim">Point at a square to see the pair. Click a row to choose a pair.</span>
           )}
         </span>
       </Bar>
       {m.length === 0 ? (
-        <div className="empty">Ingen data.</div>
+        <div className="empty">No data.</div>
       ) : (
         <div className="scr-x">
-          <div className="corr-grid" style={{ gridTemplateColumns: `62px repeat(${syms.length}, minmax(34px, 1fr))` }} role="table" aria-label="Korrelationsmatrix" onMouseLeave={() => setHover(null)}>
+          <div className="corr-grid" style={{ gridTemplateColumns: `62px repeat(${syms.length}, minmax(34px, 1fr))` }} role="table" aria-label="Correlation matrix" onMouseLeave={() => setHover(null)}>
             <div />
             {syms.map((s) => (
               <div key={s} className={cls("ch", s === focus && "on")}>
@@ -272,11 +286,11 @@ export function CorrScreen(props: { snap: Snapshot; sel: string; onSelect: (sym:
                   return (
                     <div
                       key={b}
-                      className={cls("cc", hover && (hover[0] === i || hover[1] === j) && "x")}
-                      style={{ background: i === j ? "transparent" : heat(v, 1), color: Math.abs(v) > 0.6 ? "#fff" : "var(--txt)" }}
+                      className={cls("cc", hover && (hover[0] === i || hover[1] === j) && "x", v < 0 && "is-hollow")}
+                      style={i === j ? undefined : { ["--k" as string]: `${Math.round(Math.sqrt(Math.min(1, Math.abs(v))) * 100)}%` }}
                       onMouseEnter={() => setHover([i, j])}
                     >
-                      {i === j ? "·" : isNum(v) ? Math.round(v * 100) : ""}
+                      {i === j ? "" : isNum(v) ? dk(Math.round(v * 100)) : ""}
                     </div>
                   );
                 })}
@@ -288,7 +302,7 @@ export function CorrScreen(props: { snap: Snapshot; sel: string; onSelect: (sym:
       {fi >= 0 && (
         <div className="corr-peers">
           <div>
-            <div className="sub-h">FØLGES MED {focus}</div>
+            <div className="sub-h">Moves with {focus}</div>
             {hi.map((x) => (
               <button key={x.s} type="button" className="peer" onClick={() => props.onSelect(x.s)}>
                 <span className="white">{x.s}</span>
@@ -297,7 +311,7 @@ export function CorrScreen(props: { snap: Snapshot; sel: string; onSelect: (sym:
             ))}
           </div>
           <div>
-            <div className="sub-h">GÅR MODSAT {focus}</div>
+            <div className="sub-h">Moves opposite {focus}</div>
             {lo.map((x) => (
               <button key={x.s} type="button" className="peer" onClick={() => props.onSelect(x.s)}>
                 <span className="white">{x.s}</span>
@@ -305,9 +319,8 @@ export function CorrScreen(props: { snap: Snapshot; sel: string; onSelect: (sym:
               </button>
             ))}
           </div>
-          <div className="note" style={{ marginTop: 0 }}>
-            Tallene er korrelation × 100. Over ca. +70 er to par reelt samme væddemål, under −70 er de hinandens modsætning. Brug det, før
-            du tager en handel ved siden af en åben position.
+          <div className="note">
+            The numbers are correlation × 100. Filled moves together, outlined moves opposite. Above about +70 two pairs are really the same bet, below −70 they are each other&apos;s opposite. Use it before you take a trade next to an open position.
           </div>
         </div>
       )}
@@ -317,9 +330,9 @@ export function CorrScreen(props: { snap: Snapshot; sel: string; onSelect: (sym:
 
 // ── HP ────────────────────────────────────────────────────────────────────
 const HP_RANGE = [
-  ["21", "1M"],
-  ["63", "3M"],
-  ["260", "1Å"],
+  ["21", "1 mo."],
+  ["63", "3 mo."],
+  ["260", "1 year"],
 ] as const;
 
 export function HpScreen(props: { snap: Snapshot; sel: string; onSelect: (sym: string) => void; onClose: () => void }) {
@@ -334,22 +347,22 @@ export function HpScreen(props: { snap: Snapshot; sel: string; onSelect: (sym: s
   const avgRange = rows.reduce((a, b) => a + b.rangePips, 0) / Math.max(1, rows.length);
   const first = rows[rows.length - 1];
   const chg = first ? rows[0].c / first.c - 1 : NaN;
-  const sigText = (v: number) => (v === 1 ? "▲ KØB" : v === -1 ? "▼ SÆLG" : v === 2 || v === -2 ? "✕ EXIT" : "");
+  const sigText = (v: number) => (v === 1 ? "Buy" : v === -1 ? "Sell" : v === 2 || v === -2 ? "Close" : "");
   const exportCsv = () =>
     download(
-      `${s.sym}-dagskurser.csv`,
+      `${s.sym}-daily-prices.csv`,
       toCsv(
-        ["Dato", "Open", "High", "Low", "Close", "Ændring %", "Range pips", "z", "Trend", "Signal"],
+        ["Date", "Open", "High", "Low", "Close", "Change %", "Range pips", "z", "Trend", "Signal"],
         [...all].reverse().map((r) => [r.d, r.o, r.h, r.l, r.c, r.chgPct === null ? null : +r.chgPct.toFixed(3), +r.rangePips.toFixed(1), r.z, r.reg, sigText(r.sig)]),
       ),
     );
   return (
-    <Modal title={`HP · KURSHISTORIK · ${s.sym}`} size="xl" onClose={props.onClose}>
+    <Modal title={`HP · price history · ${s.sym}`} size="xl" onClose={props.onClose}>
       <Bar>
-        <span className="scr-l">PAR</span>
+        <span className="scr-l">Pair</span>
         <select
           className="inp"
-          aria-label="Par"
+          aria-label="Pair"
           value={s.sym}
           onChange={(e) => {
             setSym(e.target.value);
@@ -362,53 +375,61 @@ export function HpScreen(props: { snap: Snapshot; sel: string; onSelect: (sym: s
             </option>
           ))}
         </select>
-        <span className="scr-l">PERIODE</span>
-        <Seg label="Periode" value={range} options={HP_RANGE} onChange={setRange} />
+        <span className="scr-l">Period</span>
+        <Seg label="Period" value={range} options={HP_RANGE} onChange={setRange} />
         <span className="sp" />
         <button type="button" className="btn sm" onClick={exportCsv}>
-          ⤓ CSV ({all.length} DAGE)
+          Save CSV ({all.length} days)
         </button>
       </Bar>
-      <div className="stat-row" style={{ border: "1px solid var(--line)", marginBottom: 8 }}>
+      <div className="stat-row scr-stats">
         <div className="stat">
-          <div className="l">PERIODENS ÆNDRING</div>
+          <div className="l">Change over the period</div>
           <div className={cls("v", move(chg))}>{pctText(chg)}</div>
         </div>
         <div className="stat">
-          <div className="l">HØJESTE</div>
+          <div className="l">Highest</div>
           <div className="v">
             {px(hiRow?.h, s.digits)} <small className="dim">{day(hiRow?.d, false)}</small>
           </div>
         </div>
         <div className="stat">
-          <div className="l">LAVESTE</div>
+          <div className="l">Lowest</div>
           <div className="v">
             {px(loRow?.l, s.digits)} <small className="dim">{day(loRow?.d, false)}</small>
           </div>
         </div>
         <div className="stat">
-          <div className="l">GNS. DAGSRANGE</div>
+          <div className="l">Average range per day</div>
           <div className="v">{num(avgRange, 0)} pips</div>
         </div>
         <div className="stat">
-          <div className="l">ATR{props.snap.params.atrLen} NU</div>
+          <div className="l">ATR{props.snap.params.atrLen} now</div>
           <div className="v">{num(s.atr / s.pip, 0)} pips</div>
         </div>
       </div>
+      <Profile
+        label={`Closing prices in ${s.sym} from ${day(first?.d)} to ${day(rows[0]?.d)}`}
+        x={[...rows].reverse().map((r) => r.d)}
+        series={[{ name: "Close", v: [...rows].reverse().map((r) => r.c), main: true }]}
+        fmt={(v) => px(v, s.digits)}
+        measure={hiRow && loRow ? { from: loRow.l, to: hiRow.h, text: `${num((hiRow.h - loRow.l) / s.pip, 0)} pips`, title: "From the lowest to the highest price in the period" } : null}
+        height={190}
+      />
       <div className="scr-scroll">
         <table className="tbl static">
           <thead>
             <tr>
-              <th>DATO</th>
-              <th>OPEN</th>
-              <th>HIGH</th>
-              <th>LOW</th>
-              <th>CLOSE</th>
-              <th>Δ %</th>
-              <th>RANGE</th>
-              <th>Z</th>
-              <th>TREND</th>
-              <th className="l">SIGNAL</th>
+              <th>Date</th>
+              <th>Open</th>
+              <th>High</th>
+              <th>Low</th>
+              <th>Close</th>
+              <th>Change</th>
+              <th>Range</th>
+              <th>From the average</th>
+              <th>Trend</th>
+              <th className="l">Signal</th>
             </tr>
           </thead>
           <tbody>
@@ -421,17 +442,18 @@ export function HpScreen(props: { snap: Snapshot; sel: string; onSelect: (sym: s
                 <td className="white b">{px(r.c, s.digits)}</td>
                 <td className={move(r.chgPct)}>{isNum(r.chgPct) ? `${signed(r.chgPct, 2)}%` : "–"}</td>
                 <td className="dim">{num(r.rangePips, 0)}</td>
-                <td className={isNum(r.z) && Math.abs(r.z) >= props.snap.params.zIn ? "amber b" : "dim"}>{signed(r.z, 2)}</td>
+                <td className={isNum(r.z) && Math.abs(r.z) >= props.snap.params.zIn ? "white" : "dim"}>{signed(r.z, 2)}</td>
                 <td className={isNum(r.reg) && Math.abs(r.reg) > props.snap.params.regimeThr ? move(r.reg) : "dim"}>{signed(r.reg, 2)}</td>
-                <td className={cls("l b", r.sig === 1 ? "mv-up" : r.sig === -1 ? "mv-dn" : "dim")}>{sigText(r.sig)}</td>
+                <td className={cls("l b", Math.abs(r.sig) === 1 ? "white" : "dim")}>
+                  {Math.abs(r.sig) === 1 && <Side side={r.sig} label={false} />} {sigText(r.sig)}
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       <div className="note">
-        Dagsbars med close 17:00 New York, samme snit som FTMOs MT5-server. Brug tabellen til at tjekke en kurs mod din platform. CSV-filen
-        bruger semikolon og komma som decimaltegn, så den åbner rigtigt i dansk Excel.
+        Daily prices that close at 17:00 New York, the same cut as FTMO&apos;s MT5 server. Use the table to check a price against your platform. The CSV file uses semicolons and a comma as the decimal sign, so it opens correctly in a Danish Excel.
       </div>
     </Modal>
   );
@@ -463,30 +485,31 @@ export function BtstScreen(props: { snap: Snapshot; initialSym: string | null; o
     for (const t of rows) out.push((out[out.length - 1] ?? 0) + t.r);
     return out;
   }, [rows]);
+  const eq = useMemo(() => rows.map((t, i): [string, number] => [t.exit, cum[i]]), [rows, cum]);
   const exportCsv = () =>
     download(
-      `backtest-handler${sym === "ALLE" ? "" : "-" + sym}.csv`,
+      `backtest-trades${sym === "ALLE" ? "" : "-" + sym}.csv`,
       toCsv(
-        ["Signal", "Par", "Retning", "Entry", "Exit", "Dage", "Entrykurs", "Exitkurs", "Årsag", "R"],
-        rows.map((t) => [t.signal, t.sym, t.side > 0 ? "LONG" : "SHORT", t.entry, t.exit, t.bars, t.entryPx, t.exitPx, REASON_TEXT[t.reason], t.r]),
+        ["Signal", "Pair", "Direction", "Entry", "Exit", "Days", "Entry price", "Exit price", "Reason", "R"],
+        rows.map((t) => [t.signal, t.sym, t.side > 0 ? "Long" : "Short", t.entry, t.exit, t.bars, t.entryPx, t.exitPx, REASON_TEXT[t.reason], t.r]),
       ),
     );
   const p = props.snap.params;
   return (
-    <Modal title="BTST · MODELLENS HANDLER" size="xl" onClose={props.onClose}>
+    <Modal title="BTST · the model's trades" size="xl" onClose={props.onClose}>
       <Bar>
-        <span className="scr-l">PAR</span>
-        <select className="inp" aria-label="Par" value={sym} onChange={(e) => setSym(e.target.value)}>
-          <option value="ALLE">ALLE</option>
+        <span className="scr-l">Pair</span>
+        <select className="inp" aria-label="Pair" value={sym} onChange={(e) => setSym(e.target.value)}>
+          <option value="ALLE">All</option>
           {props.snap.model.syms.map((x) => (
             <option key={x} value={x}>
               {x}
             </option>
           ))}
         </select>
-        <span className="scr-l">ÅR</span>
-        <select className="inp" aria-label="År" value={year} onChange={(e) => setYear(e.target.value)}>
-          <option value="ALLE">ALLE</option>
+        <span className="scr-l">Year</span>
+        <select className="inp" aria-label="Year" value={year} onChange={(e) => setYear(e.target.value)}>
+          <option value="ALLE">All</option>
           {years.map((y) => (
             <option key={y} value={y}>
               {y}
@@ -494,84 +517,82 @@ export function BtstScreen(props: { snap: Snapshot; initialSym: string | null; o
           ))}
         </select>
         <Seg
-          label="Retning"
+          label="Direction"
           value={side}
           options={[
-            ["ALLE", "ALLE"],
-            ["LONG", "▲ LONG"],
-            ["SHORT", "▼ SHORT"],
+            ["ALLE", "All"],
+            ["LONG", "Buy"],
+            ["SHORT", "Sell"],
           ]}
           onChange={setSide}
         />
         <Seg
-          label="Exit-årsag"
+          label="Exit reason"
           value={reason}
           options={[
-            ["ALLE", "ALLE"],
-            ["mean", "SMA"],
-            ["time", "TID"],
-            ["stop", "STOP"],
+            ["ALLE", "All"],
+            ["mean", "Average"],
+            ["time", "Time"],
+            ["stop", "Stop"],
           ]}
           onChange={setReason}
         />
         <span className="sp" />
         <button type="button" className="btn sm" onClick={exportCsv} disabled={!rows.length}>
-          ⤓ CSV ({rows.length})
+          Save CSV ({rows.length})
         </button>
       </Bar>
-      <div className="stat-row" style={{ border: "1px solid var(--line)", marginBottom: 8 }}>
+      <div className="stat-row scr-stats">
         <div className="stat">
-          <div className="l">HANDLER</div>
+          <div className="l">Trades</div>
           <div className="v">{st.n}</div>
         </div>
         <div className="stat">
-          <div className="l">WIN</div>
+          <div className="l">Won</div>
           <div className="v">{pct(st.winPct)}</div>
-          <Unc ci={pctCi(ci)} d={0} hint="95 % Wilson-interval" />
+          <Unc ci={pctCi(ci)} d={0} hint="95% Wilson interval" />
         </div>
         <div className="stat">
-          <div className="l">E[R]</div>
+          <div className="l">Average R</div>
           <div className={cls("v", tone(st.expR))}>{rMult(st.expR, 3)}</div>
-          <Unc ci={ci?.expCI} se={ci?.expSe} hint={ci ? `95 %-interval og standardfejl · t = ${ci.t.toFixed(2)}` : undefined} />
+          <Unc ci={ci?.expCI} se={ci?.expSe} hint={ci ? `95% interval and standard error · t = ${num(ci.t)}` : undefined} />
+          <SpanFact value={st.expR} ci={ci?.expCI} />
         </div>
         <div className="stat">
-          <div className="l">PROFIT FACTOR</div>
+          <div className="l">Profit factor</div>
           <div className="v">{num(st.pf)}</div>
-          <Unc ci={ci?.pfCI} d={2} hint="95 % bootstrap-interval" />
+          <Unc ci={ci?.pfCI} d={2} hint="95% bootstrap interval" />
         </div>
         <div className="stat">
-          <div className="l">SUM</div>
+          <div className="l">Total R</div>
           <div className={cls("v", tone(st.sumR))}>{rMult(st.sumR, 1)}</div>
         </div>
         <div className="stat">
-          <div className="l">STØRSTE FALD</div>
-          <div className="v dn">{st.n ? `-${st.maxDdR.toFixed(1)}R` : "–"}</div>
+          <div className="l">Largest fall</div>
+          <div className="v dn">{st.n ? rMult(-st.maxDdR, 1) : "–"}</div>
         </div>
         <div className="stat">
-          <div className="l">BEDSTE / VÆRSTE</div>
+          <div className="l">Best / worst</div>
           <div className="v">
             <span className="up">{rMult(st.best)}</span> <span className="dn">{rMult(st.worst)}</span>
           </div>
         </div>
-        <div className="stat">
-          <div className="l">KUMULATIV R</div>
-          {cum.length > 1 ? <Spark data={cum} w={110} h={18} color={st.sumR >= 0 ? "var(--up)" : "var(--dn)"} /> : <div className="v dim">–</div>}
-        </div>
       </div>
+      {eq.length > 2 && <EquityChart eq={eq} height={190} />}
       <div className="scr-scroll">
         <table className="tbl static">
           <thead>
             <tr>
-              <th>SIGNAL</th>
-              <th className="l">PAR</th>
-              <th>ENTRY</th>
-              <th>EXIT</th>
-              <th>DAGE</th>
-              <th>ENTRYKURS</th>
-              <th>EXITKURS</th>
-              <th className="l">ÅRSAG</th>
+              <th>Signal</th>
+              <th className="l">Pair</th>
+              <th>Opened</th>
+              <th>Closed</th>
+              <th>Days</th>
+              <th>Entry</th>
+              <th>Exit</th>
+              <th className="l">Reason</th>
               <th>R</th>
-              <th>KUM. R</th>
+              <th>Total R</th>
             </tr>
           </thead>
           <tbody>
@@ -584,7 +605,7 @@ export function BtstScreen(props: { snap: Snapshot; initialSym: string | null; o
                   <tr key={`${t.sym}-${t.signal}`}>
                     <td>{dayYear(t.signal)}</td>
                     <td className="l">
-                      <span className={t.side > 0 ? "mv-up" : "mv-dn"}>{t.side > 0 ? "▲" : "▼"}</span> <span className="white">{t.sym}</span>
+                      <Side side={t.side} /> <span className="white">{t.sym}</span>
                     </td>
                     <td>{day(t.entry, false)}</td>
                     <td>{day(t.exit, false)}</td>
@@ -599,11 +620,10 @@ export function BtstScreen(props: { snap: Snapshot; initialSym: string | null; o
               })}
           </tbody>
         </table>
-        {!rows.length && <div className="empty">Ingen handler med det filter.</div>}
+        {!rows.length && <div className="empty">No trades with that filter.</div>}
       </div>
       <div className="note">
-        Modellen (z {p.zIn} · stop {p.stopAtr} ATR · exit SMA{p.exitLen}) på alle {props.snap.model.syms.length} par, efter omkostninger pr. par,
-        swap og stop-slippage. Det er alle signaler; på kontoen tager du højst det antal, reglerne tillader ad gangen.
+        The model (entry {num(p.zIn, 1)} ATR from the average, stop {num(p.stopAtr, 1)} ATR, exit at the {p.exitLen}-day average) on all {props.snap.model.syms.length} pairs, after costs per pair, swap and stop slippage. These are all signals. On the account you take at most the number the rules allow at a time.
       </div>
     </Modal>
   );
@@ -624,23 +644,36 @@ export function PortScreen(props: {
   const rep = useMemo(() => portReport(trades, props.snap), [trades, props.snap]);
   const v = rep.vsModel;
   const ci = useMemo(() => rStatsCI(trades.flatMap((t) => (t.r_mult === null ? [] : [t.r_mult]))), [trades]);
+  // Kun de handler, der fulgte et signal: din R og modellens R lagt sammen, handel for handel
+  const race = useMemo(() => {
+    const both = rep.rows.filter((r) => r.model && r.t.r_mult !== null);
+    let you = 0;
+    let model = 0;
+    const out: { d: string; you: number; model: number }[] = [];
+    for (const r of both) {
+      you += r.t.r_mult!;
+      model += r.model!.r;
+      out.push({ d: r.t.closed_at?.slice(0, 10) ?? "", you, model });
+    }
+    return out;
+  }, [rep]);
   const exportCsv = () =>
     download(
       "journal.csv",
       toCsv(
-        ["Lukket", "Åbnet", "Par", "Retning", "Lots", "Entry", "Stop", "Exit", "P/L USD", "R", "Årsag", "Signaldato", "Model R", "Forskel R", "Entry-slip pips", "Exit-slip pips", "Note"],
+        ["Closed", "Opened", "Pair", "Direction", "Lots", "Entry", "Stop", "Exit", "P/L USD", "R", "Reason", "Signal date", "Model R", "Difference R", "Entry slip pips", "Exit slip pips", "Note"],
         rep.rows.map(({ t, model, diffR, entrySlipPips, exitSlipPips }): CsvCell[] => [
           t.closed_at?.slice(0, 16).replace("T", " ") ?? "",
           t.opened_at.slice(0, 16).replace("T", " "),
           t.symbol,
-          t.side > 0 ? "LONG" : "SHORT",
+          t.side > 0 ? "Long" : "Short",
           t.lots,
           t.entry_px,
           t.stop_px,
           t.exit_px,
           t.pnl_usd,
           t.r_mult,
-          t.exit_reason ?? "",
+          t.exit_reason ? exitReason(t.exit_reason) : "",
           t.signal_date ?? "",
           model ? model.r : null,
           diffR === null ? null : +diffR.toFixed(4),
@@ -651,99 +684,112 @@ export function PortScreen(props: {
       ),
     );
   return (
-    <Modal title={`PORT · RESULTAT MOD MODEL · ${scope === "all" ? "ALLE KONTI" : props.accountName.toUpperCase()}`} size="xl" onClose={props.onClose}>
+    <Modal title={`PORT · your result against the model · ${scope === "all" ? "all accounts" : props.accountName}`} size="xl" onClose={props.onClose}>
       <Bar>
         {props.allClosed && (
           <Seg
-            label="Konti"
+            label="Accounts"
             value={scope}
             options={[
-              ["own", props.accountName.toUpperCase()],
-              ["all", "ALLE KONTI"],
+              ["own", props.accountName],
+              ["all", "All accounts"],
             ]}
             onChange={setScope}
           />
         )}
-        <span className="scr-l">DINE LUKKEDE HANDLER FRA JOURNALEN</span>
+        <span className="scr-l">Your closed trades from the journal</span>
         <span className="sp" />
         <button type="button" className="btn sm" onClick={exportCsv} disabled={!rep.n}>
-          ⤓ CSV ({rep.n})
+          Save CSV ({rep.n})
         </button>
       </Bar>
       {rep.n === 0 ? (
         <div className="empty">
-          Ingen lukkede handler endnu.
+          No closed trades yet.
           <div className="note">
-            Når du registrerer handler via REGISTRÉR og LUK, viser skærmen dit resultat pr. par og måned, og hvor tæt dine fyldninger ligger
-            på modellens. Det er sådan, du ser, om backtesten holder i praksis.
+            When you register trades and closes, this screen shows your result per pair and month, and how close your fills are to the model&apos;s. That is how you see if the backtest holds in practice.
           </div>
         </div>
       ) : (
         <>
-          <div className="stat-row" style={{ border: "1px solid var(--line)", marginBottom: 8 }}>
+          <div className="stat-row scr-stats">
             <div className="stat">
-              <div className="l">HANDLER</div>
+              <div className="l">Trades</div>
               <div className="v">{rep.n}</div>
             </div>
             <div className="stat">
-              <div className="l">RESULTAT</div>
+              <div className="l">Result</div>
               <div className={cls("v", tone(rep.pnl))}>{signedUsd(rep.pnl)}</div>
             </div>
             <div className="stat">
-              <div className="l">WIN</div>
+              <div className="l">Won</div>
               <div className="v">{pct(rep.winPct)}</div>
-              <Unc ci={pctCi(ci)} d={0} hint="95 % Wilson-interval" />
+              <Unc ci={pctCi(ci)} d={0} hint="95% Wilson interval" />
             </div>
             <div className="stat">
-              <div className="l">GNS. R</div>
+              <div className="l">Average R</div>
               <div className={cls("v", tone(rep.avgR))}>{rMult(rep.avgR, 3)}</div>
-              <Unc ci={ci?.expCI} se={ci?.expSe} hint={ci ? `95 %-interval og standardfejl · t = ${ci.t.toFixed(2)}` : "Interval vises fra 10 handler"} />
+              <Unc ci={ci?.expCI} se={ci?.expSe} hint={ci ? `95% interval and standard error · t = ${num(ci.t)}` : "The interval is shown from 10 trades"} />
+          <SpanFact value={rep.avgR} ci={ci?.expCI} />
             </div>
             <div className="stat">
-              <div className="l">PROFIT FACTOR</div>
+              <div className="l">Profit factor</div>
               <div className="v">{num(rep.pf)}</div>
             </div>
             <div className="stat">
-              <div className="l">BEDSTE / VÆRSTE</div>
+              <div className="l">Best / worst</div>
               <div className="v">
                 <span className="up">{signedUsd(rep.best, 0)}</span> <span className="dn">{signedUsd(rep.worst, 0)}</span>
               </div>
             </div>
           </div>
+          {race.length > 1 && (
+            <Profile
+              label={`Your R against the model's on the same ${race.length} trades`}
+              x={race.map((r) => r.d)}
+              series={[
+                { name: "You", v: race.map((r) => r.you), main: true, step: true },
+                { name: "The model", v: race.map((r) => r.model), step: true },
+              ]}
+              refs={[{ y: 0, label: "", kind: "zero" }]}
+              fmt={(x) => rMult(x, 2)}
+              axis={(x, d) => (x ? signed(x, d) : "0")}
+              height={180}
+            />
+          )}
           <div className="port-grid">
             <section>
-              <div className="sub-h">DIG MOD MODELLEN · {v.n} AF {rep.n} HANDLER FULGTE ET SIGNAL</div>
+              <div className="sub-h">You against the model · {v.n} of {rep.n} trades followed a signal</div>
               {v.n === 0 ? (
-                <div className="dim">Ingen af handlerne er registreret fra et signal, så de kan ikke sammenlignes.</div>
+                <div className="dim">None of the trades were registered from a signal, so they cannot be compared.</div>
               ) : (
                 <div className="rows">
-                  <span className="k">Din sum</span>
+                  <span className="k">Your sum</span>
                   <span className={cls("v b", tone(v.yourR))}>{rMult(v.yourR)}</span>
-                  <span className="k">Modellens sum på de samme handler</span>
+                  <span className="k">The model&apos;s sum on the same trades</span>
                   <span className={cls("v", tone(v.modelR))}>{rMult(v.modelR)}</span>
-                  <span className="k">Forskel pr. handel</span>
+                  <span className="k">Difference per trade</span>
                   <span className={cls("v b", tone(v.avgDiffR))}>{rMult(v.avgDiffR, 3)}</span>
                   <hr />
-                  <span className="k">Entry dårligere end modellens åbning</span>
-                  <span className={cls("v", isNum(v.avgEntrySlip) && v.avgEntrySlip > 1 ? "amber" : undefined)}>{signed(v.avgEntrySlip, 1)} pips</span>
-                  <span className="k">Exit dårligere end modellens</span>
-                  <span className={cls("v", isNum(v.avgExitSlip) && v.avgExitSlip > 1 ? "amber" : undefined)}>{signed(v.avgExitSlip, 1)} pips</span>
+                  <span className="k">Entry worse than the model&apos;s open</span>
+                  <span className={cls("v", isNum(v.avgEntrySlip) && v.avgEntrySlip > 1 ? "white b" : undefined)}>{signed(v.avgEntrySlip, 1)} pips</span>
+                  <span className="k">Exit worse than the model&apos;s</span>
+                  <span className={cls("v", isNum(v.avgExitSlip) && v.avgExitSlip > 1 ? "white b" : undefined)}>{signed(v.avgExitSlip, 1)} pips</span>
                 </div>
               )}
               <div className="note">
-                Positive pips betyder, at du fik en dårligere kurs end backtesten antager. Ligger du fast flere pips bagefter, er
-                backtestens omkostninger for lave for din måde at handle på.
+                Positive pips mean you got a worse price than the backtest assumes. If you are steadily several pips behind, the backtest&apos;s costs are too low for the way you trade.
               </div>
             </section>
             <section>
-              <div className="sub-h">PR. PAR</div>
+              <div className="sub-h">Per pair</div>
               <table className="tbl static">
                 <thead>
                   <tr>
-                    <th>PAR</th>
-                    <th>HANDLER</th>
-                    <th>RESULTAT</th>
-                    <th>GNS. R</th>
+                    <th>Pair</th>
+                    <th>Trades</th>
+                    <th>Result</th>
+                    <th>Average R</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -759,13 +805,13 @@ export function PortScreen(props: {
               </table>
             </section>
             <section>
-              <div className="sub-h">PR. MÅNED</div>
+              <div className="sub-h">Per month</div>
               <table className="tbl static">
                 <thead>
                   <tr>
-                    <th>MÅNED</th>
-                    <th>HANDLER</th>
-                    <th>RESULTAT</th>
+                    <th>Month</th>
+                    <th>Trades</th>
+                    <th>Result</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -780,24 +826,24 @@ export function PortScreen(props: {
               </table>
             </section>
           </div>
-          <div className="sub-h" style={{ marginTop: 10 }}>
-            HANDLER
+          <div className="sub-h">
+            Trades
           </div>
           <div className="scr-scroll" style={{ maxHeight: "34vh" }}>
             <table className="tbl static">
               <thead>
                 <tr>
-                  <th>LUKKET</th>
-                  <th className="l">PAR</th>
-                  <th>LOTS</th>
-                  <th>ENTRY</th>
-                  <th>EXIT</th>
-                  <th>P/L</th>
-                  <th>DIN R</th>
-                  <th>MODEL R</th>
-                  <th>FORSKEL</th>
-                  <th>ENTRY-SLIP</th>
-                  <th>EXIT-SLIP</th>
+                  <th>Closed</th>
+                  <th className="l">Pair</th>
+                  <th>Lots</th>
+                  <th>Entry</th>
+                  <th>Exit</th>
+                  <th>Result</th>
+                  <th>Your R</th>
+                  <th>Model R</th>
+                  <th>Difference</th>
+                  <th>Entry slip</th>
+                  <th>Exit slip</th>
                 </tr>
               </thead>
               <tbody>
@@ -807,17 +853,17 @@ export function PortScreen(props: {
                     <tr key={t.id}>
                       <td>{t.closed_at ? stamp(Date.parse(t.closed_at)) : "–"}</td>
                       <td className="l">
-                        <span className={t.side > 0 ? "mv-up" : "mv-dn"}>{t.side > 0 ? "▲" : "▼"}</span> <span className="white">{t.symbol}</span>
+                        <Side side={t.side} /> <span className="white">{t.symbol}</span>
                       </td>
                       <td>{lots(t.lots)}</td>
                       <td>{px(t.entry_px, dg)}</td>
                       <td>{px(t.exit_px, dg)}</td>
                       <td className={tone(t.pnl_usd)}>{signedUsd(t.pnl_usd)}</td>
                       <td className={cls("b", tone(t.r_mult))}>{rMult(t.r_mult)}</td>
-                      <td className={model ? tone(model.r) : "faint"}>{model ? rMult(model.r) : "egen"}</td>
+                      <td className={model ? tone(model.r) : "faint"}>{model ? rMult(model.r) : "own"}</td>
                       <td className={tone(diffR)}>{rMult(diffR)}</td>
-                      <td className="dim">{isNum(entrySlipPips) ? `${signed(entrySlipPips, 1)} p` : "–"}</td>
-                      <td className="dim">{isNum(exitSlipPips) ? `${signed(exitSlipPips, 1)} p` : "–"}</td>
+                      <td className="dim">{isNum(entrySlipPips) ? `${signed(entrySlipPips, 1)} pips` : "–"}</td>
+                      <td className="dim">{isNum(exitSlipPips) ? `${signed(exitSlipPips, 1)} pips` : "–"}</td>
                     </tr>
                   );
                 })}
@@ -831,18 +877,20 @@ export function PortScreen(props: {
 }
 
 // ── ECO ───────────────────────────────────────────────────────────────────
-const WEEKDAY = ["søndag", "mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag"];
+const WEEKDAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const dkLong = (d: string) => {
   const [y, m, dd] = d.split("-").map(Number);
   return `${WEEKDAY[new Date(Date.UTC(y, m - 1, dd)).getUTCDay()]} ${day(d, false)}`;
 };
 
 export function ImpactDots({ impact }: { impact: Impact }) {
-  if (impact === 0) return <span className="imp hol">HELLIGDAG</span>;
+  if (impact === 0) return <span className="imp hol">Holiday</span>;
   return (
-    <span className={cls("imp", impact === 3 ? "hi" : impact === 2 ? "mid" : "lo")} title={impact === 3 ? "Høj betydning" : impact === 2 ? "Mellem betydning" : "Lav betydning"}>
-      {"●".repeat(impact)}
-      <span className="off">{"●".repeat(3 - impact)}</span>
+    <span className={cls("imp", impact === 3 ? "hi" : impact === 2 ? "mid" : "lo")} title={impact === 3 ? "High impact" : impact === 2 ? "Medium impact" : "Low impact"}>
+      {[1, 2, 3].map((k) => (
+        <i key={k} className={cls(k <= impact && "on")} />
+      ))}
+      <span className="sr">{impact === 3 ? "high" : impact === 2 ? "medium" : "low"}</span>
     </span>
   );
 }
@@ -861,7 +909,7 @@ function EcoRow({ e, now, mine }: { e: EcoEvent; now: number; mine: boolean }) {
       <td className="l white">{e.title}</td>
       <td>{e.fc || "–"}</td>
       <td className="dim">{e.prev || "–"}</td>
-      <td className={past ? "faint" : e.t - now < 3 * 3600000 ? "amber b" : "dim"}>{past ? "afholdt" : `om ${countdown(e.t - now)}`}</td>
+      <td className={past ? "faint" : e.t - now < 3 * 3600000 ? "white b" : "dim"}>{past ? "done" : `in ${countdown(e.t - now)}`}</td>
     </tr>
   );
 }
@@ -877,59 +925,59 @@ export function EcoScreen(props: { snap: Snapshot; now: number; mine: string[]; 
   }, [eco, minImpact, scope, mine]);
   const today = dkDay(props.now);
   return (
-    <Modal title="ECO · ØKONOMISK KALENDER" size="xl" onClose={props.onClose}>
+    <Modal title="ECO · economic calendar" size="xl" onClose={props.onClose}>
       <Bar>
-        <span className="scr-l">BETYDNING</span>
+        <span className="scr-l">Impact</span>
         <Seg
-          label="Betydning"
+          label="Impact"
           value={minImpact}
           options={[
-            ["3", "KUN HØJ"],
-            ["2", "MELLEM +"],
-            ["0", "ALLE"],
+            ["3", "High only"],
+            ["2", "Medium and high"],
+            ["0", "All"],
           ]}
           onChange={setMinImpact}
         />
-        <span className="scr-l">VALUTAER</span>
+        <span className="scr-l">Currencies</span>
         <Seg
-          label="Valutaer"
+          label="Currencies"
           value={scope}
           options={[
-            ["all", "ALLE 8"],
-            ["mine", props.mine.length ? `MINE (${props.mine.join(" ")})` : "MINE (INGEN)"],
+            ["all", "All 8"],
+            ["mine", props.mine.length ? `Mine (${props.mine.join(" ")})` : "Mine (none)"],
           ]}
           onChange={setScope}
         />
         <span className="sp" />
-        <span className="scr-info dim">{eco ? `dansk tid · hentet ${stamp(eco.asof)}` : ""}</span>
+        <span className="scr-info dim">{eco ? `Copenhagen time · loaded ${stamp(eco.asof)}` : ""}</span>
       </Bar>
       {!eco ? (
         <div className="empty">
-          Kalenderen er ikke hentet endnu.
-          <div className="note">Den hentes sammen med kurserne. Skriv OPDATER, eller vent til næste automatiske opdatering.</div>
+          The calendar is not loaded yet.
+          <div className="note">It is loaded together with the prices. Type REFRESH, or wait for the next automatic refresh.</div>
         </div>
       ) : days.length === 0 ? (
-        <div className="empty">Ingen nøgletal med det filter i denne uge.</div>
+        <div className="empty">No key figures with that filter this week.</div>
       ) : (
         <div className="scr-scroll">
           <table className="tbl static eco">
             <thead>
               <tr>
-                <th>TID</th>
-                <th className="l">VALUTA</th>
-                <th className="l">BETYDNING</th>
-                <th className="l">NØGLETAL</th>
-                <th>FORVENTET</th>
-                <th>FORRIGE</th>
-                <th>HVORNÅR</th>
+                <th>Time</th>
+                <th className="l">Currency</th>
+                <th className="l">Impact</th>
+                <th className="l">Key figure</th>
+                <th>Forecast</th>
+                <th>Previous</th>
+                <th>When</th>
               </tr>
             </thead>
             {days.map((g) => (
               <tbody key={g.d}>
                 <tr className="dayrow">
                   <td colSpan={7}>
-                    {dkLong(g.d).toUpperCase()}
-                    {g.d === today && <span className="chip solid-amber">I DAG</span>}
+                    {dkLong(g.d)}
+                    {g.d === today && <span className="chip solid-amber">Today</span>}
                   </td>
                 </tr>
                 {g.events.map((e, i) => (
@@ -941,8 +989,7 @@ export function EcoScreen(props: { snap: Snapshot; now: number; mine: string[]; 
         </div>
       )}
       <div className="note">
-        Strategien handler på dagsbars og bruger ikke nøgletal, men store tal kan give gaps og bredt spread. Mine = valutaer i dine åbne
-        handler og dagens signaler. Kilde: Forex Factory. Viser den aktuelle uge.
+        The strategy trades on daily bars and does not use key figures, but big ones can cause gaps and a wide spread. Mine = currencies in your open trades and today&apos;s signals. Source: Forex Factory. Shows the current week.
       </div>
     </Modal>
   );
@@ -956,9 +1003,9 @@ export function EcoPanel(props: { snap: Snapshot; now: number; mine: string[]; o
   return (
     <Panel
       id="sec-mkt"
-      title="NØGLETAL"
-      meta="kommende · mellem og høj betydning · dansk tid"
-      fk="8"
+      title="Key figures"
+      meta="coming up · medium and high impact · Copenhagen time"
+     
       className="col-5"
       bodyClass="flush"
       right={
@@ -968,9 +1015,9 @@ export function EcoPanel(props: { snap: Snapshot; now: number; mine: string[]; o
       }
     >
       {!eco ? (
-        <div className="empty">Kalenderen hentes ved næste opdatering af kurser.</div>
+        <div className="empty">The calendar is loaded with the next price refresh.</div>
       ) : next.length === 0 ? (
-        <div className="empty">Ingen flere større nøgletal i denne uge.</div>
+        <div className="empty">No more major key figures this week.</div>
       ) : (
         <table className="tbl static eco">
           <tbody>
@@ -985,8 +1032,8 @@ export function EcoPanel(props: { snap: Snapshot; now: number; mine: string[]; o
                   <ImpactDots impact={e.impact} />
                 </td>
                 <td className="l white ell">{e.title}</td>
-                <td className={e.t < props.now ? "faint" : e.t - props.now < 3 * 3600000 ? "amber b" : "dim"}>
-                  {e.t < props.now ? "nu" : countdown(e.t - props.now)}
+                <td className={e.t < props.now ? "faint" : e.t - props.now < 3 * 3600000 ? "white b" : "dim"}>
+                  {e.t < props.now ? "now" : countdown(e.t - props.now)}
                 </td>
               </tr>
             ))}
@@ -999,36 +1046,24 @@ export function EcoPanel(props: { snap: Snapshot; now: number; mine: string[]; o
 
 export function RankPanel(props: { snap: Snapshot; onOpen: () => void }) {
   const [period, setPeriod] = useState<Period>("1U");
-  const ranks = useMemo(() => rankedReturns(props.snap, "KURV", barsOf(period)), [props.snap, period]);
-  const max = Math.max(1e-9, ...ranks.map((r) => Math.abs(r.ret)));
+  const ranks = useMemo(() => rankedReturns(props.snap, KURV, barsOf(period)), [props.snap, period]);
   return (
     <Panel
-      title="VALUTAAFKAST"
-      meta="mod de 7 andre"
+      title="Currency returns"
       className="col-4"
       right={
         <>
-          <Seg label="Periode" value={period} options={PERIOD_OPTS} onChange={setPeriod} />
+          <Seg label="Period" value={period} options={PERIOD_OPTS} onChange={setPeriod} />
           <button className="btn sm" onClick={props.onOpen}>
             WCRS
           </button>
         </>
       }
     >
-      <div className="rank sm" role="list" aria-label="Valutaer rangeret efter afkast">
-        {ranks.map((r) => {
-          const w = (Math.abs(r.ret) / max) * 50;
-          return (
-            <span key={r.ccy} role="listitem" style={{ display: "contents" }}>
-              <span className="white b">{r.ccy}</span>
-              <div className="rank-bar">
-                <i style={{ left: r.ret >= 0 ? "50%" : `${50 - w}%`, width: `${w}%`, background: r.ret >= 0 ? "var(--long)" : "var(--short)" }} />
-              </div>
-              <span className={cls("r", move(r.ret))}>{pctText(r.ret)}</span>
-            </span>
-          );
-        })}
+      <div className="pa-vec">
+        <Vectors rows={ranks.map((r) => ({ ccy: r.ccy, v: r.ret * 100 }))} format={(v) => `${signed(v, 2)}%`} label="Currency returns" />
       </div>
+      <div className="note">Each currency&apos;s average against the 7 others.</div>
     </Panel>
   );
 }
@@ -1037,13 +1072,12 @@ const PANEL_FNS: FnId[] = ["FXC", "WCRS", "ECO", "TOP", "TV", "IMAP", "EQS", "SE
 
 export function FunctionsPanel(props: { onRun: (code: string) => void }) {
   return (
-    <Panel title="FUNKTIONER" meta="skriv koden + Enter" className="col-3" bodyClass="flush">
+    <Panel title="Functions" meta="type the code and press Enter" className="col-3" bodyClass="flush">
       <div className="fnlist">
         {FUNCTIONS.filter((f) => PANEL_FNS.includes(f.code)).map((f) => (
           <button key={f.code} type="button" onClick={() => props.onRun(f.code)} title={f.desc}>
-            <b>{f.code}</b>
+            <b>{codeText(f.code)}</b>
             <span>{f.name}</span>
-            <kbd>GO</kbd>
           </button>
         ))}
       </div>

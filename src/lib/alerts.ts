@@ -27,22 +27,22 @@ export function composeAlert(snap: Snapshot, accounts: Account[], trades: TradeR
     );
     const pre = multi ? `${a.name}: ` : "";
     for (const p of d.exits) {
-      lines.push(`${pre}✕ LUK ${p.t.side > 0 ? "LONG" : "SHORT"} ${p.t.symbol}${p.why ? ` · ${p.why}` : ""}`);
+      lines.push(`${pre}✕ Close ${p.t.side > 0 ? "buy" : "sell"} ${p.t.symbol}${p.why ? ` · ${p.why}` : ""}`);
       actions++;
     }
     const ranked = d.tickets.filter((t) => t.rank > 0).sort((x, y) => x.rank - y.rank);
     const free = Math.max(0, a.settings.maxOpen - d.slotsUsed);
     for (const t of ranked.slice(0, free)) {
-      lines.push(`${pre}${t.side > 0 ? "▲ KØB" : "▼ SÆLG"} ${t.s.sym} · ${lots(t.sizing.lots)} lot · stop ${px(t.stop, t.s.digits)}`);
+      lines.push(`${pre}${t.side > 0 ? "▲ Buy" : "▼ Sell"} ${t.s.sym} · ${lots(t.sizing.lots)} lots · stop ${px(t.stop, t.s.digits)}`);
       actions++;
     }
     const extra = ranked.length - Math.min(ranked.length, free);
-    if (extra > 0) lines.push(`${pre}+${extra} signal${extra === 1 ? "" : "er"} uden ledig plads`);
+    if (extra > 0) lines.push(`${pre}+${extra} signal${extra === 1 ? "" : "s"} without a free slot`);
   }
   const actionable = actions > 0;
   return {
-    title: actionable ? `FTMO-QS · ${actions} handling${actions === 1 ? "" : "er"}` : "FTMO-QS · intet at gøre",
-    body: lines.length ? lines.join("\n") : `Close ${day(snap.lastClosed)}: ingen nye ordrer eller exits.`,
+    title: actionable ? `FTMO-QS · ${actions} action${actions === 1 ? "" : "s"}` : "FTMO-QS · nothing to do",
+    body: lines.length ? lines.join("\n") : `Close ${day(snap.lastClosed)}: no new orders or exits.`,
     tag: `close-${snap.lastClosed}`,
     actionable,
     url: "/",

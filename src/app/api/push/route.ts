@@ -43,20 +43,20 @@ export async function POST(req: Request) {
   const me = await getSession();
   if (!me) return NextResponse.json({ ok: false }, { status: 401 });
   const lim = limits.push.take(limitKey(me.uid));
-  if (!lim.ok) return NextResponse.json({ ok: false, error: "For mange forsøg — vent lidt" }, { status: 429, headers: { "Retry-After": String(lim.retryAfter) } });
-  if (!hasDb() || !pushPublicKey()) return NextResponse.json({ ok: false, error: "Notifikationer er ikke sat op på serveren" }, { status: 400 });
+  if (!lim.ok) return NextResponse.json({ ok: false, error: "Too many attempts. Wait a moment" }, { status: 429, headers: { "Retry-After": String(lim.retryAfter) } });
+  if (!hasDb() || !pushPublicKey()) return NextResponse.json({ ok: false, error: "Notifications are not set up on the server" }, { status: 400 });
   let body: { subscription?: { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } }; quiet?: unknown; label?: unknown };
   try {
     body = await readJsonCapped(req, JSON_MAX_BYTES);
-    if (!body || typeof body !== "object") throw new Error("ugyldig");
+    if (!body || typeof body !== "object") throw new Error("invalid");
   } catch {
-    return NextResponse.json({ ok: false, error: "Ugyldig forespørgsel" }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Invalid request" }, { status: 400 });
   }
   const sub = body.subscription;
   const p256dh = sub?.keys?.p256dh;
   const auth = sub?.keys?.auth;
   if (!validEndpoint(sub?.endpoint) || typeof p256dh !== "string" || typeof auth !== "string" || !B64URL.test(p256dh) || !B64URL.test(auth)) {
-    return NextResponse.json({ ok: false, error: "Ugyldigt abonnement" }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Invalid subscription" }, { status: 400 });
   }
   const row = {
     endpoint: sub!.endpoint as string,
@@ -72,8 +72,8 @@ export async function POST(req: Request) {
     if ((await listPushSubs(me.uid)).length >= MAX_DEVICES) result = "limit";
     else result = (await savePushSub(row, me.uid)) ? "ok" : "taken";
   }
-  if (result === "limit") return NextResponse.json({ ok: false, error: "For mange enheder — slå en fra først" }, { status: 400 });
-  if (result === "taken") return NextResponse.json({ ok: false, error: "Enheden er tilknyttet en anden bruger — slå notifikationer fra dér først" }, { status: 409 });
+  if (result === "limit") return NextResponse.json({ ok: false, error: "Too many devices. Turn one off first" }, { status: 400 });
+  if (result === "taken") return NextResponse.json({ ok: false, error: "The device belongs to another user. Turn notifications off there first" }, { status: 409 });
   return NextResponse.json({ ok: true });
 }
 
@@ -88,7 +88,7 @@ export async function DELETE(req: Request) {
   } catch {
     endpoint = null;
   }
-  if (typeof endpoint !== "string" || endpoint.length > 1000) return NextResponse.json({ ok: false, error: "Ugyldig forespørgsel" }, { status: 400 });
+  if (typeof endpoint !== "string" || endpoint.length > 1000) return NextResponse.json({ ok: false, error: "Invalid request" }, { status: 400 });
   // Man kan kun slå sine egne enheder fra
   if (!(await listPushSubs(me.uid)).some((s) => s.endpoint === endpoint)) return NextResponse.json({ ok: true });
   await deletePushSub(endpoint);

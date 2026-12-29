@@ -5,12 +5,15 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BLIND_KEY, buildDeck, MIN_GROUP, MIN_SETUPS, MIN_VETOS, parseAnswers, parseRound, ROUND_KEY, roundSize, score, settle, toAnswers,
-  type Answer, type Card, type Group, type Round, type Score, type Setup, type Verdict,
+  type Answer, type Card, type Round, type Score, type Setup, type Verdict,
 } from "@/lib/blind";
-import { cls, day, num } from "@/lib/format";
+import { decimals, niceStep, scale, ticks } from "@/lib/drawing";
+import { cls, day, num, signed } from "@/lib/format";
 import type { Snapshot } from "@/lib/snapshot";
 import { useStored } from "@/lib/useStored";
-import { ScreenTabs } from "../stocks/ScreenTabs";
+import { Drawing, Line, Side, Span, Text } from "../drawing";
+import { scrollSheetTop, Sheet } from "../sheet";
+import { Area, Tal } from "../timeluck/bits";
 import { BlindChart } from "./BlindChart";
 import { Reveal } from "./Reveal";
 import { r2, rTone } from "./rtext";
@@ -27,81 +30,121 @@ interface Props {
 
 const VERDICT: Record<Verdict, { tag: string; text: string; rule: string }> = {
   early: {
-    tag: "FOR TIDLIGT",
-    text: `Dommen kræver mindst ${MIN_SETUPS} signaler.`,
-    rule: "Tag en runde mere, før du bruger tallene til noget.",
+    tag: "Too little data",
+    text: `A verdict needs at least ${MIN_SETUPS} signals.`,
+    rule: "Take another round before you use the numbers for anything.",
   },
   same: {
-    tag: "INTET VALG",
-    text: "Du svarede det samme på alle kort. Så kan dit nej ikke måles.",
-    rule: "Spring kun over, når du ville gøre det på kontoen.",
+    tag: "No choice made",
+    text: "You gave the same answer on every card. Then your no cannot be measured.",
+    rule: "Skip only when you would do it on the account.",
   },
   guess: {
-    tag: "KAN VÆRE GÆT",
-    text: "Dine to svar på samme kurve hænger ikke sikkert sammen.",
-    rule: "Kan du ikke skrive grunden til et nej ned, er det et øjemål.",
+    tag: "Could be guessing",
+    text: "Your two answers to the same chart do not clearly agree.",
+    rule: "If you cannot write down the reason for a no, it is only judged by eye.",
   },
   steady: {
-    tag: "KONSEKVENT, IKKE BEVIST",
-    text: "Du ser det samme i kurven, også på hovedet. Men det er ikke vist, at dine nej'er sparer penge.",
-    rule: `Det kræver mindst ${MIN_VETOS} nej'er og et interval helt på den ene side af nul.`,
+    tag: "Consistent, not proven",
+    text: "You see the same thing in the chart, also upside down. But it is not shown that your skips save money.",
+    rule: `That needs at least ${MIN_VETOS} skips and an interval entirely on one side of zero.`,
   },
   saved: {
-    tag: "NEJ RAMTE TABERE",
-    text: "De signaler, du sprang over, tabte i gennemsnit, og hele intervallet ligger under nul.",
-    rule: "Det er målt på gamle kurser og kan være held. Det er ikke en grund til at gå imod modellen.",
+    tag: "Your skips hit losers",
+    text: "The signals you skipped lost on average, and the whole interval is below zero.",
+    rule: "This is measured on old prices and can be luck. It is not a reason to go against the model.",
   },
   cost: {
-    tag: "NEJ RAMTE VINDERE",
-    text: "De signaler, du sprang over, vandt i gennemsnit, og hele intervallet ligger over nul.",
-    rule: "Kurvens udseende har været en dårlig grund til at springe over.",
+    tag: "Your skips hit winners",
+    text: "The signals you skipped won on average, and the whole interval is above zero.",
+    rule: "How the chart looks has been a poor reason to skip.",
   },
 };
 
-/** Et gennemsnit af få signaler vises ikke, og det får kun farve, når intervallet ligger på den ene side af nul */
-function RCell({ k, g }: { k: string; g: Group }) {
-  const few = g.n < MIN_GROUP;
+/** Et gennemsnit med sit spænd på en fælles akse. Et gennemsnit af få signaler vises ikke. */
+function Spans({ rows }: { rows: { name: string; n: number; mean: number; ci: [number, number] | null; model?: boolean }[] }) {
+  const shown = rows.filter((r) => r.model || r.n >= MIN_GROUP);
+  const all = shown.flatMap((r) => [r.mean, ...(r.ci ?? [])]);
+  const reach = Math.max(0.25, ...all.map(Math.abs)) * 1.08;
+  const step = niceStep(2 * reach, 5);
+  const say = (r: (typeof rows)[number]) => (!r.model && r.n < MIN_GROUP ? `shown at ${MIN_GROUP} settled` : r.ci ? `${r2(r.ci[0])} to ${r2(r.ci[1])}` : "too few periods for an interval");
+  const H = 40;
   return (
-    <Cell
-      k={`${k} · ${g.n}`}
-      v={few ? "–" : r2(g.mean)}
-      c={g.ci && g.ci[0] * g.ci[1] > 0 ? rTone(g.mean) : undefined}
-      s={few ? `vises ved ${MIN_GROUP} afgjorte` : g.ci ? `${r2(g.ci[0])} til ${r2(g.ci[1])}` : "for få perioder til interval"}
-    />
-  );
-}
-
-function Cell({ k, v, s, c }: { k: string; v: string; s: string; c?: string }) {
-  return (
-    <div className="ob-cell">
-      <span className="k">{k}</span>
-      <span className={cls("v", c)}>{v}</span>
-      <span className="s">{s}</span>
-    </div>
+    <Drawing height={rows.length * H + 34} label={rows.map((r) => `${r.name}, ${r.n}: ${shown.includes(r) ? r2(r.mean) : "–"}, ${say(r)}`).join(". ")}>
+      {({ w }) => {
+        const narrow = w < 640;
+        const [x0, x1] = [narrow ? 92 : 190, w - (narrow ? 8 : 270)];
+        const X = scale(-reach, reach, x0, x1);
+        const bottom = rows.length * H + 6;
+        return (
+          <>
+            {ticks(-reach, reach, step).map((v) => (
+              <g key={v}>
+                <Line x1={X(v)} x2={X(v)} y1={0} y2={bottom} kind={v === 0 ? "centre" : "hair"} className={v === 0 ? undefined : "dw-grid"} />
+                <Text x={X(v)} y={bottom + 14} anchor="middle" tone="dim">{v === 0 ? "0" : signed(v, Math.max(1, decimals(step)))}</Text>
+              </g>
+            ))}
+            {rows.map((r, i) => {
+              const y = i * H + 22;
+              const on = shown.includes(r);
+              return (
+                <g key={r.name}>
+                  <Text x={0} y={narrow ? y - 8 : y} tone="ink">{r.name}</Text>
+                  <Text x={narrow ? 0 : 184} y={narrow ? y + 8 : y} anchor={narrow ? "start" : "end"} tone="dim">{String(r.n)}</Text>
+                  {on && r.ci && <Span x0={x0} x1={x1} y={y} h={16} min={-reach} max={reach} lo={r.ci[0]} hi={r.ci[1]} marks={[{ v: r.mean, kind: "value" }]} />}
+                  {on && !r.ci && <Line x1={X(r.mean)} x2={X(r.mean)} y1={y - 12} y2={y + 12} kind="trade" />}
+                  {!narrow && <Text x={x1 + 22} y={y} size={16} tone="ink">{on ? r2(r.mean) : "–"}</Text>}
+                  {!narrow && <Text x={x1 + 92} y={y} tone="dim">{say(r)}</Text>}
+                </g>
+              );
+            })}
+            <Line x1={x0} x2={x1} y1={bottom} y2={bottom} />
+          </>
+        );
+      }}
+    </Drawing>
   );
 }
 
 function Dom({ sc, edge }: { sc: Score; edge: Props["edge"] }) {
   const v = VERDICT[sc.verdict];
+  const rows = [
+    { name: "Your no", n: sc.no.n, mean: sc.no.mean, ci: sc.no.ci },
+    { name: "Your yes", n: sc.yes.n, mean: sc.yes.mean, ci: sc.yes.ci },
+    { name: "The model", n: edge.n, mean: edge.mean, ci: [edge.lo, edge.hi] as [number, number], model: true },
+  ];
   return (
-    <section className="bl-dom">
-      <h2>HVAD ER DIT NEJ VÆRD? · {sc.n} SIGNALER I ALT</h2>
-      <div className={cls("bl-verdict", sc.verdict)}>
-        <b>{v.tag}</b>
-        <p>{v.text}</p>
-        <p className="rule">{v.rule}</p>
-      </div>
-      <div className="bl-cells">
-        <Cell k="MODSAGDE DIG SELV" v={`${sc.clash} af ${sc.n}`} s={`ved gæt ca. ${num(sc.clashByChance, 1)}`} />
-        <Cell k="TAG PÅ KØB / SÆLG" v={`${sc.buyYes} / ${sc.sellYes}`} s={sc.lean ? `samme kurver: du foretrækker ${sc.buyYes > sc.sellYes ? "køb" : "salg"}` : sc.buyYes === sc.sellYes ? "ingen forskel" : "forskellen kan være tilfældig"} />
-        <RCell k="DIT NEJ" g={sc.no} />
-        <RCell k="DIT JA" g={sc.yes} />
-      </div>
-      <p className="bl-note">
-        R er modellens gennemsnit pr. signal efter omkostninger, kun for kurver, der vendte rigtigt. Intervallet er ca. 95 %, og handler, der var åbne samtidig, tæller som én. {sc.live > 0 && `${sc.live} svar blev givet, før udfaldet fandtes; ${sc.liveClosed} af dem er afgjort. `}
-        At være konsekvent er ikke det samme som at have ret. Modellens egen kant er heller ikke bevist: {r2(edge.mean)} pr. handel, interval {r2(edge.lo)} til {r2(edge.hi)} (låst måling, {edge.n} handler uden for træningsdata).
-      </p>
-    </section>
+    <div className="grid">
+      <Area title="What is your no worth?" aside={`${sc.n} signals in total`} className="col-5">
+        <div className="dom">
+          <b>{v.tag}</b>
+          <p>{v.text}</p>
+          <p>{v.rule}</p>
+        </div>
+        <div className="tal-row">
+          <Tal k="Contradicted yourself" v={`${sc.clash} of ${sc.n}`} s={`by guessing about ${num(sc.clashByChance, 1)}`} />
+          <Tal k="Taken as buy and as sell" v={`${sc.buyYes} and ${sc.sellYes}`} s={sc.lean ? `same charts: you prefer to ${sc.buyYes > sc.sellYes ? "buy" : "sell"}` : sc.buyYes === sc.sellYes ? "no difference" : "the difference can be chance"} />
+        </div>
+      </Area>
+      <Area title="Average per trade in R" aside="the grey bar is the uncertain range" className="col-7">
+        <Spans rows={rows} />
+        {/* På en smal skærm er der ikke plads til spændet i tegningen */}
+        <ul className="bt-spans">
+          {rows.map((r) => {
+            const few = !("model" in r) && r.n < MIN_GROUP;
+            return (
+              <li key={r.name}>
+                {r.name}: <b>{few ? "–" : r2(r.mean)}</b> {few ? `shown at ${MIN_GROUP} settled` : r.ci ? `(${r2(r.ci[0])} to ${r2(r.ci[1])})` : "too few periods for an interval"}
+              </li>
+            );
+          })}
+        </ul>
+        <p className="note">
+          Your no and your yes are the model&apos;s average per signal after costs, only for charts shown the right way up. The interval is about 95%, and trades that were open at the same time count as one. {sc.live > 0 && `${sc.live} ${sc.live === 1 ? "answer was" : "answers were"} given before the outcome existed; settled so far: ${sc.liveClosed}. `}
+          Being consistent is not the same as being right. The model&apos;s own edge is not proven either: {r2(edge.mean)} per trade, interval {r2(edge.lo)} to {r2(edge.hi)} (locked measurement, {edge.n} trades outside the training data).
+        </p>
+      </Area>
+    </div>
   );
 }
 
@@ -123,6 +166,8 @@ function Play({ deck, i, setups, onAnswer }: { deck: Card[]; i: number; setups: 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || dialogOpen()) return;
+      // Pilene flytter markøren, når man skriver, fx i kommandolinjen
+      if (e.target instanceof Element && e.target.closest("input, textarea, select, [contenteditable]")) return;
       if (e.key === "ArrowLeft") answer(false, e.timeStamp);
       else if (e.key === "ArrowRight") answer(true, e.timeStamp);
       else return;
@@ -136,28 +181,24 @@ function Play({ deck, i, setups, onAnswer }: { deck: Card[]; i: number; setups: 
   const q = setups.get(card.id)!.q;
   const side = card.mirror ? -q.side : q.side;
   return (
-    <section className="bl-play">
-      <div className="bl-prog">
-        <span aria-live="polite">
-          KORT {i + 1} / {deck.length}
-        </span>
-        <span className="ob-segs" aria-hidden>
-          {deck.map((_, k) => (
-            <i key={k} className={cls(k <= i && "on")} />
-          ))}
+    <section className="bt-play">
+      <div className="bt-ask">
+        <b>
+          <Side side={side} size={14} label={false} /> The model says {side > 0 ? "buy" : "sell"}
+        </b>
+        <span>{side > 0 ? "Up trend. The price has fallen below its average." : "Down trend. The price has risen above its average."}</span>
+        <span className="bt-no" aria-live="polite">
+          Card {i + 1} of {deck.length}
         </span>
       </div>
-      <div className="bl-ask">
-        <b className={side > 0 ? "mv-up" : "mv-dn"}>MODELLEN SIGER {side > 0 ? "KØB" : "SÆLG"}</b>
-        <span>{side > 0 ? "Optrend. Kursen er faldet under sit snit." : "Nedtrend. Kursen er steget over sit snit."}</span>
-      </div>
+      <progress className="bt-prog" max={deck.length} value={i + 1} aria-hidden />
       <BlindChart key={i} q={q} f={card.mirror ? -1 : 1} />
-      <div className="bl-ans">
+      <div className="bt-ans">
         <button type="button" onClick={(e) => answer(false, e.timeStamp)}>
-          <kbd>←</kbd> SPRING OVER
+          <kbd>←</kbd> Skip
         </button>
         <button type="button" onClick={(e) => answer(true, e.timeStamp)}>
-          TAG HANDLEN <kbd>→</kbd>
+          Take the trade <kbd>→</kbd>
         </button>
       </div>
     </section>
@@ -172,7 +213,7 @@ function Report({ deck, round, setups }: { deck: Card[]; round: Answer[]; setups
   const top = useRef<HTMLHeadingElement>(null);
   const rev = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    window.scrollTo(0, 0);
+    scrollSheetTop();
     top.current?.focus({ preventScroll: true });
   }, []);
   const at = live ? deck.flatMap((c, i) => (c.id === live.id ? [i + 1] : [])) : [];
@@ -182,45 +223,53 @@ function Report({ deck, round, setups }: { deck: Card[]; round: Answer[]; setups
   };
   return (
     <>
-      <section className="bl-head">
-        <h1 ref={top} tabIndex={-1}>
-          <span>Du så ikke {deck.length} kort.</span> <span>Du så {round.length}.</span>
-        </h1>
-        <p>Hvert signal kom to gange, den ene gang på hovedet. Samme kurve og samme stop.</p>
-        <p className="big">{clash.length ? `Du modsagde dig selv på ${clash.length} af ${round.length}.` : `Du svarede det samme begge gange på alle ${round.length}.`}</p>
+      <section className="bt-head">
+        <h2 ref={top} tabIndex={-1}>
+          You did not see {deck.length} cards. You saw {round.length}.
+        </h2>
+        <p>
+          Each signal came twice, one of them upside down. Same chart and same stop.{" "}
+          <strong>{clash.length ? `You contradicted yourself on ${clash.length} of ${round.length}.` : `You gave the same answer both times on all ${round.length}.`}</strong>
+        </p>
       </section>
       {live && (
-        <section className="bl-live">
+        <section className="bt-live">
           <h2>
-            KORT {at[0]} OG {at[1]} VAR IKKE HISTORIE
+            Cards {at[0]} and {at[1]} were not history
           </h2>
           <p>
-            Det er signalet fra {day(live.id.slice(7))}: <b className={live.side > 0 ? "mv-up" : "mv-dn"}>{live.side > 0 ? "KØB" : "SÆLG"} {live.id.slice(0, 6)}</b>. Uden navnet svarede du{" "}
-            <b>{live.real ? "TAG" : "SPRING OVER"}</b>, og på hovedet <b>{live.mirror ? "TAG" : "SPRING OVER"}</b>.
+            This is the signal from {day(live.id.slice(7))}:{" "}
+            <b>
+              {live.side > 0 ? "Buy" : "Sell"} {live.id.slice(0, 6)}
+            </b>
+            . Without the name you answered <b>{live.real ? "Take the trade" : "Skip"}</b>, and upside down <b>{live.mirror ? "Take the trade" : "Skip"}</b>.
           </p>
           <p className="dim">
-            {live.r === null ? "Ingen kender udfaldet endnu. Svaret får sit resultat, når modellen har lukket handlen." : `Modellen har lukket handlen: ${r2(live.r)}.`} Det er en måling, ikke et råd. Signalet gælder uændret, uanset hvad du svarede.
+            {live.r === null ? "Nobody knows the outcome yet. The answer gets its result when the model has closed the trade." : `The model has closed the trade: ${r2(live.r)}.`} This is a measurement, not advice. The signal stands unchanged, whatever you answered.
           </p>
-          <Link className="btn" href="/">
-            SE SIGNALET
+          <Link className="btn pri" href="/">
+            See the signal
           </Link>
         </section>
       )}
-      <div className="bl-cols">
-        <div ref={rev} className="bl-revbox">
+      <div className="grid">
+        <div ref={rev} className="col-8 bt-revbox">
           <Reveal key={sel} s={setups.get(sel)!} a={cur} />
         </div>
-        <ul className="bl-list" aria-label="Rundens signaler">
-          {round.map((a) => (
-            <li key={a.id}>
-              <button type="button" className={cls(a.id === sel && "on")} aria-pressed={a.id === sel} onClick={() => pick(a.id)}>
-                <b>{a.id.slice(0, 6)}</b>
-                <span>{a.real === a.mirror ? `${a.real ? "TAG" : "NEJ"} begge gange` : "MODSAGT"}</span>
-                <span className={cls("r", a.r === null ? "dim" : rTone(a.r))}>{a.r === null ? "åben" : r2(a.r)}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        <Area title="Signals in this round" className="col-4" flush>
+          <ul className="bt-list">
+            {round.map((a) => (
+              <li key={a.id}>
+                <button type="button" className={cls(a.id === sel && "on")} aria-pressed={a.id === sel} onClick={() => pick(a.id)}>
+                  <Side side={a.side} />
+                  <b>{a.id.slice(0, 6)}</b>
+                  <span>{a.real === a.mirror ? `${a.real ? "Take" : "Skip"} both times` : "Contradicted"}</span>
+                  <span className={cls("r", a.r === null ? "dim" : rTone(a.r))}>{a.r === null ? "open" : r2(a.r)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Area>
       </div>
     </>
   );
@@ -252,7 +301,7 @@ export default function BlindTerminal({ setups, model, lastDay, edge, test }: Pr
     const t = Date.now();
     setWipe(false);
     keep({ t, deck: buildDeck(setups, seen, t), taken: [] });
-    window.scrollTo(0, 0);
+    scrollSheetTop();
   };
   const onAnswer = useCallback(
     (yes: boolean) => {
@@ -271,17 +320,17 @@ export default function BlindTerminal({ setups, model, lastDay, edge, test }: Pr
   }, [cur, playing, answers, setups]);
 
   const actions = (
-    <div className="bl-actions">
+    <div className="tools bt-act">
       {next > 0 ? (
-        <button type="button" className="btn bl-go" onClick={start}>
-          {answers.length ? "NY RUNDE" : "START"}
+        <button type="button" className="btn pri" onClick={start}>
+          {answers.length ? "New round" : "Start"}
         </button>
       ) : (
-        <p>{setups.length < 3 ? "Der er ikke nok signaler i data til en runde." : "Du har svaret på næsten alle signaler i data. Nye kommer, når modellen giver dem."}</p>
+        <p>{setups.length < 3 ? "There are not enough signals in the data for a round." : "You have answered almost every signal in the data. New ones come when the model gives them."}</p>
       )}
       {answers.length > 0 && !wipe && (
         <button type="button" className="btn" onClick={() => setWipe(true)}>
-          SLET SVAR
+          Delete answers
         </button>
       )}
       {wipe && (
@@ -295,10 +344,10 @@ export default function BlindTerminal({ setups, model, lastDay, edge, test }: Pr
               setWipe(false);
             }}
           >
-            JA, SLET ALLE {answers.length}
+            Yes, delete all {answers.length}
           </button>
           <button type="button" className="btn" onClick={() => setWipe(false)}>
-            FORTRYD
+            Cancel
           </button>
         </>
       )}
@@ -306,41 +355,25 @@ export default function BlindTerminal({ setups, model, lastDay, edge, test }: Pr
   );
 
   return (
-    <div className="term fx2 p2">
-      <header className="topbar">
-        <div className="brand">
-          <div className="brand-badge">QS</div>
-          <div>
-            <div className="brand-name">FTMO-QS · BLIND</div>
-            <div className="brand-sub">UDEN NAVN OG DATO</div>
-          </div>
-        </div>
-        <ScreenTabs active="blind" />
-      </header>
-      <main className={cls("bl", playing && "playing")}>
-        {test && (
-          <p className="bl-test">
-            <span className="ob-origin sim">TESTDATA</span> Kurserne er ikke fra driften og kan være opdigtede.
-          </p>
-        )}
-        {playing && <Play deck={cur.deck} i={cur.taken.length} setups={byId} onAnswer={onAnswer} />}
-        {cur && round && <Report key={cur.t} deck={cur.deck} round={round} setups={byId} />}
-        {!playing && !round && (
-          <section className="bl-head">
-            <h1>Er dit nej noget værd?</h1>
-            <p>Du får modellens signaler uden navn, dato og kurs. Du ser kun det, modellen kunne se den dag. Svar som på kontoen: tag handlen, eller spring den over.</p>
-            {next > 0 && <p>En runde er {2 * next} kort. Resten får du at vide bagefter.</p>}
-            <p>Det er en øvelse. Dagens signaler står som altid på FX-terminalen.</p>
-          </section>
-        )}
-        {!playing && answers.length > 0 && <Dom sc={sc} edge={edge} />}
-        {!playing && actions}
-        {!playing && (
-          <p className="bl-note">
-            {left} af {setups.length} signaler er ikke vist endnu{lastDay && ` · data til og med ${day(lastDay)}`}. Svarene gemmes kun i denne browser.
-          </p>
-        )}
-      </main>
-    </div>
+    <Sheet page="blind" title="Blind Test" sub="The model's signals without name and date" tag={test ? "Test data" : undefined} keys={!playing}>
+      {test && <p className="note bt-test">The prices are not from the live system and may be invented.</p>}
+      {playing && <Play deck={cur.deck} i={cur.taken.length} setups={byId} onAnswer={onAnswer} />}
+      {cur && round && <Report key={cur.t} deck={cur.deck} round={round} setups={byId} />}
+      {!playing && !round && (
+        <section className="bt-intro">
+          <h2>Is your no worth anything?</h2>
+          <p>You get the model&apos;s signals without name, date and price. You see only what the model could see that day. Answer as you would on the account: take the trade, or skip it.</p>
+          {next > 0 && <p>A round is {2 * next} cards. The rest is explained afterwards.</p>}
+          <p>This is an exercise. Today&apos;s signals are on the Terminal sheet as always.</p>
+        </section>
+      )}
+      {!playing && actions}
+      {!playing && answers.length > 0 && <Dom sc={sc} edge={edge} />}
+      {!playing && (
+        <p className="note foot">
+          {left} of {setups.length} signals have not been shown yet{lastDay && `, data up to and including ${day(lastDay)}`}. The answers are saved only in this browser.
+        </p>
+      )}
+    </Sheet>
   );
 }

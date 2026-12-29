@@ -27,6 +27,7 @@ struct Page<Content: View>: View {
                 VStack(alignment: .leading, spacing: 0) { content(g.size) }
                     .padding(.bottom, 32)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .overlayScroller()
             }
             // Dommens store ord må ikke skinne igennem kontoens navn, og tal må ikke skinne igennem linjerne nederst
             #if os(iOS)
@@ -45,11 +46,35 @@ struct Page<Content: View>: View {
 }
 
 private struct Inset: ViewModifier {
-    @Environment(\.qsRoom) private var room
-    func body(content: Content) -> some View { content.padding(.horizontal, room == .narrow ? 16 : 24).frame(maxWidth: .infinity, alignment: .leading) }
+    @Environment(\.sheet) private var sheet
+    func body(content: Content) -> some View { content.padding(.horizontal, sheet.pad).frame(maxWidth: .infinity, alignment: .leading) }
 }
 
+#if os(macOS)
+/// Rullebjælken ligger oven på arket. Med den gamle slags, som en mus giver, stopper linjerne 16 punkter før arkets kant.
+private struct OverlayScroller: NSViewRepresentable {
+    final class Probe: NSView {
+        override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); fix(); NotificationCenter.default.addObserver(self, selector: #selector(again), name: NSScroller.preferredScrollerStyleDidChangeNotification, object: nil) }
+        override func viewWillMove(toWindow w: NSWindow?) { super.viewWillMove(toWindow: w); if w == nil { NotificationCenter.default.removeObserver(self) } }
+        // AppKit sætter selv stilen, når indstillingen skifter, så den rettes bagefter
+        @objc private func again() { DispatchQueue.main.async { [weak self] in self?.fix() } }
+        func fix() { if let s = enclosingScrollView, s.scrollerStyle != .overlay { s.scrollerStyle = .overlay } }
+    }
+    func makeNSView(context: Context) -> Probe { Probe() }
+    func updateNSView(_ v: Probe, context: Context) { v.fix() }
+}
+#endif
+
 extension View {
+    /// Sættes på indholdet i en ScrollView, ikke på den selv
+    @ViewBuilder func overlayScroller() -> some View {
+        #if os(macOS)
+        background(OverlayScroller().accessibilityHidden(true))
+        #else
+        self
+        #endif
+    }
+
     /// Melder højden, så noget andet kan få resten af skærmen
     func qsHeight(_ tell: @escaping (CGFloat) -> Void) -> some View {
         background(GeometryReader { g in Color.clear.onAppear { tell(g.size.height) }.onChange(of: g.size.height) { _, h in tell(h) } })
@@ -58,7 +83,8 @@ extension View {
 }
 
 struct Hairline: View {
-    var body: some View { Rectangle().fill(QS.rule).frame(height: 1).accessibilityHidden(true) }
+    var vertical = false
+    var body: some View { Rectangle().fill(QS.rule).frame(width: vertical ? 1 : nil, height: vertical ? nil : 1).accessibilityHidden(true) }
 }
 
 // MARK: Tryk
@@ -70,41 +96,40 @@ struct PressStyle: ButtonStyle {
         configuration.label
             .contentShape(Rectangle())
             .opacity(!enabled ? 0.45 : configuration.isPressed ? 0.6 : 1)
-            .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+            .animation(.qs(0.12), value: configuration.isPressed)
     }
 }
 
-/// Skærmens ene handling: lys flade med sort tekst, ordet og flyet
+#if os(iOS)
+private let goHeight: CGFloat = 48, edgeHeight: CGFloat = 34
+#else
+private let goHeight: CGFloat = 38, edgeHeight: CGFloat = 28
+#endif
+
+/// Skærmens ene handling: hvid flade med sort tekst
 struct GoStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
-    func makeBody(configuration: Configuration) -> some View {
-        let ink = enabled ? QS.bg : QS.dim
-        HStack(spacing: 16) {
-            configuration.label.qsText(16, .bold)
-            Spacer(minLength: 0)
-            AircraftMark().fill(ink).frame(width: 28, height: 16).offset(x: configuration.isPressed ? 4 : 0).accessibilityHidden(true)
-        }
-        .foregroundStyle(ink)
-        .padding(.horizontal, 16)
-        .frame(minHeight: 48)
-        .background(enabled ? QS.bone : QS.raised, in: .rect(cornerRadius: QS.corner))
-        .contentShape(Rectangle())
-        .opacity(configuration.isPressed ? 0.8 : 1)
-        .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
-    }
+    func makeBody(configuration: Configuration) -> some View { Hovering { over in
+        configuration.label.qsText(16, .semibold)
+            .foregroundStyle(enabled ? QS.bg : QS.dim)
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity, minHeight: goHeight, alignment: .leading)
+            .background(!enabled ? QS.raised : configuration.isPressed || over ? QS.text : QS.bone)
+            .contentShape(Rectangle())
+    } }
 }
 
 /// En knap ved siden af indholdet: kant og tekst
 struct EdgeStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.qsText(13, .semibold).foregroundStyle(enabled ? QS.bone : QS.dim)
+    func makeBody(configuration: Configuration) -> some View { Hovering { over in
+        configuration.label.qsText(13).foregroundStyle(enabled ? QS.bone : QS.dim)
             .padding(.horizontal, 12)
-            .frame(minHeight: 32)
-            .background(configuration.isPressed ? QS.raised : QS.base, in: .rect(cornerRadius: QS.corner))
-            .overlay { RoundedRectangle(cornerRadius: QS.corner).strokeBorder(QS.edge) }
+            .frame(minHeight: edgeHeight)
+            .background(configuration.isPressed ? QS.raised : over && enabled ? QS.base : QS.bg)
+            .overlay { Rectangle().strokeBorder(enabled ? QS.edge : QS.rule) }
             .touchTarget()
-    }
+    } }
 }
 
 extension View {
@@ -118,40 +143,40 @@ extension View {
     }
 }
 
-/// Et valg mellem få ord, i én ramme. Det valgte er løftet og har en lys streg under sig.
+/// Et valg mellem få ord. Rolig tekst; det valgte er blæk med en hvid streg under sig.
 struct Choice<Value: Hashable>: View {
     let name: String
     let options: [(value: Value, title: String)]
     let chosen: Value?
     let pick: (Value) -> Void
     #if os(iOS)
-    private let tall: CGFloat = 44, air: CGFloat = 5
+    private let tall: CGFloat = 44
     #else
-    private let tall: CGFloat = 28, air: CGFloat = 0
+    private let tall: CGFloat = 28
     #endif
 
     var body: some View {
         HStack(spacing: 0) {
             ForEach(options, id: \.value) { o in
-                let on = o.value == chosen
-                Button { pick(o.value) } label: {
-                    Text(o.title).qsText(13, .semibold)
-                        .foregroundStyle(on ? QS.bone : QS.dim)
-                        .fixedSize()
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: tall)
-                        .background { if on { QS.raised.overlay(alignment: .bottom) { QS.bone.frame(height: 2) }.padding(.vertical, air) } }
-                }
-                .buttonStyle(PressStyle())
-                .accessibilityAddTraits(on ? .isSelected : [])
+                Button { pick(o.value) } label: { Text(o.title).qsText(13).fixedSize().padding(.horizontal, 10).frame(minHeight: tall) }
+                    .buttonStyle(ChoiceStyle(on: o.value == chosen))
+                    .accessibilityAddTraits(o.value == chosen ? .isSelected : [])
             }
         }
-        .background { QS.base.padding(.vertical, air) }
-        .overlay { RoundedRectangle(cornerRadius: QS.corner).strokeBorder(QS.rule).padding(.vertical, air).allowsHitTesting(false) }
-        .clipShape(.rect(cornerRadius: QS.corner))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(name)
     }
+}
+
+struct ChoiceStyle: ButtonStyle {
+    let on: Bool
+    func makeBody(configuration: Configuration) -> some View { Hovering { over in
+        configuration.label
+            .foregroundStyle(on || over ? QS.bone : QS.dim)
+            .background(configuration.isPressed ? QS.raised : over && !on ? QS.base : .clear)
+            .overlay(alignment: .bottom) { (on ? QS.bone : QS.rule).frame(height: on ? 2 : 1) }
+            .contentShape(.rect)
+    } }
 }
 
 // MARK: Tilstande
@@ -160,12 +185,11 @@ struct Choice<Value: Hashable>: View {
 struct Missing: View {
     let title: String
     let text: String
-    var isError = false
-    init<T>(_ title: String, _ section: Section<T>) { self.title = title; text = section.text ?? ""; isError = section.isError }
+    init<T>(_ title: String, _ section: Section<T>) { self.title = title; text = section.text ?? "" }
 
     var body: some View {
-        Text("\(Text("\(title).").foregroundStyle(isError ? QS.amber : QS.bone)) \(Text(text).foregroundStyle(QS.dim))")
-            .qsText(15, .medium)
+        Text("\(Text("\(title).").foregroundStyle(QS.bone)) \(Text(text).foregroundStyle(QS.text))")
+            .qsText(13)
             .fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -198,7 +222,7 @@ struct NoData: View {
                 ProgressView().controlSize(.small)
                 Text("Loading numbers from the server").qsText(17, .medium)
             }
-            .padding(.top, 40)
+            .padding(.top, 24)
             .qsInset()
         } else {
             VerdictView(verdict: Verdict(word: "Check", sentence: notice ?? "No numbers have been loaded yet.", urgent: true), width: width)
@@ -215,8 +239,8 @@ struct PageNote<Action: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title).qsText(20, .semibold).foregroundStyle(QS.bone)
-            Text(text).qsText(16).foregroundStyle(QS.dim)
+            Text(title).qsText(22).foregroundStyle(QS.bone)
+            Text(text).qsText(13).foregroundStyle(QS.text)
             action
         }
         .padding(24)

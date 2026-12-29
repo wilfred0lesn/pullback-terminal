@@ -1,5 +1,6 @@
 // F2 pass-følsomhed, F3 Kelly-reference, F4 vol-kontekst pr. FX-par, F5 usikkerhed ved FX-statistik.
 // Rene funktioner, kun information: intet her ændrer signal, parametre eller sizing.
+import { signed, usd } from "../format";
 import { annVol, fitGarch, forecastVar, halfLife, simulateVolBands, volPercentile } from "./equity/garch";
 import { rng } from "./equity/math";
 import type { AnalysisPanel, StatRow } from "./equity/types";
@@ -84,10 +85,10 @@ export function rStatsCI(r: number[]): RStatsCI | null {
 /** Stat-rækker til BTST/PORT: hvert tal med sit 95 %-interval. */
 export function rStatsRows(s: RStatsCI): StatRow[] {
   return [
-    { label: "Handler", value: s.n, unit: "", digits: 0 },
+    { label: "Trades", value: s.n, unit: "", digits: 0 },
     { label: "E[R]", value: s.expR, unit: "", digits: 3, ci: s.expCI, se: s.expSe, hint: `t = ${s.t.toFixed(2)}` },
-    { label: "Win-rate", value: s.win * 100, unit: "%", digits: 1, ci: [s.winCI[0] * 100, s.winCI[1] * 100], hint: "Wilson-interval" },
-    { label: "Profit factor", value: s.pf, unit: "x", digits: 2, ...(s.pfCI ? { ci: s.pfCI } : {}), hint: "bootstrap-interval" },
+    { label: "Win rate", value: s.win * 100, unit: "%", digits: 1, ci: [s.winCI[0] * 100, s.winCI[1] * 100], hint: "Wilson interval" },
+    { label: "Profit factor", value: s.pf, unit: "x", digits: 2, ...(s.pfCI ? { ci: s.pfCI } : {}), hint: "bootstrap interval" },
   ];
 }
 
@@ -142,27 +143,27 @@ export function passSensitivityPanel(s: { points: SensPoint[]; ci: [number, numb
   const pc = (x: number) => +(x * 100).toFixed(1);
   return {
     id: "pass-sens",
-    title: "Pass-chance mod usikkerheden i edge",
+    title: "Chance to pass against the uncertainty in the edge",
     status: s.points.length ? "ok" : "insufficient",
     ...(s.points.length ? {} : { reason: "short-history" as const }),
     note:
-      `Samme CPPI-simulator som Monte Carlo-panelet, kørt for forskellige sande E[R] inden for (og lidt uden for) 95 %-intervallet for edge. ` +
-      `Horisont ${horizonYears.toFixed(1)} år. Afstanden mellem kurvens ender viser, hvor meget pass-chancen afhænger af noget, vi endnu ikke ved.`,
+      `The same CPPI simulator as the Monte Carlo panel, run for different true E[R] within (and slightly outside) the 95% interval for the edge. ` +
+      `Horizon ${horizonYears.toFixed(1)} years. The distance between the ends of the curve shows how much the chance to pass depends on something we do not know yet.`,
     views: [
       {
         kind: "stats",
         rows: [
-          { label: "P(pass) ved estimeret E[R]", value: pc(at(center)), unit: "%", digits: 0, hint: `E[R] ${center >= 0 ? "+" : ""}${center.toFixed(3)}R` },
-          { label: "P(pass) ved nedre 95 %-grænse", value: pc(at(s.ci[0])), unit: "%", digits: 0, hint: `${s.ci[0].toFixed(3)}R` },
-          { label: "P(pass) ved øvre 95 %-grænse", value: pc(at(s.ci[1])), unit: "%", digits: 0, hint: `${s.ci[1].toFixed(3)}R` },
+          { label: "P(pass) at the estimated E[R]", value: pc(at(center)), unit: "%", digits: 0, hint: `E[R] ${signed(center, 3)} R` },
+          { label: "P(pass) at the lower 95% limit", value: pc(at(s.ci[0])), unit: "%", digits: 0, hint: `${signed(s.ci[0], 3)} R` },
+          { label: "P(pass) at the upper 95% limit", value: pc(at(s.ci[1])), unit: "%", digits: 0, hint: `${signed(s.ci[1], 3)} R` },
         ],
       },
       {
         kind: "line",
-        d: s.points.map((p) => `${p.expR >= 0 ? "+" : ""}${p.expR.toFixed(3)}R`),
+        d: s.points.map((p) => `${signed(p.expR, 3)} R`),
         series: [
           { name: "P(pass) %", v: s.points.map((p) => pc(p.pPass)), color: "amber" },
-          { name: "P(død buffer) %", v: s.points.map((p) => pc(p.pDead)), color: "dim" },
+          { name: "P(dead buffer) %", v: s.points.map((p) => pc(p.pDead)), color: "dim" },
         ],
         unit: "%",
       },
@@ -212,8 +213,8 @@ export function kellyRef(r: number[], riskUsd: number, bufferUsd: number, accoun
 }
 
 export function kellyPanel(k: KellyRef | null): AnalysisPanel {
-  const base = { id: "kelly", title: "Kelly-reference (ikke sizing)" };
-  if (!k) return { ...base, status: "insufficient", reason: "short-history", note: "Kræver mindst 30 handler.", views: [] };
+  const base = { id: "kelly", title: "Kelly reference (not sizing)" };
+  if (!k) return { ...base, status: "insufficient", reason: "short-history", note: "Needs at least 30 trades.", views: [] };
   const pc = (x: number) => +(x * 100).toFixed(2);
   const curAcct = k.riskUsd / k.accountUsd;
   const curBuf = k.bufferUsd > 0 ? k.riskUsd / k.bufferUsd : NaN;
@@ -221,16 +222,16 @@ export function kellyPanel(k: KellyRef | null): AnalysisPanel {
     ...base,
     status: "ok",
     note:
-      "Kelly er den risiko pr. handel, der maksimerer LANGSIGTET VÆKST i kapitalen. Den maksimerer ikke chancen for at bestå en challenge (to barrierer: target og gulv), og den antager, at edge er kendt. " +
-      "Usikkerheden i edge gør intervallet bredt, og den nedre grænse er ofte 0. Vist mod to kapitalgrundlag: hele kontoen og bufferen over gulvet, som er det, der reelt kan tabes.",
+      "Kelly is the risk per trade that maximises the long-term growth of the capital. It does not maximise the chance to pass a challenge (two barriers: target and floor), and it assumes that the edge is known. " +
+      "The uncertainty in the edge makes the interval wide, and the lower limit is often 0. Shown against two capital bases: the whole account and the buffer above the floor, which is what can really be lost.",
     views: [
       {
         kind: "stats",
         rows: [
-          { label: "Kelly f* (andel pr. 1R)", value: pc(k.fStar), unit: "%", digits: 2, ...(k.ci ? { ci: [pc(k.ci[0]), pc(k.ci[1])] as [number, number] } : {}), hint: `≈ μ/σ² = ${pc(k.fApprox).toFixed(2)} %` },
-          { label: "Halv Kelly", value: pc(k.fStar / 2), unit: "%", digits: 2 },
-          { label: "Din risiko · af kontoen", value: pc(curAcct), unit: "%", digits: 2, tone: curAcct > k.fStar / 2 ? "amber" : null, hint: `$${k.riskUsd.toFixed(0)} af $${k.accountUsd.toFixed(0)}` },
-          { label: "Din risiko · af bufferen", value: Number.isFinite(curBuf) ? pc(curBuf) : null, unit: "%", digits: 1, tone: curBuf > k.fStar / 2 ? "amber" : null, hint: `$${k.riskUsd.toFixed(0)} af $${k.bufferUsd.toFixed(0)}` },
+          { label: "Kelly f* (share per 1 R)", value: pc(k.fStar), unit: "%", digits: 2, ...(k.ci ? { ci: [pc(k.ci[0]), pc(k.ci[1])] as [number, number] } : {}), hint: `≈ μ/σ² = ${pc(k.fApprox).toFixed(2)}%` },
+          { label: "Half Kelly", value: pc(k.fStar / 2), unit: "%", digits: 2 },
+          { label: "Your risk · of the account", value: pc(curAcct), unit: "%", digits: 2, tone: curAcct > k.fStar / 2 ? "amber" : null, hint: `${usd(k.riskUsd, 0)} of ${usd(k.accountUsd, 0)}` },
+          { label: "Your risk · of the buffer", value: Number.isFinite(curBuf) ? pc(curBuf) : null, unit: "%", digits: 1, tone: curBuf > k.fStar / 2 ? "amber" : null, hint: `${usd(k.riskUsd, 0)} of ${usd(k.bufferUsd, 0)}` },
         ],
       },
     ],
@@ -263,12 +264,12 @@ export function fxVolPanel(rows: (FxVolCtx | null)[], syms: string[]): AnalysisP
   const ok = rows.filter((x): x is FxVolCtx => x !== null);
   return {
     id: "fx-vol",
-    title: "Volatilitetskontekst (GARCH) pr. par",
+    title: "Volatility context (GARCH) by pair",
     status: ok.length ? "ok" : "insufficient",
     ...(ok.length ? {} : { reason: "no-convergence" as const }),
     note:
-      "Betinget volatilitet nu og prognose for de næste 21 dage (95 % af simulerede udfald) samt percentil mod de seneste 5 år. Kun information: vol-filtre blev testet og forkastet i runde 3, så dette påvirker ikke signaler." +
-      (ok.length < syms.length ? ` Intet brugbart fit for: ${syms.filter((s) => !ok.some((o) => o.sym === s)).join(", ")}.` : ""),
+      "Conditional volatility now and a forecast for the next 21 days (95% of simulated outcomes), with the percentile against the latest 5 years. Information only: vol filters were tested and rejected in round 3, so this does not affect signals." +
+      (ok.length < syms.length ? ` No usable fit for: ${syms.filter((s) => !ok.some((o) => o.sym === s)).join(", ")}.` : ""),
     views: [
       {
         kind: "stats",
@@ -279,7 +280,7 @@ export function fxVolPanel(rows: (FxVolCtx | null)[], syms: string[]): AnalysisP
           digits: 1,
           ci: [+(o.vol21Lo * 100).toFixed(2), +(o.vol21Hi * 100).toFixed(2)] as [number, number],
           tone: o.pctile > 0.9 ? ("amber" as const) : null,
-          hint: `nu ${(o.volNow * 100).toFixed(1)} % · percentil ${(o.pctile * 100).toFixed(0)}${o.halfLife ? ` · halvering ${o.halfLife.toFixed(0)} d` : ""}`,
+          hint: `now ${(o.volNow * 100).toFixed(1)}% · percentile ${(o.pctile * 100).toFixed(0)}${o.halfLife ? ` · half-life ${o.halfLife.toFixed(0)} d` : ""}`,
         })),
       },
     ],

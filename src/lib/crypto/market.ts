@@ -114,11 +114,11 @@ export interface Candle {
 /** Krakens OHLC-svar. Det sidste lys er ikke lukket og tages ikke med. */
 export function parseOhlc(json: unknown): Candle[] {
   const r = (json as { error?: string[]; result?: Record<string, unknown> } | null) ?? {};
-  if (r.error?.length || !r.result) throw new Error(r.error?.[0] ?? "tomt svar");
+  if (r.error?.length || !r.result) throw new Error(r.error?.[0] ?? "empty response");
   const rows = Object.entries(r.result).find(([k]) => k !== "last")?.[1];
-  if (!Array.isArray(rows)) throw new Error("ukendt svar");
+  if (!Array.isArray(rows)) throw new Error("unknown response");
   const out = (rows as unknown[][]).slice(0, -1).map((x) => ({ t: Number(x[0]) * 1000, h: Number(x[2]), l: Number(x[3]), c: Number(x[4]) }));
-  if (out.some((x) => !(x.c > 0) || !(x.t > 0))) throw new Error("ugyldige kurser");
+  if (out.some((x) => !(x.c > 0) || !(x.t > 0))) throw new Error("invalid prices");
   return out;
 }
 /** Lukkekurser pr. interval til og med det seneste lukkede; uden handel gælder forrige kurs */

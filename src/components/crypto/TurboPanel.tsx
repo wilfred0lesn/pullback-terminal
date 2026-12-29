@@ -1,16 +1,18 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { GEARS, TURBO, TURBOS, type Gear, type Shot, type TLine, type TurboInfo } from "@/lib/crypto/turbo";
-import { cls, signedUsd, usd } from "@/lib/format";
-import { Cell, Pick, still, useSize } from "../timeluck/bits";
+import { scale } from "@/lib/drawing";
+import { cls, num, px, signed, signedUsd, tone, usd } from "@/lib/format";
+import { Drawing, Hatch, Line } from "../drawing";
+import { Area, Pick, still, Tal } from "../timeluck/bits";
+import { Mini, Rules } from "./bits";
 import type { View } from "./useRunner";
 
 const SPAN = 45000;
-const bp = (x: number | null) => (x === null ? "–" : `${x < 0 ? "−" : "+"}${Math.abs(x).toFixed(1)} bp`);
-const tone = (x: number) => (Math.abs(x) < 0.005 ? undefined : x > 0 ? "tl-pass" : "tl-dead");
+const bp = (x: number | null) => (x === null ? "–" : `${signed(x, 1)} bp`);
 
-/** Hver bjælke er en handel: den vokser, mens den er åben, og får farve efter resultatet, når den lukker */
+/** Hver bjælke er en handel: den vokser, mens den er åben, og bliver fyldt eller skraveret efter resultatet, når den lukker */
 function Radar({ shots }: { shots: () => Shot[] }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -18,8 +20,7 @@ function Radar({ shots }: { shots: () => Shot[] }) {
     const g = c?.getContext("2d");
     if (!c || !g) return;
     const css = getComputedStyle(c);
-    const col = (n: string) => css.getPropertyValue(n).trim();
-    const [ink, mute, live, bad, line, amber, ice, off] = ["--ob-ink", "--ob-mute", "--ob-live", "--ob-bad", "--ob-line", "--ob-amber", "--ob-ice", "--ob-off"].map(col);
+    const [white, dim, line, edge, bg] = ["--white", "--dim", "--line", "--line-2", "--bg"].map((n) => css.getPropertyValue(n).trim());
     const slow = still();
     let raf = 0;
     let last = 0;
@@ -36,11 +37,11 @@ function Radar({ shots }: { shots: () => Shot[] }) {
       }
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, w, h);
-      g.font = `10px ${css.fontFamily}`;
+      g.font = `12px ${css.fontFamily}`;
       g.textBaseline = "middle";
       const now = Date.now();
-      const left = 78;
-      const right = w - 12;
+      const left = 92;
+      const right = w - 14;
       const row = h / TURBOS.length;
       const bar = (row - 14) / 3;
       const X = (t: number) => right - ((now - t) / SPAN) * (right - left);
@@ -48,14 +49,15 @@ function Radar({ shots }: { shots: () => Shot[] }) {
       g.lineWidth = 1;
       for (let s = Math.ceil((now - SPAN) / 5000) * 5000; s <= now; s += 5000) {
         g.beginPath();
-        g.moveTo(X(s), 0);
-        g.lineTo(X(s), h);
+        if (X(s) < left) continue;
+        g.moveTo(Math.round(X(s)) + 0.5, 0);
+        g.lineTo(Math.round(X(s)) + 0.5, h);
         g.stroke();
       }
       TURBOS.forEach((b, i) => {
-        g.fillStyle = ink;
-        g.fillText(b.name, 10, row * (i + 0.5));
-        g.fillStyle = off;
+        g.fillStyle = white;
+        g.fillText(b.name, 14, row * (i + 0.5));
+        g.fillStyle = line;
         if (i) g.fillRect(0, row * i, w, 1);
       });
       for (const s of shots()) {
@@ -64,110 +66,151 @@ function Radar({ shots }: { shots: () => Shot[] }) {
         const x0 = Math.max(left, X(s.t0));
         const x1 = Math.max(x0 + 2, X(end) - 1);
         const y = row * TURBOS.findIndex((b) => b.id === s.bot) + 7 + s.lane * bar;
-        const fresh = s.t1 !== null && now - s.t1 < 400;
-        g.fillStyle = s.t1 === null ? (s.side > 0 ? amber : ice) : fresh ? ink : s.pnl > 0 ? live : bad;
-        g.globalAlpha = s.t1 === null || fresh ? 1 : 0.35 + 0.5 * (1 - (now - end) / SPAN);
-        g.fillRect(x0, y, x1 - x0, bar - 2);
-        g.globalAlpha = 1;
-        const label = `${s.side > 0 ? "↑" : "↓"}${s.sym}${s.t1 === null ? "" : ` ${s.pnl < 0 ? "−" : "+"}${Math.abs(s.pnl).toFixed(0)}`}`;
-        if (bar >= 13 && x1 - x0 > g.measureText(label).width + 8) {
-          g.fillStyle = "#000";
-          g.fillText(label, x0 + 4, y + (bar - 2) / 2 + 0.5);
+        const open = s.t1 === null;
+        const [bw, bh] = [x1 - x0, bar - 2];
+        // Åben: hvid, fyldt når den satser på op, tom når den satser på ned. Lukket: grå ved gevinst, skraveret ved tab.
+        g.fillStyle = open ? (s.side > 0 ? white : bg) : s.pnl > 0 ? dim : bg;
+        g.fillRect(x0, y, bw, bh);
+        if (!open && s.pnl <= 0) {
+          g.save();
+          g.beginPath();
+          g.rect(x0, y, bw, bh);
+          g.clip();
+          g.strokeStyle = dim;
+          g.beginPath();
+          // Skråstregerne følger tiden, så de ikke flimrer, når bjælken glider
+          for (let x = x0 - bh; x < x1; x += 5) {
+            g.moveTo(x, y + bh);
+            g.lineTo(x + bh, y);
+          }
+          g.stroke();
+          g.restore();
+        }
+        g.strokeStyle = open ? white : dim;
+        g.strokeRect(x0 + 0.5, y + 0.5, Math.max(1, bw - 1), bh - 1);
+        const label = `${s.side > 0 ? "▲" : "▼"} ${s.sym}${open ? "" : ` ${signed(s.pnl, 0)}`}`;
+        const tw = g.measureText(label).width;
+        if (bar >= 13 && bw > tw + 10) {
+          const dark = open ? s.side > 0 : s.pnl > 0;
+          if (!dark) {
+            g.fillStyle = bg;
+            g.fillRect(x0 + 3, y + 1, tw + 4, bh - 2);
+          }
+          g.fillStyle = dark ? bg : white;
+          g.fillText(label, x0 + 5, y + bh / 2 + 0.5);
         }
       }
-      g.fillStyle = mute;
+      g.fillStyle = edge;
+      g.fillRect(left, 0, 1, h);
+      g.fillStyle = white;
       g.fillRect(right, 0, 1, h);
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
   }, [shots]);
   return (
-    <div className="cr-radar">
-      <canvas ref={ref} role="img" aria-label="Handler de seneste 45 sekunder for hver robot. Tallene står i kortene nedenfor." />
-    </div>
-  );
-}
-
-function Line({ l }: { l: TLine }) {
-  const [ref, w, h] = useSize();
-  const c = l.b.curve;
-  const hi = Math.max(TURBO.start * 1.1, ...c);
-  const Y = (v: number) => 3 + (1 - v / hi) * (h - 6);
-  return (
-    <div className="cr-curve" ref={ref}>
-      {w > 0 && (
-        <svg width={w} height={h} role="img" aria-label={`Kontoen nu: ${usd(l.eq, 0)}`}>
-          <line x1={0} x2={w} y1={Y(TURBO.start)} y2={Y(TURBO.start)} />
-          <path d={c.map((v, i) => `${i ? "L" : "M"}${((i / Math.max(1, c.length - 1)) * w).toFixed(1)},${Y(v).toFixed(1)}`).join("")} />
-        </svg>
-      )}
-    </div>
+    <canvas className="ct-radar" ref={ref} role="img" aria-label="Trades in the last 45 seconds for each robot. The numbers are in the table below." />
   );
 }
 
 function verdict(b: TurboInfo, l: TLine): string {
-  if (b.id === "terning") return "Målestok for rent held";
-  if (l.b.n < 300) return `${l.b.n} af 300 handler før dom`;
-  if ((l.net ?? 0) > 0) return (l.t ?? 0) >= 2.33 ? "Lovende, ikke bevist" : "Kan være held";
-  return (l.gross ?? 0) > 0 ? "Rammer lidt rigtigt, men gebyret er større" : "Rammer ikke bedre end tilfældigt";
+  if (b.id === "terning") return "Yardstick for pure luck";
+  if (l.b.n < 300) return `${l.b.n} of 300 trades before a verdict`;
+  if ((l.net ?? 0) > 0) return (l.t ?? 0) >= 2.33 ? "Promising, not proven" : "Could be luck";
+  return (l.gross ?? 0) > 0 ? "Slightly right, but the fee is larger" : "No better than chance";
 }
 
-function Card({ b, l }: { b: TurboInfo; l: TLine }) {
-  const top = Math.max(l.cost ?? 0, Math.abs(l.gross ?? 0), 1);
+/** Det, robotten rammer, mod det, handlen koster. Samme skala for alle, så rækkerne kan sammenlignes. */
+function Edge({ l, lo, hi }: { l: TLine; lo: number; hi: number }) {
   return (
-    <section className="cr-bot" aria-label={b.name}>
-      <header>
-        <b>{b.name}</b>
-        <em className={cls("v", tone(l.eq - TURBO.start))}>{usd(l.eq, 0)}</em>
-      </header>
-      <Line l={l} />
-      <div className="cr-edge">
-        <div><span>Rammer pr. handel</span><b>{bp(l.gross)}</b></div>
-        <i><u style={{ width: `${(100 * Math.abs(l.gross ?? 0)) / top}%`, background: (l.gross ?? 0) > 0 ? "var(--ob-live)" : "var(--ob-bad)" }} /></i>
-        <div><span>Koster pr. handel</span><b>{l.cost === null ? "–" : `${l.cost.toFixed(1)} bp`}</b></div>
-        <i><u style={{ width: `${(100 * (l.cost ?? 0)) / top}%`, background: "var(--ob-slate)" }} /></i>
-      </div>
-      <dl>
-        <div><dt>Handler · vundet</dt><dd>{l.b.n} · {l.b.n ? `${Math.round((100 * l.b.wins) / l.b.n)} %` : "–"}</dd></div>
-        <div><dt>Samlet resultat</dt><dd className={cls("v", tone(l.b.pnl))}>{signedUsd(l.b.pnl, 0)}</dd></div>
-        <div><dt>Brændt af · tvangslukket</dt><dd className={cls(l.b.busts + l.b.liqs > 0 && "cr-burn")}>{l.b.busts} · {l.b.liqs}</dd></div>
-      </dl>
-      <p className="cr-verdict">{verdict(b, l)}</p>
-      <details>
-        <summary>Sådan handler den</summary>
-        <p>{b.rule}</p>
-      </details>
-    </section>
+    <Drawing height={26} label={`Earns ${bp(l.gross)} per trade before costs, costs ${l.cost === null ? "–" : `${px(l.cost, 1)} bp`}`}>
+      {({ w }) => {
+        const X = scale(lo, hi, 4, w - 4);
+        const g = l.gross ?? 0;
+        return (
+          <>
+            <Line x1={X(0)} x2={X(0)} y1={0} y2={26} kind="centre" />
+            {g > 0 && <rect className="dw-gain" x={X(0)} y={7} width={X(g) - X(0)} height={12} />}
+            {g < 0 && <Hatch x={X(g)} y={7} w={X(0) - X(g)} h={12} gap={4} strong outline />}
+            {l.cost !== null && <Line x1={X(l.cost)} x2={X(l.cost)} y1={3} y2={23} kind="trade" />}
+          </>
+        );
+      }}
+    </Drawing>
   );
 }
 
-export function TurboPanel({ v, shots, setGear }: { v: View; shots: () => Shot[]; setGear: (g: Gear) => void }) {
+export function TurboPanel({ v, shots, setGear, coins }: { v: View; shots: () => Shot[]; setGear: (g: Gear) => void; coins: ReactNode }) {
   const sum = (f: (l: TLine) => number) => v.turbo.reduce((s, l) => s + f(l), 0);
   const n = sum((l) => l.b.n);
   const pnl = sum((l) => l.b.pnl);
   const at = TURBO.start * TURBO.stake * TURBO.slots * v.gear;
+  const bps = v.turbo.flatMap((l) => [l.gross ?? 0, l.cost ?? 0]);
+  const [lo, hi] = [Math.min(0, ...bps), Math.max(1, ...bps)];
+  const top = Math.max(TURBO.start * 1.1, ...v.turbo.flatMap((l) => l.b.curve));
   return (
     <>
-      <Pick<Gear> label="Gearing" value={v.gear} options={GEARS.map((g) => [g, `${g}X`])} onChange={setGear} />
-      <div className="bl-cells">
-        <Cell k="SAMLET RESULTAT" v={signedUsd(pnl, 0)} s="alle fem, inkl. brændte konti" c={tone(pnl)} />
-        <Cell k="HANDLER" v={String(n)} s={v.turboRan > 20000 ? `${(n / (v.turboRan / 60000)).toFixed(0)} i minuttet` : "åbnet og lukket"} />
-        <Cell k="OMSAT" v={usd(sum((l) => l.b.volume), 0)} s={`op til ${usd(at, 0)} i spil pr. robot`} />
-        <Cell k="BETALT I OMKOSTNINGER" v={usd(sum((l) => l.b.cost), 0)} s={`${sum((l) => l.b.busts)} konti brændt af`} />
+      <div className="grid">
+        <div className="col-12 tal-row ct-sum">
+          <Tal k="Total result" v={signedUsd(pnl, 0)} s="all five, incl. burned accounts" />
+          <Tal k="Trades" v={num(n, 0)} s={v.turboRan > 20000 ? `${px(n / (v.turboRan / 60000), 0)} a minute` : "opened and closed"} />
+          <Tal k="Turnover" v={usd(sum((l) => l.b.volume), 0)} s={`up to ${usd(at, 0)} in play per robot`} />
+          <Tal k="Paid in costs" v={usd(sum((l) => l.b.cost), 0)} s={`${sum((l) => l.b.busts)} accounts burned out`} />
+          <div className="tal">
+            <Pick<Gear> label="Leverage" value={v.gear} options={GEARS.map((g) => [g, `${g}x`])} onChange={setGear} />
+          </div>
+        </div>
+        <Area title="Trades live" aside="Last 45 seconds, now is at the right" className="col-12" flush>
+          <Radar shots={shots} />
+          <ul className="ct-key">
+            <li><i className="is-up" />Open, betting on up</li>
+            <li><i className="is-down" />Open, betting on down</li>
+            <li><i className="is-gain" />Closed with a profit</li>
+            <li><i className="is-loss" />Closed with a loss</li>
+          </ul>
+        </Area>
+        <Area title="The robots" aside="The bar is what a trade earns before costs. The thick line is what it costs. 1 bp is 0.01%." className="col-12 ct-list" flush>
+          <table className="tbl static ct-bots">
+            <thead>
+              <tr>
+                <th>Robot</th>
+                <th className="l">Account</th>
+                <th>Now</th>
+                <th>Earns</th>
+                <th className="l">Per trade</th>
+                <th>Costs</th>
+                <th>Trades / won</th>
+                <th>Total result</th>
+                <th>Burned out / liquidated</th>
+                <th className="l">Verdict</th>
+              </tr>
+            </thead>
+            <tbody>
+              {TURBOS.map((b) => {
+                const l = v.turbo.find((x) => x.id === b.id)!;
+                return (
+                  <tr key={b.id}>
+                    <td data-k="Robot"><b className="white">{b.name}</b></td>
+                    <td className="l ct-mini"><Mini values={l.b.curve} base={TURBO.start} lo={0} hi={top} label={`The account now: ${usd(l.eq, 0)}`} /></td>
+                    <td data-k="Account now"><b className={tone(l.eq - TURBO.start)}>{usd(l.eq, 0)}</b></td>
+                    <td data-k="Earns per trade">{bp(l.gross)}</td>
+                    <td className="l ct-edge"><Edge l={l} lo={lo} hi={hi} /></td>
+                    <td data-k="Costs per trade">{l.cost === null ? "–" : `${px(l.cost, 1)} bp`}</td>
+                    <td data-k="Trades / won">{num(l.b.n, 0)} / {l.b.n ? `${Math.round((100 * l.b.wins) / l.b.n)}%` : "–"}</td>
+                    <td data-k="Total result"><b className={tone(l.b.pnl)}>{signedUsd(l.b.pnl, 0)}</b></td>
+                    <td data-k="Burned out / liquidated" className={cls(l.b.busts + l.b.liqs > 0 && "white")}>{l.b.busts} / {l.b.liqs}</td>
+                    <td className="l ct-say" data-k="Verdict">{verdict(b, l)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <Rules items={TURBOS.map((b) => ({ name: b.name, rule: b.rule }))} />
+        </Area>
+        {coins}
       </div>
-      <Radar shots={shots} />
-      <div className="cr-legend">
-        <span><i style={{ background: "var(--ob-amber)" }} />Åben, satser på op ↑</span>
-        <span><i style={{ background: "var(--ob-ice)" }} />Åben, satser på ned ↓</span>
-        <span><i style={{ background: "var(--ob-live)" }} />Lukket med gevinst</span>
-        <span><i style={{ background: "var(--ob-bad)" }} />Lukket med tab</span>
-        <span>Seneste 45 sekunder, nu er til højre</span>
-      </div>
-      <div className="cr-tbots">
-        {TURBOS.map((b) => <Card key={b.id} b={b} l={v.turbo.find((l) => l.id === b.id)!} />)}
-      </div>
-      <p className="bl-note">
-        En robot tjener først, når den rammer mere, end handlen koster. 1 bp er 0,01 % af det handlede beløb, og de to tal afhænger ikke af gearingen. Gearing gør kun udsving og gebyrer større. Omkostningen er sat som ved gearet handel i Phantom: 0,095 % pr. side plus det rigtige spread på Hyperliquid, børsen bag Phantoms perps. Mønterne er BTC, ETH og SOL plus dem, der har rykket sig mest det seneste døgn. Hver mønt har børsens eget loft over gearing. Hver ordre handles {TURBO.delayMs} millisekunder efter beslutningen, hvilket er en antagelse. Renter på gearing og skat er ikke regnet med.
+      <p className="note foot">
+        A robot only makes money when it earns more than the trade costs. 1 bp is 0.01% of the amount traded, and the two numbers do not depend on the leverage. Leverage only makes swings and fees larger. The cost is set as for leveraged trading in Phantom: 0.095% per side plus the real spread on Hyperliquid, the exchange behind Phantom&apos;s perps. The coins are BTC, ETH and SOL plus those that have moved most in the last 24 hours. Each coin has the exchange&apos;s own cap on leverage. Each order is filled {TURBO.delayMs} milliseconds after the decision, which is an assumption. Interest on leverage and tax are not included.
       </p>
     </>
   );

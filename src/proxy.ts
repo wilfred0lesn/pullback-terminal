@@ -23,7 +23,7 @@ export async function proxy(req: NextRequest) {
     }
   }
   if (req.nextUrl.pathname.startsWith("/api/")) {
-    return NextResponse.json({ ok: false, error: "Ikke logget ind" }, { status: 401 });
+    return NextResponse.json({ ok: false, error: "Not signed in" }, { status: 401 });
   }
   return NextResponse.redirect(new URL("/login", req.url));
 }

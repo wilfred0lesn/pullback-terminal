@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { EmptyPlates } from "./EmptyPlates";
 
 const LI_MSG: Record<string, string> = {
-  ukendt: "Ingen bruger er knyttet til den LinkedIn-profil. Log ind med brugernavn, og tilknyt LinkedIn under PROFIL.",
-  fejl: "LinkedIn-login blev afbrudt. Prøv igen.",
-  findes: "LinkedIn-profilen har allerede en bruger. Log ind her.",
-  off: "LinkedIn-login er ikke sat op.",
+  ukendt: "No user is linked to that LinkedIn profile. Log in with your username, and link LinkedIn under Profile.",
+  fejl: "The LinkedIn login was cancelled. Try again.",
+  findes: "The LinkedIn profile already has a user. Log in here.",
+  off: "LinkedIn login is not set up.",
 };
 
 export default function LoginForm({ linkedin, li }: { linkedin: boolean; li: string | null }) {
@@ -39,13 +40,13 @@ export default function LoginForm({ linkedin, li }: { linkedin: boolean; li: str
       setErr(
         body?.error ??
           (res.status === 503
-            ? "Login er midlertidigt utilgængeligt. Prøv igen om lidt."
+            ? "Login is temporarily unavailable. Try again shortly."
             : res.status === 429
-              ? "For mange forsøg. Vent et øjeblik, og prøv igen."
-              : "Adgang nægtet"),
+              ? "Too many attempts. Wait a moment and try again."
+              : "Access denied"),
       );
     } catch {
-      setErr("Ingen forbindelse");
+      setErr("No connection");
     }
     setBusy(false);
   };
@@ -53,66 +54,49 @@ export default function LoginForm({ linkedin, li }: { linkedin: boolean; li: str
   const ready = code.length > 0 && (owner || username.trim().length > 0);
 
   return (
-    <div className="boot">
-      <div className="boot-box">
-        <div className="panel-h">
-          <span className="t">FTMO-QS TERMINAL</span>
-          <span className="m">{owner ? "EJER-LOGIN" : "LOG IND"}</span>
-        </div>
-        <div className="boot-b">
-          <div className="dim">Trend-pullback · CPPI · 20 FX-par · daglig</div>
-          <form className="auth-form" onSubmit={submit}>
-            {!owner && (
-              <input
-                id="login-user"
-                className="inp"
-                autoFocus
-                autoComplete="username"
-                autoCapitalize="none"
-                spellCheck={false}
-                aria-label="Brugernavn"
-                placeholder="BRUGERNAVN"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-              />
-            )}
-            <input
-              id="login-pass"
-              className="inp"
-              type="password"
-              autoComplete="current-password"
-              aria-label="Adgangskode"
-              placeholder={owner ? "TERMINALENS ADGANGSKODE" : "ADGANGSKODE"}
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-            />
-            <button className="btn pri" disabled={busy || !ready}>
-              {busy ? "TJEKKER…" : "LOG IND"}
-            </button>
-          </form>
-          {err && <div className="err">{err}</div>}
-          {linkedin && !owner && (
-            <a className="btn li-btn" href="/api/linkedin/start?mode=login">
-              <b>in</b> LOG IND MED LINKEDIN
-            </a>
+    <main className="lg">
+      <EmptyPlates />
+      <div className="lg-f">
+        <p>Pullback Terminal</p>
+        <h1>{owner ? "Log in as owner" : "Log in"}</h1>
+        <form onSubmit={submit}>
+          {!owner && (
+            <label>
+              Username
+              <input id="login-user" className="inp" autoFocus autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} />
+            </label>
           )}
-          <div className="auth-links">
-            <span>
-              Har du en invitation? <Link href="/register">Opret profil</Link>
-            </span>
-            <button
-              type="button"
-              className="linklike"
-              onClick={() => {
-                setOwner((o) => !o);
-                setErr(null);
-              }}
-            >
-              {owner ? "← Bruger-login" : "Ejer-login"}
-            </button>
-          </div>
-        </div>
+          <label>
+            {owner ? "The terminal's password" : "Password"}
+            <input id="login-pass" className="inp" type="password" autoComplete="current-password" value={code} onChange={(e) => setCode(e.target.value)} />
+          </label>
+          <button className="btn pri" disabled={busy || !ready}>
+            {busy ? "Checking…" : "Log in"}
+          </button>
+        </form>
+        <p className="lg-err" role="alert">
+          {err}
+        </p>
+        {linkedin && !owner && (
+          <a className="btn li-btn" href="/api/linkedin/start?mode=login">
+            <b>in</b> Log in with LinkedIn
+          </a>
+        )}
+        <p className="lg-links">
+          <span>
+            Do you have an invitation? <Link href="/register">Create profile</Link>
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setOwner((o) => !o);
+              setErr(null);
+            }}
+          >
+            {owner ? "Log in as user" : "Log in as owner"}
+          </button>
+        </p>
       </div>
-    </div>
+    </main>
   );
 }

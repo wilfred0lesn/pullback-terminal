@@ -1,128 +1,74 @@
 "use client";
 
-// Candlestick med strukturlag (zoner, BOS/CHOCH, pullback-niveau) oven på det eksisterende lightweight-charts.
-// Strukturen er kun visning og indgår ikke i C1.
+// Kurslys med zoner og strukturbrud i terminalens egen tegning. Strukturen er kun visning og indgår ikke i C1.
 
-import {
-  CandlestickSeries,
-  ColorType,
-  CrosshairMode,
-  LineStyle,
-  createChart,
-  type IPrimitivePaneRenderer,
-  type ISeriesPrimitive,
-  type SeriesAttachedParameter,
-  type Time,
-} from "lightweight-charts";
-import { useEffect, useMemo, useRef } from "react";
-import { monoFamily, tokenColor, withAlpha } from "@/components/charts";
-import { structure, type PairView, type Structure } from "@/lib/labui/model";
+import { useMemo, useState } from "react";
+import { chartGeo, months, type Ohlc } from "@/lib/drawing";
+import { day, px } from "@/lib/format";
+import { structure, type PairView } from "@/lib/labui/model";
+import { Candles, Crosshair, Drawing, Line, PriceScale, Text } from "../drawing";
 
-class StructureLayer implements ISeriesPrimitive<Time> {
-  private host: SeriesAttachedParameter<Time> | null = null;
-  constructor(
-    private st: Structure,
-    private days: string[],
-    private font: string,
-    private ink: string,
-    private grey: string,
-  ) {}
-  attached(p: SeriesAttachedParameter<Time>) {
-    this.host = p;
-  }
-  detached() {
-    this.host = null;
-  }
-  private draw(target: Parameters<IPrimitivePaneRenderer["draw"]>[0], zones: boolean) {
-    const h = this.host;
-    if (!h) return;
-    const X = (i: number) => h.chart.timeScale().timeToCoordinate(this.days[i] as Time);
-    const Y = (p: number) => h.series.priceToCoordinate(p);
-    target.useMediaCoordinateSpace(({ context: c, mediaSize }) => {
-      c.font = `10px ${this.font}`;
-      if (zones) {
-        for (const z of this.st.zones) {
-          const [x, a, b] = [X(z.from), Y(z.top), Y(z.bottom)];
-          if (a === null || b === null) continue;
-          const x0 = Math.max(0, x ?? 0);
-          c.fillStyle = withAlpha(this.grey, 0.2);
-          c.fillRect(x0, a, mediaSize.width - x0, Math.max(2, b - a));
-          c.fillStyle = withAlpha(this.ink, 0.6);
-          c.fillText(z.kind === "demand" ? "DEMAND" : "SUPPLY", x0 + 4, z.kind === "demand" ? b + 11 : a - 4);
-        }
-        return;
-      }
-      for (const l of this.st.lines) {
-        const [x0, x1, y] = [X(l.from), X(l.to), Y(l.price)];
-        if (x0 === null || x1 === null || y === null) continue;
-        c.strokeStyle = withAlpha(this.ink, 0.85);
-        c.lineWidth = 1;
-        c.setLineDash(l.kind === "CHOCH" ? [3, 3] : []);
-        c.beginPath();
-        c.moveTo(x0, Math.round(y) + 0.5);
-        c.lineTo(x1, Math.round(y) + 0.5);
-        c.stroke();
-        c.setLineDash([]);
-        c.fillStyle = this.ink;
-        c.fillText(l.kind, x0, l.dir > 0 ? y - 4 : y + 12);
-      }
-    });
-  }
-  paneViews() {
-    return [
-      { zOrder: () => "bottom" as const, renderer: () => ({ draw: (t: Parameters<IPrimitivePaneRenderer["draw"]>[0]) => this.draw(t, true) }) },
-      { zOrder: () => "top" as const, renderer: () => ({ draw: (t: Parameters<IPrimitivePaneRenderer["draw"]>[0]) => this.draw(t, false) }) },
-    ];
-  }
-}
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-export function StructureChart({ p, regimeThr, bars = 90 }: { p: PairView; regimeThr: number; bars?: number }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const st = useMemo(() => structure(p.s.chart), [p.s.chart]);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const T = (n: string, fb: string) => tokenColor(el, n, fb);
-    const [up, dn, line, dim, ink, grey] = [T("--ob-amber", "#d9944a"), T("--ob-ice", "#63b3d1"), T("--ob-line", "#1e2228"), T("--ob-mute", "#8a919c"), T("--ob-ink", "#e8eaed"), T("--ob-zone", "#9aa0a8")];
-    const { s } = p;
-    const chart = createChart(el, {
-      autoSize: true,
-      layout: { background: { type: ColorType.Solid, color: "#000000" }, textColor: dim, fontFamily: monoFamily(), fontSize: 10 },
-      grid: { vertLines: { visible: false }, horzLines: { color: withAlpha(line, 0.7) } },
-      rightPriceScale: { borderColor: line, scaleMargins: { top: 0.1, bottom: 0.1 } },
-      timeScale: { borderColor: line, rightOffset: 4 },
-      crosshair: {
-        mode: CrosshairMode.Normal,
-        vertLine: { color: dim, width: 1, style: LineStyle.Dotted, labelBackgroundColor: line },
-        horzLine: { color: dim, width: 1, style: LineStyle.Dotted, labelBackgroundColor: line },
-      },
-      // Lodret træk med fingeren skal rulle siden, ikke diagrammet
-      handleScroll: { vertTouchDrag: false, mouseWheel: false },
-      handleScale: { mouseWheel: false },
-      localization: { priceFormatter: (x: number) => x.toFixed(s.digits) },
-    });
-    const candles = chart.addSeries(CandlestickSeries, {
-      upColor: up,
-      downColor: dn,
-      borderVisible: false,
-      wickUpColor: up,
-      wickDownColor: dn,
-      priceFormat: { type: "price", precision: s.digits, minMove: 1 / 10 ** s.digits },
-      // Kurs-pillen på aksen: lys bund, sort tekst
-      priceLineColor: ink,
-      priceLineStyle: LineStyle.Dotted,
-    });
+export function StructureChart({ p, regimeThr, bars: show = 90 }: { p: PairView; regimeThr: number; bars?: number }) {
+  const { s } = p;
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const st = useMemo(() => structure(s.chart), [s.chart]);
+  const bars = useMemo(() => {
     const c = s.chart;
-    const data = c.d.map((d, i) => ({ time: d as Time, open: c.o[i], high: c.h[i], low: c.l[i], close: c.c[i] }));
-    if (s.live && s.live.day > c.d[c.d.length - 1]) data.push({ time: s.live.day as Time, open: s.live.o, high: s.live.h, low: s.live.l, close: s.live.c });
-    candles.setData(data);
-    candles.attachPrimitive(new StructureLayer(st, c.d, monoFamily(), ink, grey));
-    const trig = s.score === null ? null : s.score > regimeThr ? s.longTrig : s.score < -regimeThr ? s.shortTrig : null;
-    if (trig !== null) candles.createPriceLine({ price: trig, color: grey, lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: "PULLBACK" });
-    chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, data.length - bars), to: data.length + 3 });
-    return () => chart.remove();
-  }, [p, st, regimeThr, bars]);
-
-  return <div ref={ref} className="ob-chart" role="img" aria-label={`Candlestick for ${p.s.sym} med zoner og strukturbrud`} />;
+    const out: Ohlc[] = c.d.map((d, i) => ({ d, o: c.o[i], h: c.h[i], l: c.l[i], c: c.c[i] }));
+    if (s.live && s.live.day > c.d[c.d.length - 1]) out.push({ d: s.live.day, o: s.live.o, h: s.live.h, l: s.live.l, c: s.live.c });
+    return out;
+  }, [s]);
+  // Samme signalgrænse som motoren viser: kun når der er trend
+  const trig = s.score === null ? null : s.score > regimeThr ? s.longTrig : s.score < -regimeThr ? s.shortTrig : null;
+  return (
+    <div
+      className="ck-chart"
+      onPointerMove={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        setAt({ x: e.clientX - r.left, y: e.clientY - r.top });
+      }}
+      onPointerLeave={() => setAt(null)}
+    >
+      <Drawing label={`Candles for ${s.sym}, ${show} days. Price ${px(p.price, s.digits)}${trig === null ? "" : `, signal limit ${px(trig, s.digits)}`}.`}>
+        {({ w, h }) => {
+          const sw = w < 520 ? 74 : 150;
+          const geo = chartGeo({ bars, days: show, ahead: 4, levels: [trig], x0: 8, x1: w - sw, y0: 12, y1: h - 24 });
+          const { X, Y, x0, x1, y0, y1 } = geo;
+          const left = (i: number) => Math.max(x0, X(i));
+          const inside = (v: number) => Y(v) > y0 && Y(v) < y1;
+          const i = at ? geo.dayAt(at.x) : null;
+          return (
+            <>
+              <PriceScale geo={geo} w={sw} format={px} tags={[{ v: p.price, text: px(p.price, s.digits), name: "Now", now: true }, ...(trig === null ? [] : [{ v: trig, text: px(trig, s.digits), name: "Signal limit" }])]} />
+              {st.zones.map((z) => {
+                const [a, b] = [Math.max(y0, Y(z.top)), Math.min(y1, Y(z.bottom))];
+                if (b <= a) return null;
+                return (
+                  <g key={z.kind + z.from}>
+                    <rect className="dw-band" x={left(z.from)} y={a} width={x1 - left(z.from)} height={Math.max(2, b - a)} />
+                    <Text x={x1 - 6} y={z.kind === "demand" ? Math.min(y1 - 8, b + 10) : Math.max(y0 + 8, a - 9)} anchor="end" clear>{z.kind === "demand" ? "Demand" : "Supply"}</Text>
+                  </g>
+                );
+              })}
+              <Candles bars={bars} geo={geo} />
+              {st.lines.map((l) =>
+                X(l.to) > x0 + 30 && inside(l.price) ? (
+                  <g key={`${l.kind}${l.from}${l.to}`}>
+                    <Line x1={left(l.from)} x2={X(l.to)} y1={Y(l.price)} y2={Y(l.price)} kind="edge" className="is-ink" />
+                    <Text x={left(l.from)} y={Y(l.price) - l.dir * 9} tone="ink" clear>{l.kind}</Text>
+                  </g>
+                ) : null,
+              )}
+              {trig !== null && <Line x1={x0} x2={x1} y1={Y(trig)} y2={Y(trig)} kind="dash" />}
+              <Line x1={x0} x2={x1} y1={y1} y2={y1} />
+              {months(bars, geo.first).map((m) => X(m.i) < x1 - 24 && <Text key={m.i} x={X(m.i)} y={y1 + 13} tone="dim">{MON[m.m]}</Text>)}
+              {at && i !== null && at.y > y0 && at.y < y1 && <Crosshair geo={geo} x={X(i)} y={at.y} price={px(Y.inv(at.y), s.digits)} day={day(bars[i].d)} w={sw} />}
+            </>
+          );
+        }}
+      </Drawing>
+    </div>
+  );
 }

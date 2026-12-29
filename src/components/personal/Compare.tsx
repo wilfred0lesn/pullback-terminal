@@ -3,16 +3,16 @@
 // SAMMENLIGN: den importerede journal over for de lukkede handler på en konto, der handles nu.
 // Nøgletal, intervaller og dommen kommer fra serveren; kurver, drawdown og par lægges sammen i edgeStats.ts.
 
-import { useMemo, useRef, useState, type ReactNode } from "react";
-import { cls } from "@/lib/format";
-import { useSize } from "../charts";
+import { useMemo, useState, type ReactNode } from "react";
+import { cls, dk } from "@/lib/format";
+import { Profile } from "../drawing/Profile";
+import { SpanRows } from "../drawing/SpanRows";
 import { Panel } from "../panels";
 import {
   byPair,
   curve,
   defaultAccount,
   drawdown,
-  ticks,
   type PairSide,
   type Unit,
 } from "./edgeStats";
@@ -25,16 +25,12 @@ import type {
   PersonalReport,
 } from "./types";
 
-const PHASE: Record<string, string> = {
-  Challenge: "FASE 1",
-  Verification: "FASE 2",
-  Funded: "FUNDED",
-};
-export const phase = (p: string) => PHASE[p] ?? p.toUpperCase();
+/** Serverens navne på faserne er allerede de engelske: Challenge, Verification og Funded */
+export const phase = (p: string) => p;
 const sgnUsd = (v: number) => money(v, true);
-export const trades = (n: number) => `${n} ${n === 1 ? "handel" : "handler"}`;
+export const trades = (n: number) => `${n} ${n === 1 ? "trade" : "trades"}`;
 export const range = (e: Est | null | undefined, show: (v: number) => string) =>
-  e?.ci ? `[${show(e.ci[0])} – ${show(e.ci[1])}]` : null;
+  e?.ci ? `${show(e.ci[0])} to ${show(e.ci[1])}` : null;
 
 /** none = intet importeret; pending = handler findes, men rapporten er ikke klar */
 export type JournalState = "none" | "pending" | "ok";
@@ -46,36 +42,37 @@ export function Compare(props: {
   onRetry: () => void;
   retrying: boolean;
   onImport: () => void;
+  /** Kilden, der er valgt øverst på siden */
+  picked: string | null;
+  onPick: (id: string) => void;
 }) {
-  const [picked, setPicked] = useState<string | null>(null);
   const [unit, setUnit] = useState<Unit>("R");
   const accounts = props.current?.accounts ?? [];
   const acc =
-    accounts.find((a) => a.id === picked) ?? defaultAccount(accounts);
+    accounts.find((a) => a.id === props.picked) ?? defaultAccount(accounts);
 
   if (!props.current || !acc) {
     return (
-      <Panel id="pk-sammenlign" title="SAMMENLIGN">
+      <Panel id="pk-sammenlign" title="Compare">
         <div className="empty">
           {props.current ? (
             <div className="dim">
-              Du har ingen konto endnu. Opret den på FX-siden med koden NY, så{" "}
+              You have no account yet. Create one on the Terminal with the code NEW, and{" "}
               {props.journal === "none"
-                ? "vises dens lukkede handler her."
-                : "sammenlignes dens lukkede handler med journalen her."}
+                ? "its closed trades are shown here."
+                : "its closed trades are compared with the journal here."}
             </div>
           ) : (
             <>
               <div className="dim">
-                Dine nuværende konti kunne ikke læses lige nu. Resten af siden
-                virker som normalt.
+                Your current accounts could not be read right now. The rest of the page works as usual.
               </div>
               <button
                 className="btn sm pk-cmp-btn"
                 disabled={props.retrying}
                 onClick={props.onRetry}
               >
-                {props.retrying ? "HENTER…" : "PRØV IGEN"}
+                {props.retrying ? "Loading…" : "Try again"}
               </button>
             </>
           )}
@@ -92,21 +89,21 @@ export function Compare(props: {
   return (
     <Panel
       id="pk-sammenlign"
-      title="SAMMENLIGN"
-      meta="din journal mod din konto nu"
+      title="Compare"
+      meta="your journal against your account now"
     >
       <div className="pk-cmp-bar">
         {accounts.length > 1 ? (
           <label>
-            <span>KONTO</span>
+            <span>Account</span>
             <select
               className="inp"
               value={acc.id}
-              onChange={(e) => setPicked(e.target.value)}
+              onChange={(e) => props.onPick(e.target.value)}
             >
               {accounts.map((a) => (
                 <option key={a.id} value={a.id}>
-                  {a.name} · {phase(a.phase)} · {a.summary.n} lukkede
+                  {a.name} · {phase(a.phase)} · {a.summary.n} closed
                 </option>
               ))}
             </select>
@@ -116,7 +113,7 @@ export function Compare(props: {
         )}
         <span className="dim">
           {phase(acc.phase)} · {usd(acc.acctSize)} · balance {usd(acc.balance)}{" "}
-          · {acc.openCount} {acc.openCount === 1 ? "åben" : "åbne"}
+          · {acc.openCount} open
         </span>
       </div>
       {/* Altid på siden, så en skærmlæser får besked, når kontoen skiftes */}
@@ -128,17 +125,17 @@ export function Compare(props: {
           )}
         >
           {none
-            ? `Ingen lukkede handler på ${acc.name} endnu. Handlerne kommer med, når de er lukket.`
+            ? `No closed trades on ${acc.name} yet. Trades are added when they are closed.`
             : old
               ? verdictText(acc.diff, old, now)
               : journal === "pending"
-                ? "Journalens rapport er ikke klar på serveren endnu, så her står kun kontoens tal."
-                : "Ingen journal er indlæst, så her står kun kontoens tal."}
+                ? "The journal's report is not ready on the server yet, so only the account's numbers are shown here."
+                : "No journal is imported, so only the account's numbers are shown here."}
         </p>
       </div>
       {!none && journal === "none" && (
         <button className="btn sm pk-cmp-imp" onClick={props.onImport}>
-          INDLÆS JOURNAL
+          Import journal
         </button>
       )}
       {none ? (
@@ -158,27 +155,27 @@ export function Compare(props: {
 
 /** Kontosiden er kun det, der er registreret her. scripts/mt5-journal.mjs og formularen kender kun de 20 valutapar */
 const COVERAGE =
-  "Kontoen viser kun de handler, der er registreret her på siden. Det kan kun være de 20 valutapar, og MT5 udfylder kun handler, der er åbnet, efter synkroniseringen blev sat op. Guld, indeks, krypto, andre par og ældre handler kan derfor mangle.";
+  "The account only shows trades registered on this site. That can only be the 20 currency pairs, and MT5 only fills in trades opened after the sync was set up. Gold, indices, crypto, other pairs and older trades can therefore be missing.";
 
 function verdictText(d: EdgeDiff, old: Summary, now: Summary): string {
   const e = d.expR;
   if (d.verdict === "too-few" || !e) {
-    const have = `Journalen har ${trades(d.nImported)} med brugbar R og kontoen ${d.nCurrent}. Der skal være mindst ${d.minTrades} på hver side.`;
+    const have = `The journal has ${trades(d.nImported)} with a usable R and the account ${d.nCurrent}. Each side needs at least ${d.minTrades}.`;
     return e && old.expR && now.expR
-      ? `For få handler til at sige, om forskellen er reel. Snit indtil nu: journal ${sgnR(old.expR.value)}, konto ${sgnR(now.expR.value)} pr. handel. ${have}`
-      : `For få handler til at sammenligne. ${have}`;
+      ? `Too few trades to say whether the difference is real. Average so far: journal ${sgnR(old.expR.value)}, account ${sgnR(now.expR.value)} per trade. ${have}`
+      : `Too few trades to compare. ${have}`;
   }
   if (!e.ci)
-    return "Ingen tydelig forskel. Usikkerheden kan ikke beregnes, så resultaterne kan ikke skilles ad.";
-  const ci = `95 %-interval ${sgnR(e.ci[0])} til ${sgnR(e.ci[1])}`;
-  const by = `${f(Math.abs(e.value), 2)}R`;
+    return "No clear difference. The uncertainty cannot be measured, so the results cannot be told apart.";
+  const ci = `95% interval ${sgnR(e.ci[0])} to ${sgnR(e.ci[1])}`;
+  const by = `${f(Math.abs(e.value), 2)} R`;
   if (d.withheld)
-    return `Kan ikke afgøres. Tallet peger på bedre handel nu (${sgnR(e.value)} pr. handel i snit, ${ci}), men ${trades(d.movedImported)} med SL flyttet til entry eller i plus mangler i journalens R, og det trækker ofte journalens snit ned.`;
+    return `Cannot be decided. The number points to better trading now (${sgnR(e.value)} per trade on average, ${ci}), but ${trades(d.movedImported)} with the stop moved to the entry or into profit ${d.movedImported === 1 ? "is" : "are"} missing in the journal's R, and that often pulls the journal's average down.`;
   if (d.verdict === "better")
-    return `Du handler bedre nu end i journalen: i snit ${by} mere pr. handel (${ci}).`;
+    return `You trade better now than in the journal: on average ${by} more per trade (${ci}).`;
   if (d.verdict === "worse")
-    return `Du handler dårligere nu end i journalen: i snit ${by} mindre pr. handel (${ci}).`;
-  return `Ingen tydelig forskel. Forskellen er ${sgnR(e.value)} pr. handel i snit (${ci}), så den kan være tilfældig.`;
+    return `You trade worse now than in the journal: on average ${by} less per trade (${ci}).`;
+  return `No clear difference. The difference is ${sgnR(e.value)} per trade on average (${ci}), so it can be chance.`;
 }
 
 /** Tæller de samme handler på begge sider, passer hverken forskel eller interval */
@@ -228,10 +225,19 @@ function Body({
       {spans.length > 0 && <p className="note">{spans.join(" · ")}</p>}
       {old && overlaps(old, now) && (
         <p className="note warn">
-          Perioderne overlapper. Er de samme handler både i journalen og på
-          kontoen, tæller de med på begge sider, og forskellen bliver
-          misvisende.
+          The two periods overlap. If the same trades are in both the journal and the account, they count on both sides and the difference is misleading.
         </p>
+      )}
+      {now.expR && (
+        <SpanRows
+          label={`Average per trade in R: ${[old?.expR && `journal ${sgnR(old.expR.value)}`, `now ${sgnR(now.expR.value)}`, diff.expR && `difference ${sgnR(diff.expR.value)}`].filter(Boolean).join(", ")}`}
+          rows={[
+            ...(old?.expR ? [{ name: "Journal", value: old.expR.value, ci: old.expR.ci, text: sgnR(old.expR.value) }] : []),
+            { name: "Now", value: now.expR.value, ci: now.expR.ci, text: sgnR(now.expR.value) },
+            ...(old && diff.expR ? [{ name: "Difference", value: diff.expR.value, ci: diff.expR.ci, text: sgnR(diff.expR.value), main: true }] : []),
+          ]}
+          zeroText={old && diff.expR ? "0 = breaks even, and for the difference: the same" : "0 = breaks even"}
+        />
       )}
       <div className="pk-cmp-grid">
         <div>
@@ -247,8 +253,8 @@ function Body({
         </div>
         <div>
           <div className="pk-cmp-h">
-            <h3>SAMLET RESULTAT EFTER HANDEL NR.</h3>
-            <span className="seg" role="group" aria-label="Enhed">
+            <h3>Total result by trade number</h3>
+            <span className="seg" role="group" aria-label="Unit">
               {(["R", "$"] as const).map((u) => (
                 <button
                   key={u}
@@ -269,10 +275,9 @@ function Body({
           />
           {unit === "R" && outOfR[0] + outOfR[1] > 0 && (
             <p className="note">
-              Uden brugbar R og derfor ikke med i kurven:{" "}
-              {old ? `${outOfR[0]} fra journalen, ` : ""}
-              {outOfR[1]} fra kontoen. Det gælder også handler på 0.01 lot eller
-              under 1 minut.
+              Without a usable R and therefore not in the curve:{" "}
+              {old ? `${outOfR[0]} from the journal, ` : ""}
+              {outOfR[1]} from the account. This includes trades of 0.01 lots or under 1 minute.
             </p>
           )}
         </div>
@@ -280,14 +285,14 @@ function Body({
       <div className="pk-scroll">
         <table className="tbl static pk-cmp">
           <caption>
-            PR. PAR · {unit === "R" ? "GENNEMSNITLIG R" : "NETTO I $"}
+            By pair · {unit === "R" ? "Average R" : "Net result in dollars"}
           </caption>
           <thead>
             <tr>
-              <th scope="col">PAR</th>
-              {old && <th scope="col">JOURNAL</th>}
-              <th scope="col">NU</th>
-              {old && <th scope="col">FORSKEL</th>}
+              <th scope="col">Pair</th>
+              {old && <th scope="col">Journal</th>}
+              <th scope="col">Now</th>
+              {old && <th scope="col">Difference</th>}
             </tr>
           </thead>
           <tbody>
@@ -300,7 +305,7 @@ function Body({
               const cell = (s: PairSide | null, x: number | null) => (
                 <Cell
                   v={x === null ? null : show(x)}
-                  unc={s ? `${s.n} stk. · ${pct(s.win)} vundet` : null}
+                  unc={s ? `${trades(s.n)} · ${pct(s.win)} won` : null}
                 />
               );
               return (
@@ -319,49 +324,34 @@ function Body({
       </div>
       <div className="pk-cmp-notes">
         <p className="note">
-          Tal i [klammer] er 95 %-intervaller.
-          {old && " Forskel er nu minus journal, regnet før afrunding."} E[R],
-          vindere og profit factor bruger kun handler med brugbar R, mens
-          procenten vundet pr. par tæller alle handler over $0. Kun lukkede
-          handler er med.
+          Numbers with &quot;to&quot; between them are 95% intervals.
+          {old && " Difference is now minus journal, calculated before rounding."} E[R], win rate and profit factor only use trades with a usable R, while the percentage won by pair counts all trades above $0. Only closed trades are included.
         </p>
         <p className="note">
-          {old && "Sammenlign helst E[R]. "}
-          Netto og drawdown afhænger af antallet af handler, og beløb i $
-          afhænger af kontoens størrelse
+          {old && "Compare E[R] where you can. "}
+          Net result and drawdown depend on the number of trades, and amounts in $ depend on the size of the account
           {report && old
-            ? ` (journalen er regnet på ${usd(report.account.size)}${report.account.assumed ? ", antaget" : ""}, ${acc.name} er på ${usd(acc.acctSize)})`
+            ? ` (the journal is calculated on ${usd(report.account.size)}${report.account.assumed ? ", assumed" : ""}, ${acc.name} is ${usd(acc.acctSize)})`
             : ""}
-          . Et enkelt par med få handler siger næsten intet.
+          . A single pair with few trades says almost nothing.
         </p>
         <p className="note">{COVERAGE}</p>
         {old && (
           <p className="note">
-            R måles ikke helt ens: journalen har kun det sidste SL, mens kontoen
-            bruger den risiko, der blev registreret med handlen. Er et SL
-            strammet undervejs, bliver journalens R for stort for både gevinster
-            og tab. Er det flyttet længere væk, bliver R for lille. Handler, hvor
-            SL er flyttet til entry eller i plus ({diff.movedImported} i
-            journalen), eller som er lukket præcis på entry, er udeladt af R i
-            journalen, men tæller med på kontoen. Det gør ofte journalens snit
-            for lavt.
+            R is not measured in quite the same way: the journal only has the last stop, while the account uses the risk registered with the trade. If a stop was tightened along the way, the journal&apos;s R is too large for both gains and losses. If it was moved further away, R is too small. Trades where the stop was moved to the entry or into profit ({diff.movedImported} in the journal), or that were closed exactly at the entry, are left out of R in the journal but count on the account. That often makes the journal&apos;s average too low.
           </p>
         )}
         <p className="note">
-          Resultater, du selv har skrevet ind, bruges, som de står, og kan mangle
-          swap og kommission. Kontoens risiko i % er regnet tilbage fra balancen
-          nu og kan være lidt forskudt.
+          Results you typed in yourself are used as they are and can lack swap and commission. The account&apos;s risk in % is calculated back from the balance now and can be slightly off.
         </p>
         {noResult > 0 && (
           <p className="note">
-            {noResult} {noResult === 1 ? "lukket handel" : "lukkede handler"} på{" "}
-            {acc.name} mangler et registreret resultat eller en risiko og er ikke
-            med i R. Uden resultat tæller en handel som $0.
+            {noResult} closed {noResult === 1 ? "trade" : "trades"} on {acc.name} {noResult === 1 ? "lacks" : "lack"} a registered result or a risk and {noResult === 1 ? "is" : "are"} not counted in R. Without a result, a trade counts as $0.
           </p>
         )}
         {now.n + acc.openCount >= 500 && (
           <p className="note">
-            Kun kontoens 500 nyeste handler er med.
+            Only the account&apos;s 500 newest trades are included.
           </p>
         )}
       </div>
@@ -377,7 +367,7 @@ export function Cell({ v, unc }: { v: ReactNode; unc?: string | null }) {
         {v ?? (
           <>
             <span aria-hidden>–</span>
-            <span className="pk-cmp-sr">ingen tal</span>
+            <span className="pk-cmp-sr">no number</span>
           </>
         )}
       </b>
@@ -411,7 +401,7 @@ function Metrics(props: {
     </tr>
   );
   const plus = (d: number) => (v: number) => signed(v, d);
-  const count = (v: number) => v.toLocaleString("en-US");
+  const count = (v: number) => dk(v);
   const est = (
     k: "win" | "pf",
     show: (v: number) => string,
@@ -419,37 +409,37 @@ function Metrics(props: {
     range(old?.[k], show),
     range(now[k], show),
   ];
-  const fall = (v: number) => `${f(-v, 2)}R`;
+  const fall = (v: number) => `${f(-v, 2)} R`;
   // Retningen skrives kun, når det afrundede tal ikke er nul
   const depth = (show: (v: number) => string) => (v: number) => {
     const s = show(Math.abs(v));
-    return /[1-9]/.test(s) ? `${s} ${v > 0 ? "dybere" : "mindre"}` : s;
+    return /[1-9]/.test(s) ? `${s} ${v > 0 ? "deeper" : "smaller"}` : s;
   };
   const share = (v: number) => `${plus(0)(v * 100)} pp`;
   const r2 = (v: number) => f(v, 2);
   const risk = (s: Summary | null) =>
     s?.riskPct
-      ? `min ${f(s.riskPct.min, 2)} · maks ${f(s.riskPct.max, 2)}`
+      ? `min ${f(s.riskPct.min, 2)} · max ${f(s.riskPct.max, 2)}`
       : null;
   return (
     <table
       className="tbl static pk-cmp"
       aria-label={
-        old ? "Nøgletal: journal, nu og forskel" : "Nøgletal for kontoen nu"
+        old ? "Key numbers: journal, now and difference" : "Key numbers for the account now"
       }
     >
       <thead>
         <tr>
-          <th scope="col">NØGLETAL</th>
-          {old && <th scope="col">JOURNAL</th>}
-          <th scope="col">NU</th>
-          {old && <th scope="col">FORSKEL</th>}
+          <th scope="col">Key numbers</th>
+          {old && <th scope="col">Journal</th>}
+          <th scope="col">Now</th>
+          {old && <th scope="col">Difference</th>}
         </tr>
       </thead>
       <tbody>
-        {row("HANDLER", [old?.n ?? null, now.n], count, (v) => `${v > 0 ? "+" : ""}${count(v)}`, [
-          old && `${old.nWithR} i R`,
-          `${now.nWithR} i R`,
+        {row("Trades", [old?.n ?? null, now.n], count, (v) => `${v > 0 ? "+" : ""}${count(v)}`, [
+          old && `${old.nWithR} in R`,
+          `${now.nWithR} in R`,
         ])}
         <tr className="pk-cmp-main">
           <th scope="row">E[R]</th>
@@ -471,46 +461,46 @@ function Metrics(props: {
           )}
         </tr>
         {row(
-          "VINDERE",
+          "Win rate",
           [old?.win?.value ?? null, now.win?.value ?? null],
           pct,
           share,
           est("win", (v) => f(v * 100, 0)),
         )}
         {row(
-          "PROFIT FACTOR",
+          "Profit factor",
           [old?.pf?.value ?? null, now.pf?.value ?? null],
           (v) => f(v, 2),
           plus(2),
           est("pf", (v) => f(v, 2)),
         )}
         {row(
-          "MAKS. DRAWDOWN I R",
+          "Max drawdown in R",
           dd.R,
           fall,
-          depth((v) => `${f(v, 2)}R`),
+          depth((v) => `${f(v, 2)} R`),
         )}
-        {row("MAKS. DRAWDOWN I $", dd.$, (v) => money(-v), depth(money))}
-        {row("NETTO", [old?.netUsd ?? null, now.netUsd], sgnUsd, sgnUsd)}
+        {row("Max drawdown in $", dd.$, (v) => money(-v), depth(money))}
+        {row("Net result", [old?.netUsd ?? null, now.netUsd], sgnUsd, sgnUsd)}
         {row(
-          "HANDLER/MÅNED",
+          "Trades per month",
           [old?.tradesPerMonth ?? null, now.tradesPerMonth],
           (v) => f(v, 1),
           plus(1),
         )}
         {row(
-          "RISIKO (MEDIAN)",
+          "Risk (median)",
           [old?.riskPct?.median ?? null, now.riskPct?.median ?? null],
           (v) => `${f(v, 2)}%`,
           (v) => `${plus(2)(v)} pp`,
           [risk(old), risk(now)],
         )}
         {row(
-          "TOP-3 ANDEL",
+          "Top 3 share",
           [old?.top3Share ?? null, now.top3Share],
           pct,
           share,
-          [old && "af gevinsten", "af gevinsten"],
+          [old && "of gains", "of gains"],
         )}
       </tbody>
     </table>
@@ -518,185 +508,24 @@ function Metrics(props: {
 }
 
 // ── Kurver ─────────────────────────────────────────────────────────────────
-const H = 220;
-const PAD = { r: 10, t: 10, b: 28 };
-
 /** Begge kurver starter i 0 før første handel. x = handel nr., fordi perioderne sjældent er de samme */
-function Curves({
-  unit,
-  old,
-  now,
-}: {
-  unit: Unit;
-  old: number[] | null;
-  now: number[];
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const { w } = useSize(ref);
-  const [at, setAt] = useState<number | null>(null);
-  const a = [0, ...(old ?? [])];
-  const b = [0, ...now];
-  const n = Math.max(a.length, b.length) - 1;
+function Curves({ unit, old, now }: { unit: Unit; old: number[] | null; now: number[] }) {
+  const n = Math.max(old?.length ?? 0, now.length);
+  if (n < 1) return <p className="empty">No trades with a usable R yet. Switch to $ to see the curve in dollars.</p>;
   const show = unit === "R" ? (v: number) => sgnR(v) : sgnUsd;
-  const hover = at === null ? null : Math.min(at, n);
-
-  const ys = ticks(Math.min(...a, ...b), Math.max(...a, ...b));
-  const lo = ys[0];
-  const hi = ys[ys.length - 1];
-  const step = ys[1] - ys[0];
-  const label = (v: number) =>
-    unit === "R" ? `${f(v, step < 0.1 ? 2 : step < 1 ? 1 : 0)}R` : money(v);
-  // Plads til den længste aksetekst (9 px fast bredde), ellers mister store beløb fortegn og $
-  const left = Math.max(
-    46,
-    Math.ceil(Math.max(...ys.map((v) => label(v).length)) * 5.5) + 8,
-  );
-  const X = (i: number) => left + (i / n) * (w - left - PAD.r);
-  const Y = (v: number) =>
-    PAD.t + (1 - (v - lo) / (hi - lo)) * (H - PAD.t - PAD.b);
-  const xs = ticks(0, n, Math.max(1, Math.min(n, w < 420 ? 4 : 8))).filter(
-    (x) => x <= n && Number.isInteger(x),
-  );
-  const path = (c: number[]) =>
-    c
-      .map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`)
-      .join("");
-  const end = (c: number[]) => show(c[c.length - 1]);
-  const lines = [
-    { name: "JOURNAL", cl: "old", c: a },
-    { name: "NU", cl: "now", c: b },
-  ].filter((l) => l.c.length > 1);
-  const move = (e: React.PointerEvent<SVGSVGElement>) => {
-    const x = e.clientX - e.currentTarget.getBoundingClientRect().left;
-    const i = Math.round(((x - left) / (w - left - PAD.r)) * n);
-    setAt(Math.max(0, Math.min(n, i)));
-  };
-
-  const ends = lines
-    .map((l) => `${l.name}: ${end(l.c)} efter ${trades(l.c.length - 1)}`)
-    .join(". ");
-  const key = (e: React.KeyboardEvent) => {
-    const i = hover ?? n;
-    const to = {
-      ArrowLeft: i - 1,
-      ArrowDown: i - 1,
-      ArrowRight: i + 1,
-      ArrowUp: i + 1,
-      Home: 0,
-      End: n,
-    }[e.key];
-    if (to === undefined) return;
-    e.preventDefault();
-    setAt(Math.max(0, Math.min(n, to)));
-  };
-
+  const row = (c: number[]) => Array.from({ length: n + 1 }, (_, i) => (i === 0 ? 0 : (c[i - 1] ?? null)));
+  const lines = [...(old?.length ? [{ name: "Journal", c: old }] : []), ...(now.length ? [{ name: "Now", c: now }] : [])];
+  const ends = lines.map((l) => `${l.name}: ${show(l.c[l.c.length - 1])} after ${trades(l.c.length)}`).join(". ");
   return (
-    <>
-      {n > 0 && (
-        <div className="legend pk-cmp-leg">
-          <span>
-            {hover === null ? "Til sidst" : `Efter handel ${hover}`}
-          </span>
-          {lines.map((l) => (
-            <span key={l.name}>
-              <svg width={22} height={8} aria-hidden>
-                <line x1={0} x2={22} y1={4} y2={4} className={l.cl} />
-              </svg>
-              {l.name}{" "}
-              <b>
-                {hover === null
-                  ? end(l.c)
-                  : hover < l.c.length
-                    ? show(l.c[hover])
-                    : "–"}
-              </b>
-            </span>
-          ))}
-        </div>
-      )}
-      {/* Boksen skal altid være der: useSize måler kun det element, der findes ved første visning */}
-      <div
-        ref={ref}
-        className="pk-cmp-chart"
-        style={{ height: n > 0 ? H : undefined }}
-        {...(n > 0 && {
-          tabIndex: 0,
-          role: "slider",
-          "aria-label": `Samlet resultat i ${unit}. ${ends}. Handel nr.`,
-          "aria-valuemin": 0,
-          "aria-valuemax": n,
-          "aria-valuenow": hover ?? n,
-          "aria-valuetext": `Efter handel ${hover ?? n}: ${lines.map((l) => `${l.name} ${(hover ?? n) < l.c.length ? show(l.c[hover ?? n]) : "ingen tal"}`).join(", ")}`,
-          onKeyDown: key,
-          onBlur: () => setAt(null),
-        })}
-      >
-        {n < 1 && (
-          <div className="empty">
-            <div className="dim">
-              Ingen handler med brugbar R endnu. Skift til $ for at se kurven i
-              dollar.
-            </div>
-          </div>
-        )}
-        {n > 0 && w > 60 && (
-          <svg
-            width={w}
-            height={H}
-            aria-hidden
-            onPointerMove={move}
-            onPointerDown={move}
-            onPointerLeave={() => setAt(null)}
-          >
-            {ys.map((v) => (
-              <g key={v}>
-                <line
-                  x1={left}
-                  x2={w - PAD.r}
-                  y1={Y(v)}
-                  y2={Y(v)}
-                  className={cls("grid", Math.abs(v) < step / 2 && "zero")}
-                />
-                <text x={left - 5} y={Y(v) + 3} textAnchor="end">
-                  {label(v)}
-                </text>
-              </g>
-            ))}
-            {xs.map((x) => (
-              <text key={x} x={X(x)} y={H - 15} textAnchor="middle">
-                {x}
-              </text>
-            ))}
-            <text x={w - PAD.r} y={H - 3} textAnchor="end">
-              handel nr.
-            </text>
-            {hover !== null && (
-              <line
-                x1={X(hover)}
-                x2={X(hover)}
-                y1={PAD.t}
-                y2={H - PAD.b}
-                className="cross"
-              />
-            )}
-            {lines.map((l) => (
-              <path key={l.name} d={path(l.c)} className={l.cl} />
-            ))}
-            {lines.map((l) => {
-              const i = hover ?? l.c.length - 1;
-              return i < l.c.length ? (
-                <circle
-                  key={l.name}
-                  cx={X(i)}
-                  cy={Y(l.c[i])}
-                  r={4}
-                  className={l.cl}
-                />
-              ) : null;
-            })}
-          </svg>
-        )}
-      </div>
-    </>
+    <Profile
+      label={`Total result in ${unit}. ${ends}.`}
+      x={Array.from({ length: n + 1 }, (_, i) => String(i))}
+      xName="After trade"
+      series={lines.map((l) => ({ name: l.name, v: row(l.c), main: l.name === "Now", step: true }))}
+      refs={[{ y: 0, label: "", kind: "zero" }]}
+      fmt={show}
+      axis={unit === "R" ? (v, d) => signed(v, d) : (v) => money(v)}
+      height={240}
+    />
   );
 }

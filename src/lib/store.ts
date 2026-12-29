@@ -19,7 +19,7 @@ export function db(): SupabaseClient {
   if (client) return client;
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SECRET_KEY;
-  if (!url || !key) throw new Error("SUPABASE_URL / SUPABASE_SECRET_KEY mangler");
+  if (!url || !key) throw new Error("SUPABASE_URL / SUPABASE_SECRET_KEY is missing");
   client = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
   return client;
 }
@@ -183,7 +183,7 @@ export async function saveAccount(id: string, name: string, a: AccountSettings, 
   const prev = must(await db().from("accounts").select("settings").eq("id", id).maybeSingle(), "account") as {
     settings: Partial<AccountSettings>;
   } | null;
-  if (!prev) throw new Error("Kontoen findes ikke");
+  if (!prev) throw new Error("The account does not exist");
   must(
     await db().from("accounts").update({ name, settings: a, updated_at: new Date().toISOString() }).eq("id", id),
     "save account",
@@ -235,6 +235,8 @@ export interface TradeRow {
   r_mult: number | null;
   exit_reason: string | null;
   note: string | null;
+  /** Ikke i databasen: MT5's egen kurs og gevinst inkl. swap, når den er frisk (withLive i mt5watch.ts) */
+  live?: { px: number; pnl: number };
 }
 
 const num = (v: unknown): number => Number(v);
@@ -428,7 +430,7 @@ export async function reserveAttemptAtomic(key: string, minutes: number, max: nu
     throw new DbError(`reserve attempt: ${res.error.message}`);
   }
   const d = res.data as { id?: unknown; n?: unknown } | null;
-  if (!d || typeof d !== "object" || typeof d.n !== "number") throw new DbError("reserve attempt: uventet svar");
+  if (!d || typeof d !== "object" || typeof d.n !== "number") throw new DbError("reserve attempt: unexpected answer");
   return { id: typeof d.id === "number" ? d.id : null, n: d.n };
 }
 
@@ -499,7 +501,7 @@ export async function savePushSubAtomic(s: PushSub, uid: string | null, max: num
   }
   const v = res.data;
   if (v === "ok" || v === "taken" || v === "limit") return v;
-  throw new DbError("save push_sub: uventet svar");
+  throw new DbError("save push_sub: unexpected answer");
 }
 
 export async function savePushSub(s: PushSub, uid: string | null): Promise<boolean> {

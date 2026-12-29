@@ -12,9 +12,9 @@ test("rollover: 17:11 New York er rollover, 16:xx er sidste time før close, 18:
   const roll = execWindow(Date.UTC(2026, 11, 7, 22, 11, 50));
   assert.equal(roll.rollover, true);
   assert.equal(roll.preClose, false);
-  assert.equal(roll.closeDk, "23.00");
-  assert.equal(roll.reopenDk, "00.00");
-  assert.match(execAdvice(Date.UTC(2026, 11, 7, 22, 11)) ?? "", /Vent til efter kl\. 00\.00/);
+  assert.equal(roll.closeDk, "23:00");
+  assert.equal(roll.reopenDk, "00:00");
+  assert.match(execAdvice(Date.UTC(2026, 11, 7, 22, 11)) ?? "", /Wait until after 00:00/);
 
   const pre = execWindow(Date.UTC(2026, 11, 7, 21, 40));
   assert.equal(pre.preClose, true);
@@ -28,9 +28,9 @@ test("rollover følger sommertid: 17:00 NY er 23.00 dansk tid det meste af året
   // 20. mar. 2026: USA på sommertid (fra 8. mar.), Danmark endnu ikke (29. mar.) → 17:00 NY = 21:00 UTC = 22.00 dansk
   const w = execWindow(Date.UTC(2026, 2, 20, 21, 30));
   assert.equal(w.rollover, true);
-  assert.equal(w.closeDk, "22.00");
+  assert.equal(w.closeDk, "22:00");
   // 15. jun. 2026: begge på sommertid → 17:00 NY = 21:00 UTC = 23.00 dansk
-  assert.equal(execWindow(Date.UTC(2026, 5, 15, 21, 5)).closeDk, "23.00");
+  assert.equal(execWindow(Date.UTC(2026, 5, 15, 21, 5)).closeDk, "23:00");
 });
 
 test("åben short får exitAtClose, når live-baren giver exit-signal", () => {
@@ -53,7 +53,7 @@ test("åben short får exitAtClose, når live-baren giver exit-signal", () => {
   const p = derive(snap, acct, [trade]).open[0];
   assert.equal(p.status, "hold");
   assert.equal(p.exitAtClose, true);
-  assert.match(p.why, /udløses ved dagens close/);
+  assert.match(p.why, /Triggers at today's close/);
 
   // Ingen exit på live-baren → intet varsel
   const calm = { ...snap, syms: [{ ...sym, live: { ...sym.live!, wouldSig: 0 } }] } as unknown as Snapshot;

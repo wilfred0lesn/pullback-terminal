@@ -19,6 +19,6 @@ export async function GET() {
       // svarer ikke: brug den gamle cache, hvis der er en
     }
   }
-  if (!cache) return NextResponse.json({ ok: false, error: "Nationalbanken svarer ikke. Prøv igen om lidt." }, { status: 502, headers: NO_STORE });
+  if (!cache) return NextResponse.json({ ok: false, error: "The Danish central bank is not answering. Try again shortly." }, { status: 502, headers: NO_STORE });
   return NextResponse.json({ ok: true, source: "Danmarks Nationalbank", asOf: cache.at, rates: cache.rates }, { headers: NO_STORE });
 }

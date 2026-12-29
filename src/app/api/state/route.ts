@@ -32,7 +32,7 @@ export async function GET() {
     asof,
     refreshing: started > Date.now() - 240000,
     // Den rå fejltekst (Twelve Data/Postgres) kun til ejeren; inviterede brugere får en generisk status
-    lastError: sys.last_error ? (me.role === "owner" ? sys.last_error : "Seneste opdatering fejlede") : null,
+    lastError: sys.last_error ? (me.role === "owner" ? sys.last_error : "The latest update failed") : null,
     okAt: sys.refresh_ok_at ? Date.parse(sys.refresh_ok_at) : null,
     credits: sys.credits_left,
     equityAsof,

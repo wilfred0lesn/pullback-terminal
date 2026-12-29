@@ -34,11 +34,11 @@ export interface TurboInfo {
   hold: number;
 }
 export const TURBOS: TurboInfo[] = [
-  { id: "lynx", name: "LYN X", rule: "Følger ordrebogen: op, når køberne fylder mest, ned, når sælgerne gør. Ud efter 8 sekunder, eller når presset vender.", hold: 8000 },
-  { id: "jagt", name: "JAGT", rule: "Hopper på et pludseligt ryk i samme retning. Ud efter 15 sekunder.", hold: 15000 },
-  { id: "mod", name: "MODSTRØM", rule: "Gør præcis det modsatte af JAGT: satser på, at rykket vender. Ud efter 15 sekunder.", hold: 15000 },
-  { id: "flok", name: "FLOK", rule: "Når BTC rykker først, handles de mønter, der ikke er fulgt med endnu. Ud efter 5 sekunder.", hold: 5000 },
-  { id: "terning", name: "TERNING", rule: "Tilfældig mønt, tilfældig retning. Ud efter 8 sekunder. Målestok for rent held.", hold: 8000 },
+  { id: "lynx", name: "FLASH X", rule: "Follows the order book: up when buyers dominate, down when sellers do. Out after 8 seconds or when the pressure turns.", hold: 8000 },
+  { id: "jagt", name: "CHASE", rule: "Jumps on a sudden move in the same direction. Out after 15 seconds.", hold: 15000 },
+  { id: "mod", name: "COUNTER", rule: "Does the exact opposite of CHASE and bets that the move turns. Out after 15 seconds.", hold: 15000 },
+  { id: "flok", name: "FLOCK", rule: "When BTC moves first, trades the coins that have not followed yet. Out after 5 seconds.", hold: 5000 },
+  { id: "terning", name: "DICE", rule: "Random coin, random direction. Out after 8 seconds. The yardstick for pure luck.", hold: 8000 },
 ];
 
 interface TPos {

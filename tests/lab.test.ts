@@ -5,7 +5,6 @@ import {
   durationText,
   fmtCount,
   fmtSigned,
-  fmtVal,
   labCsvRows,
   labLoadFrom,
   llrOf,
@@ -19,6 +18,7 @@ import {
   waitText,
   waldExpectedN,
 } from "../src/components/lab/logic";
+import { val } from "../src/components/lab/tal";
 import { LAB_MOCK } from "../src/components/lab/mock";
 import { isLabCandidate, parseLabList, type LabCandidate } from "../src/components/lab/types";
 import { expectedSampleSize, MONITOR, sprtBounds } from "../src/lib/quant/forward/monitor";
@@ -41,21 +41,21 @@ const base: LabCandidate = {
 };
 
 test("LAB: enhed vises på alle tal, uden -0", () => {
-  assert.equal(fmtVal(0.0213, "R"), "+0.021R");
-  assert.equal(fmtVal(-0.035, "R"), "-0.035R");
-  assert.equal(fmtVal(0.55, "pct_month"), "+0.55 %/md");
-  assert.equal(fmtVal(-0.0001, "R"), "0.000R");
-  assert.equal(fmtVal(0.04, "R", false), "0.040R");
+  assert.equal(val(0.0213, "R"), "+0.021 R");
+  assert.equal(val(-0.035, "R"), "−0.035 R");
+  assert.equal(val(0.55, "pct_month"), "+0.55%/month");
+  assert.equal(val(-0.0001, "R"), "0.000 R");
+  assert.equal(val(0.04, "R", false), "0.040 R");
   assert.equal(fmtSigned(-0.001), "0.00");
   assert.equal(fmtSigned(1.234), "+1.23");
 });
 
 test("LAB: ord for observationer følger enhed og metrik", () => {
-  assert.equal(obsWord(base, 2), "par");
-  assert.equal(obsWord({ metric: "standalone", unit: "R" }, 1), "handel");
-  assert.equal(obsWord({ metric: "standalone", unit: "R" }, 5), "handler");
-  assert.equal(obsWord({ metric: "standalone", unit: "pct_month" }, 1), "måned");
-  assert.equal(obsWord({ metric: "standalone", unit: "pct_month" }, 27), "måneder");
+  assert.equal(obsWord(base, 2), "pairs");
+  assert.equal(obsWord({ metric: "standalone", unit: "R" }, 1), "trade");
+  assert.equal(obsWord({ metric: "standalone", unit: "R" }, 5), "trades");
+  assert.equal(obsWord({ metric: "standalone", unit: "pct_month" }, 1), "month");
+  assert.equal(obsWord({ metric: "standalone", unit: "pct_month" }, 27), "months");
 });
 
 test("LAB: SPRT-grænser og Walds forventede n stemmer med Quants forward-monitor", () => {
@@ -89,21 +89,21 @@ test("LAB: skalaer holder markøren inden for sporet", () => {
 });
 
 test("LAB: ventetid i ærlige enheder", () => {
-  assert.equal(durationText(28, 27), "ca. 1.0 år");
-  assert.equal(durationText(6, 12), "ca. 6 mdr.");
+  assert.equal(durationText(28, 27), "about 1 year");
+  assert.equal(durationText(6, 12), "about 6 months");
   assert.equal(durationText(10, null), null);
   const w = waitText({ ...base, progress: { ...base.progress, perYear: 27 } });
-  assert.match(w, /mangler 57 par \(ca\. 2\.1 år\)/);
-  assert.match(w, /mindst 30 ændrede exits \(nu 1\)/);
-  assert.match(w, /Kig brugt: 0 af 5/);
-  assert.match(waitText(base), /Handelsraten er ikke oplyst/);
-  assert.match(waitText({ ...base, status: "afvist" }), /^Afgjort efter 3 par/);
+  assert.match(w, /57 pairs to go \(about 2\.1 years\)/);
+  assert.match(w, /at least 30 changed exits \(now 1\)/);
+  assert.match(w, /Looks used: 0 of 5/);
+  assert.match(waitText(base), /The trade rate is not given/);
+  assert.match(waitText({ ...base, status: "afvist" }), /^Decided after 3 pairs/);
   // Afvist ved registrering (n = 0): ingen "efter 0 handler"
-  assert.equal(waitText({ ...base, status: "afvist", progress: { ...base.progress, n: 0 } }), "Afgjort ved registrering, før der var forward-data.");
+  assert.equal(waitText({ ...base, status: "afvist", progress: { ...base.progress, n: 0 } }), "Decided at registration, before there was any new data.");
   // Lange ventetider: hele år med tusindtalsskille
-  assert.equal(durationText(5627, 12), "ca. 469 år");
-  assert.equal(durationText(27 * 1834, 27), "ca. 1 834 år");
-  assert.equal(fmtCount(5627.4), "5 627");
+  assert.equal(durationText(5627, 12), "about 469 years");
+  assert.equal(durationText(27 * 1834, 27), "about 1,834 years");
+  assert.equal(fmtCount(5627.4), "5,627");
 });
 
 test("LAB: kontrakten valideres, så en forkert fil aldrig vælter skærmen", () => {
@@ -150,7 +150,7 @@ test("LAB: testdata har kontraktens form og stemmer med de forseglede regler", (
   const b = bounds(s1.rule.sprt!);
   const l = llrOf(s1)!.value;
   assert.ok(l > b.lower && l < b.upper);
-  assert.match(waitText(s1), /år/);
+  assert.match(waitText(s1), /years/);
   // X2: afvist ved første kig, fordi gennemsnittet er ≤ 0
   assert.equal(x2.status, "afvist");
   assert.ok(x2.progress.n >= x2.rule.minPairs! && x2.est.mean <= 0);
@@ -167,28 +167,28 @@ test("LAB virker som kode i FX-terminalen", () => {
 test("LAB: begrundelsen er mærket med det kig, den hører til", () => {
   const [x1, s1, x2] = LAB_MOCK;
   assert.equal(lastLookAt(x1), 60);
-  assert.equal(reasonWhen(x1), "ved kig 1 (n = 60) · tallene herunder er fra nu (n = 62)");
-  assert.equal(reasonWhen(x2), "ved kig 1 (n = 60)");
-  assert.equal(reasonWhen(s1), "ved n = 27");
-  assert.equal(reasonWhen(base), "før første kig (n = 3)");
+  assert.equal(reasonWhen(x1), "at look 1 (n = 60) · the numbers below are from now (n = 62)");
+  assert.equal(reasonWhen(x2), "at look 1 (n = 60)");
+  assert.equal(reasonWhen(s1), "at n = 27");
+  assert.equal(reasonWhen(base), "before the first look (n = 3)");
   // Kig 2 af 5 i skygge: kig ved 60 og 90, næste ved 120
   const two = { ...base, progress: { ...base.progress, n: 97, looksUsed: 2, nextLookAt: 120 } };
   assert.equal(lastLookAt(two), 90);
-  assert.equal(reasonWhen(two), "ved kig 2 (n = 90) · tallene herunder er fra nu (n = 97)");
+  assert.equal(reasonWhen(two), "at look 2 (n = 90) · the numbers below are from now (n = 97)");
   // Afgjort efter flere kig: n for kigget kan ikke udledes entydigt
   const done = { ...base, status: "afvist" as const, progress: { ...base.progress, n: 180, looksUsed: 5, nextLookAt: 180 } };
   assert.equal(lastLookAt(done), null);
-  assert.equal(reasonWhen(done), "ved seneste afgjorte kig (kig 5) · tallene herunder er fra nu (n = 180)");
+  assert.equal(reasonWhen(done), "at the latest decided look (look 5) · the numbers below are from now (n = 180)");
 });
 
 test("LAB: Quants lastLookN bruges før udledningen", () => {
   const done = { ...base, status: "afvist" as const, progress: { ...base.progress, n: 180, looksUsed: 5, nextLookAt: 180, lastLookN: 180 } };
   assert.ok(isLabCandidate(done));
   assert.equal(lastLookAt(done), 180);
-  assert.equal(reasonWhen(done), "ved kig 5 (n = 180)");
+  assert.equal(reasonWhen(done), "at look 5 (n = 180)");
   // Quants tal vinder, også når udledningen ville give noget andet
   const odd = { ...base, progress: { ...base.progress, n: 70, looksUsed: 1, nextLookAt: 95, lastLookN: 65 } };
-  assert.equal(reasonWhen(odd), "ved kig 1 (n = 65) · tallene herunder er fra nu (n = 70)");
+  assert.equal(reasonWhen(odd), "at look 1 (n = 65) · the numbers below are from now (n = 70)");
   // null eller manglende felt: udledningen bruges
   assert.equal(lastLookAt({ ...base, progress: { ...base.progress, looksUsed: 1, lastLookN: null } }), 60);
   assert.ok(isLabCandidate({ ...base, progress: { ...base.progress, lastLookN: null } }));
@@ -209,9 +209,9 @@ test("LAB: svar fra /api/lab bliver til den rigtige tilstand", () => {
   // Kun forkerte kandidater: vises som "ok" med en note, ikke som "ingen status"
   assert.deepEqual(labLoadFrom(200, { ok: true, asOf: null, candidates: [], bad: 1 }), { state: "ok", candidates: [], bad: 1, asOf: null });
   const busy = labLoadFrom(429, null);
-  assert.ok(busy.state === "error" && /travlt/.test(busy.error));
+  assert.ok(busy.state === "error" && /busy/.test(busy.error));
   const auth = labLoadFrom(401, { ok: false, error: "Ikke logget ind" });
-  assert.ok(auth.state === "error" && /Log ind igen/.test(auth.error));
-  assert.deepEqual(labLoadFrom(500, null), { state: "error", error: "Kunne ikke hente LAB-status (500)." });
-  assert.deepEqual(labLoadFrom(200, "<html>"), { state: "error", error: "Kunne ikke hente LAB-status (200)." });
+  assert.ok(auth.state === "error" && /Sign in again/.test(auth.error));
+  assert.deepEqual(labLoadFrom(500, null), { state: "error", error: "The Lab status could not be loaded (500)." });
+  assert.deepEqual(labLoadFrom(200, "<html>"), { state: "error", error: "The Lab status could not be loaded (200)." });
 });

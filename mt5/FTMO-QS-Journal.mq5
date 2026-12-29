@@ -10,12 +10,12 @@
 //+------------------------------------------------------------------+
 #property service
 #property copyright   "FTMO-QS"
-#property version     "1.00"
+#property version     "1.10"
 #property description "FTMO-QS journal export. Read-only: never sends orders."
 
 #define JOURNAL_FILE    "FTMO-QS-journal.json"
 #define JOURNAL_TMP     "FTMO-QS-journal.tmp"
-#define HEARTBEAT_MS    300000
+#define HEARTBEAT_MS    60000
 #define FOLLOWUP_MS     10000
 #define STABLE_SECONDS  5
 #define CLOSED_DAYS     30
@@ -438,6 +438,29 @@ bool WriteJournal(const string text)
    return FileMove(JOURNAL_TMP, 0, JOURNAL_FILE, FILE_REWRITE);
 }
 
+// Kurs og urealiseret resultat (inkl. swap) for åbne positioner, som MT5 selv viser dem.
+// Holdes ude af body: tallene flytter sig hele tiden og må ikke tælle som en ændring.
+string LiveJson()
+{
+   string json = "";
+   int total = PositionsTotal();
+   for(int i = 0; i < total; i++)
+   {
+      if(PositionGetTicket(i) == 0)
+         continue;
+      double px = PositionGetDouble(POSITION_PRICE_CURRENT);
+      if(px <= 0.0)
+         continue;
+      if(json != "")
+         json += ",";
+      json += "{\"id\":" + IntegerToString(PositionGetInteger(POSITION_IDENTIFIER)) +
+              ",\"px\":" + JsonNumber(px, PriceDigits(PositionGetString(POSITION_SYMBOL))) +
+              ",\"pnlUsd\":" + JsonNumber(PositionGetDouble(POSITION_PROFIT) +
+                                          PositionGetDouble(POSITION_SWAP), 2) + "}";
+   }
+   return "[" + json + "]";
+}
+
 bool AccountOnline(const long login)
 {
    return (TerminalInfoInteger(TERMINAL_CONNECTED) != 0 && login != 0 &&
@@ -494,7 +517,7 @@ void OnStart()
          continue;
       }
 
-      // Skriv ved ændring, én gang til efter 10 s, ellers hvert 5. minut.
+      // Skriv ved ændring, én gang til efter 10 s, ellers hvert minut (kurs og gevinst).
       string signature = "";
       if(!ReadSignature(signature))
          continue;
@@ -521,7 +544,8 @@ void OnStart()
       }
 
       string text = "{\"v\":1,\"login\":" + IntegerToString(login) +
-                    ",\"at\":" + IntegerToString((long)TimeGMT()) + body;
+                    ",\"at\":" + IntegerToString((long)TimeGMT()) +
+                    ",\"live\":" + LiveJson() + body;
       if(!WriteJournal(text))
       {
          LogState("could not write " + JOURNAL_FILE + ", error " + IntegerToString(GetLastError()));

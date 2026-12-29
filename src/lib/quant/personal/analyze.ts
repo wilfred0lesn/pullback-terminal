@@ -109,11 +109,11 @@ export function summarize(at: AnalyzedTrade[], source: "file" | "account" = "fil
   const gross = wins.reduce((a, b) => a + b, 0);
   const top3Share = gross > 0 ? wins.slice(0, 3).reduce((a, b) => a + b, 0) / gross : null;
 
-  if (n < FEW_TRADES) notes.push(`For få handler til at kende din kant: ${n} handler med kendt risiko (mindst ${FEW_TRADES} skal der til, og først ved flere hundrede bliver tallet sikkert).`);
+  if (n < FEW_TRADES) notes.push(`Too few trades to know your edge: ${n} trades with known risk (at least ${FEW_TRADES} are needed, and the number only becomes reliable at several hundred).`);
   const moved = at.filter((t) => t.flags.includes("sl-moved")).length;
-  if (moved && source === "file") notes.push(`${moved} handel(er) har SL flyttet til break-even eller i plus. Filen har kun det sidste SL, så den oprindelige risiko kendes ikke, og handlen er udeladt af R.`);
-  if (source === "file") notes.push("R regnes med det SL, der står i filen (det sidste). Er SL strammet undervejs, bliver R for den handel overvurderet.");
-  if (top3Share != null && top3Share > 0.5 && wins.length > 3) notes.push(`${(top3Share * 100).toFixed(0)} % af gevinsterne kommer fra de 3 største handler. Resultatet hviler på få handler.`);
+  if (moved && source === "file") notes.push(`${moved} trade(s) had the stop moved to break-even or into profit. The file only has the last stop, so the initial risk is unknown and the trade is left out of R.`);
+  if (source === "file") notes.push("R uses the stop in the file (the last one). If the stop was tightened along the way, R for that trade is overstated.");
+  if (top3Share != null && top3Share > 0.5 && wins.length > 3) notes.push(`${(top3Share * 100).toFixed(0)}% of the profit comes from the 3 largest trades. The result rests on few trades.`);
 
   return {
     n: at.length,

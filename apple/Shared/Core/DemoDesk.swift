@@ -79,7 +79,7 @@ enum DemoDesk {
         let s = ["AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "TSLA", "JPM", "XOM"]
         let m = s.indices.map { i in s.indices.map { j in i == j ? 1 : r2(0.72 - 0.07 * Double(abs(i - j))) } }
         return decode(["items": [["sym": "SPY", "benchmark": true]] + s.map { ["sym": $0] },
-                       "structure": ["id": "pca", "title": "Watchlist-struktur (PCA)", "status": "ok", "views": [["kind": "matrix", "labels": s, "m": m, "min": -1, "max": 1]]] as [String: Any]])
+                       "structure": ["id": "pca", "title": "Watchlist structure (PCA)", "status": "ok", "views": [["kind": "matrix", "labels": s, "m": m, "min": -1, "max": 1]]] as [String: Any]])
     }
 
     static func analysis(_ sym: String, now: Date) -> EqAnalysis {
@@ -97,17 +97,17 @@ enum DemoDesk {
         func panel(_ id: String, _ title: String, _ views: [[String: Any]]) -> [String: Any] { ["id": id, "title": title, "status": "ok", "note": "Demo: made-up numbers.", "views": views] }
         let annual = sd * sqrt(252)
         return decode(["sym": sym, "asof": days.last ?? "", "n": 510, "analyses": [
-            panel("perf", "Afkast og drawdown", [
-                ["kind": "stats", "rows": [stat("1 måned", (b[251].c / b[230].c - 1) * 100), stat("6 måneder", (b[251].c / b[125].c - 1) * 100), stat("1 år", (b[251].c / base - 1) * 100), stat("Maks. drawdown", falls.min() ?? 0)]],
-                ["kind": "line", "d": days, "unit": "indeks", "refLines": [["y": 100, "label": "start"]], "series": [["name": sym, "v": b.map { r4($0.c / base * 100) }, "color": "amber"], ["name": "SPY", "v": market, "color": "dim"]]],
+            panel("perf", "Return and drawdown", [
+                ["kind": "stats", "rows": [stat("1 month", (b[251].c / b[230].c - 1) * 100), stat("6 months", (b[251].c / b[125].c - 1) * 100), stat("1 year", (b[251].c / base - 1) * 100), stat("Max drawdown", falls.min() ?? 0)]],
+                ["kind": "line", "d": days, "unit": "index", "refLines": [["y": 100, "label": "start"]], "series": [["name": sym, "v": b.map { r4($0.c / base * 100) }, "color": "amber"], ["name": "SPY", "v": market, "color": "dim"]]],
                 ["kind": "line", "d": days, "unit": "%", "series": [["name": "Drawdown", "v": falls, "color": "dn"]]],
             ]),
-            panel("vol", "Volatilitet og GARCH-prognose", [
-                ["kind": "stats", "rows": [stat("Betinget vol nu", annual), stat("Prognose 5 dage", annual * 1.02, ci: [annual * 0.5, annual * 1.6]), stat("Prognose 21 dage", annual * 1.04, ci: [annual * 0.7, annual * 1.5])]],
+            panel("vol", "Volatility and GARCH forecast", [
+                ["kind": "stats", "rows": [stat("Conditional vol now", annual), stat("Forecast, 5 days", annual * 1.02, ci: [annual * 0.5, annual * 1.6]), stat("Forecast, 21 days", annual * 1.04, ci: [annual * 0.7, annual * 1.5])]],
                 ["kind": "bands", "d": (5...21).map { "+\($0)d" }, "mid": (5...21).map { annual * (1.02 + Double($0) * 0.001) }, "lo": (5...21).map { annual * (0.42 + Double($0) * 0.013) }, "hi": (5...21).map { annual * (1.68 - Double($0) * 0.008) }, "unit": "%"],
             ]),
-            panel("dist", "Fordeling og halerisiko", [
-                ["kind": "stats", "rows": [stat("VaR 95 % (1 dag)", sd * 1.62, "%", 2), stat("ES 95 %", sd * 2.1, "%", 2)]],
+            panel("dist", "Distribution and tail risk", [
+                ["kind": "stats", "rows": [stat("VaR 95% (1 day)", sd * 1.62, "%", 2), stat("ES 95%", sd * 2.1, "%", 2)]],
                 ["kind": "hist", "unit": "%", "bins": bins.indices.map { i in ["x0": (Double(i) / 3 - 3.5) * sd, "x1": (Double(i + 1) / 3 - 3.5) * sd, "n": bins[i]] as [String: Any] }],
             ]),
         ]])

@@ -57,6 +57,6 @@ export function journalNews(before: TradeRow[], after: TradeRow[]): string {
   const added = after.filter((t) => !known.has(t.id));
   const open = (ts: TradeRow[]) => ts.filter((t) => t.status === "open").length;
   return added.length === 1 && added[0].status === "open" && open(after) === open(before) + 1
-    ? `${added[0].symbol} registreret i journalen`
-    : "Journalen er opdateret";
+    ? `${added[0].symbol} added to the journal`
+    : "The journal is updated";
 }

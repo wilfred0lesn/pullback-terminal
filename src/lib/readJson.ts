@@ -4,7 +4,7 @@
 /** Kaster ved for stor eller ugyldig krop; kalderen svarer 400. */
 export async function readJsonCapped<T = unknown>(req: Request, maxBytes: number): Promise<T> {
   const declared = Number(req.headers.get("content-length") ?? "0");
-  if (Number.isFinite(declared) && declared > maxBytes) throw new Error("for stor");
+  if (Number.isFinite(declared) && declared > maxBytes) throw new Error("too large");
   if (!req.body) throw new Error("tom");
   const reader = req.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -15,7 +15,7 @@ export async function readJsonCapped<T = unknown>(req: Request, maxBytes: number
     size += value.byteLength;
     if (size > maxBytes) {
       await reader.cancel().catch(() => {});
-      throw new Error("for stor");
+      throw new Error("too large");
     }
     chunks.push(value);
   }

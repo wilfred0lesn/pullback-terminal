@@ -2,7 +2,7 @@
 // serveren beder om (Retry-After), og så prøves der igen, højst `tries` gange i alt. 429 er derfor
 // aldrig en fejl eller et log-ud i brugerfladen, kun "vent et øjeblik".
 
-export const BUSY_TEXT = "Serveren har travlt lige nu. Vent et øjeblik, og prøv igen.";
+export const BUSY_TEXT = "The server is busy right now. Wait a moment and try again.";
 
 /** Fejl, når serveren stadig svarer 429 efter de tilladte forsøg. Vises roligt, ikke som en fejl. */
 export class BusyError extends Error {
@@ -26,13 +26,13 @@ export function retryAfterMs(res: Response, now = Date.now()): number {
 
 const wait = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
-    if (signal?.aborted) return reject(new DOMException("Afbrudt", "AbortError"));
+    if (signal?.aborted) return reject(new DOMException("Aborted", "AbortError"));
     const t = setTimeout(resolve, ms);
     signal?.addEventListener(
       "abort",
       () => {
         clearTimeout(t);
-        reject(new DOMException("Afbrudt", "AbortError"));
+        reject(new DOMException("Aborted", "AbortError"));
       },
       { once: true },
     );

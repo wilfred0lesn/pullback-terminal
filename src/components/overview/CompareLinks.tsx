@@ -5,19 +5,19 @@ import Link from "next/link";
 import { Panel } from "../panels";
 
 const CARDS: [string, string, { run?: string; href?: string }][] = [
-  ["Handler jeg bedre end modellen?", "Dine handler pr. par og måned mod modellens", { run: "PORT" }],
-  ["Samme periode, dig mod modellen", "Kun de dage, du selv har handlet", { href: "/kant#pk-model" }],
-  ["Er jeg blevet bedre?", "Kontoen nu mod dine gamle handler", { href: "/kant#pk-sammenlign" }],
-  ["Virker modellen stadig?", "Nye handler mod backtesten", { run: "FWD" }],
-  ["Hvor sikker er pass-chancen?", "Chancen ved forskellige antagelser om kanten", { run: "PASS" }],
-  ["Hvilke par følges ad?", "Korrelation mellem alle par", { run: "CORR" }],
-  ["Hvilken valuta er stærkest?", "Alle otte valutaer mod hinanden", { run: "FXC" }],
-  ["Var det bare held?", "Dit resultat mod tilfældige strategier", { href: "/held" }],
+  ["Do I trade better than the model?", "Your trades per pair and month against the model's", { run: "PORT" }],
+  ["Same period, you against the model", "Only the days you have traded yourself", { href: "/kant#pk-model" }],
+  ["Have I become better?", "The account now against your old trades", { href: "/kant#pk-sammenlign" }],
+  ["Does the model still work?", "New trades against the backtest", { run: "FWD" }],
+  ["How sure is the chance to pass?", "The chance with different assumptions about the edge", { run: "PASS" }],
+  ["Which pairs move together?", "Correlation between all pairs", { run: "CORR" }],
+  ["Which currency is strongest?", "All eight currencies against each other", { run: "FXC" }],
+  ["Was it just luck?", "Your result against random strategies", { href: "/held" }],
 ];
 
 export function CompareLinks({ onRun }: { onRun: (code: string) => void }) {
   return (
-    <Panel title="FLERE SAMMENLIGNINGER" className="col-12">
+    <Panel title="More comparisons" className="col-12">
       <div className="cmp-cards">
         {CARDS.map(([q, sub, to]) => {
           const body = (

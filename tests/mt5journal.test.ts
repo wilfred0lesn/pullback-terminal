@@ -5,7 +5,7 @@ import { LIVE_SYMBOLS } from "../src/lib/config";
 
 // Scriptet er ren JavaScript uden typer og kører direkte på Mac'en
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const { applyOps, PAIRS, parseExport, parseLogOpens, plan, signalDate, tradeId } = script as any;
+const { applyOps, liveQuotes, PAIRS, parseExport, parseLogOpens, plan, signalDate, tradeId } = script as any;
 
 const LOGIN = 1234567;
 const sec = (s: string) => Date.parse(s) / 1000;
@@ -156,4 +156,12 @@ test("to lukninger på én gang: balancen venter på den seneste", async () => {
   const { db } = fakeDb();
   await applyOps({ ...quiet, ops: plan({ ...base, exp: e }), exp: e, state, db });
   assert.equal((state.balanceDue as { after: number }).after, late.closedAt);
+});
+
+test("kurs og gevinst følger journalens række, og en gammel fil uden dem giver intet", () => {
+  const file = (live?: unknown) => JSON.stringify({ v: 1, login: LOGIN, ...exp({ positions: [pos] }), live });
+  const e = parseExport(file([{ id: 900, px: 1.9629, pnlUsd: -0.66 }, { id: 901, px: 0, pnlUsd: 1 }]), LOGIN);
+  assert.deepEqual(liveQuotes(e, {}, LOGIN), { at: e.at * 1000, rows: [{ id: tradeId(LOGIN, 900), px: 1.9629, pnl: -0.66 }] });
+  assert.equal(liveQuotes(e, { 900: "egen" }, LOGIN).rows[0].id, "egen");
+  assert.equal(liveQuotes(parseExport(file(), LOGIN), {}, LOGIN), null);
 });

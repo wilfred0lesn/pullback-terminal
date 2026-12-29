@@ -12,7 +12,7 @@ async function Loader({ searchParams }: { searchParams: PageProps<"/login">["sea
 
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
-    <Suspense fallback={<div className="boot" />}>
+    <Suspense fallback={<div className="lg" />}>
       <Loader searchParams={searchParams} />
     </Suspense>
   );

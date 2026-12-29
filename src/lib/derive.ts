@@ -92,9 +92,10 @@ export function derive(snap: Snapshot, account: AccountSettings, trades: TradeRo
   // ── Åbne positioner ─────────────────────────────────────────────────────
   const open: OpenPosition[] = openTrades.map((t) => {
     const s = bySym.get(t.symbol);
-    if (!s) return { t, s, nowPx: null, pnlUsd: null, r: null, status: "hold", why: "ingen data", exitAtClose: false };
-    const nowPx = livePx(s);
-    const pnlUsd = (nowPx - t.entry_px) * t.side * t.lots * account.lotUnits * s.usdPerUnit;
+    if (!s) return { t, s, nowPx: null, pnlUsd: null, r: null, status: "hold", why: "No data", exitAtClose: false };
+    // MT5's egne tal, når de er friske; ellers regnes gevinsten ud fra sidste hentede kurs, uden swap
+    const nowPx = t.live?.px ?? livePx(s);
+    const pnlUsd = t.live?.pnl ?? (nowPx - t.entry_px) * t.side * t.lots * account.lotUnits * s.usdPerUnit;
     const r = t.risk_usd > 0 ? pnlUsd / t.risk_usd : null;
     // Er handlens eget stop ramt (seneste lukkede bar eller i dag)?
     const lastBar = s.chart;
@@ -108,18 +109,18 @@ export function derive(snap: Snapshot, account: AccountSettings, trades: TradeRo
     let exitAtClose = false;
     if (barHit || liveHit) {
       status = "stop";
-      why = "Stop ser ud til at være ramt — tjek MT5";
+      why = "The stop appears to have been hit. Check MT5.";
     } else if (s.pendingExit === t.side) {
       status = "exit";
-      why = s.pendingReason === "time" ? `Tidsstop (${snap.params.maxBars} bars)` : `Close krydsede SMA${snap.params.exitLen}`;
+      why = s.pendingReason === "time" ? `Time stop (${snap.params.maxBars} bars)` : `The price closed across its ${snap.params.exitLen}-day average.`;
     } else if (s.pos === t.side) {
       status = "hold";
-      why = `Exit når close ${t.side > 0 ? ">" : "<"} ${s.exitTrig?.toFixed(s.digits) ?? "–"}`;
+      why = `Exit when close ${t.side > 0 ? ">" : "<"} ${s.exitTrig?.toFixed(s.digits) ?? "–"}`;
       exitAtClose = !liveHit && s.live?.wouldSig === 2 * t.side;
-      if (exitAtClose) why += " — udløses ved dagens close, hvis kursen holder";
+      if (exitAtClose) why += ". Triggers at today's close if the price holds.";
     } else {
       status = "flat";
-      why = "Modellen er ude af handlen — luk";
+      why = "The model is out of this trade. Close it.";
     }
     return { t, s, nowPx, pnlUsd, r, status, why, exitAtClose };
   });
@@ -215,11 +216,11 @@ export function ticketText(t: Ticket): string {
   const d = t.s.digits;
   return [
     `${t.side > 0 ? "BUY" : "SELL"} ${t.s.sym}`,
-    `Volume: ${t.sizing.lots.toFixed(2)} lot`,
+    `Volume: ${t.sizing.lots.toFixed(2)} lots`,
     `Entry: market (ref ${t.entryRef.toFixed(d)})`,
     `Stop Loss: ${t.stop.toFixed(d)}`,
-    `Exit: daglig close ${t.side > 0 ? ">" : "<"} SMA7 eller tidsstop ${t.timeStopDay ?? ""}`.trim(),
-    `Risiko: $${t.sizing.riskUsd.toFixed(2)}`,
+    `Exit: daily close ${t.side > 0 ? ">" : "<"} SMA7 or time stop ${t.timeStopDay ?? ""}`.trim(),
+    `Risk: $${t.sizing.riskUsd.toFixed(2)}`,
   ].join("\n");
 }
 

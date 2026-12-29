@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { PageFrame } from "@/components/PageFrame";
+import { Boot } from "@/components/sheet/Boot";
 import LuckTerminal from "@/components/timeluck/LuckTerminal";
 import { requireSession } from "@/lib/auth";
 import { loadSnapshot } from "@/lib/load";
 import { getUser } from "@/lib/users";
 
-export const metadata: Metadata = { title: "FTMO-QS · Heldmaskinen" };
+export const metadata: Metadata = { title: "Pullback Terminal · Luck Machine" };
 
 // Kun lukkekurser sendes til browseren. Strategierne laves og prøves der.
 async function Loader() {
@@ -21,27 +22,9 @@ async function Loader() {
   return <LuckTerminal px={px} days={days} />;
 }
 
-function Boot() {
-  return (
-    <div className="boot">
-      <div className="boot-box">
-        <div className="panel-h">
-          <span className="t">FTMO-QS · HELDMASKINEN</span>
-        </div>
-        <div className="boot-b">
-          <div className="dim">Finder mønter frem…</div>
-          <div>
-            <span className="amber">&gt;</span> <span className="boot-cursor" />
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export default function Page() {
   return (
-    <PageFrame fallback={<Boot />}>
+    <PageFrame fallback={<Boot title="Luck Machine" lines={["Getting the coins ready…"]} />}>
       <Loader />
     </PageFrame>
   );

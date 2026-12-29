@@ -30,15 +30,15 @@ export interface Mt5Status {
 }
 
 export function mt5Status(hb: Heartbeat | null, now: number): Mt5Status {
-  if (!hb) return { state: "signal", label: "SIGNAL-ONLY", ageMs: null, detail: "Ingen EA-heartbeat koblet på · tjek i MT5, om EA'en selv handler", halted: false };
+  if (!hb) return { state: "signal", label: "SIGNAL-ONLY", ageMs: null, detail: "No EA heartbeat connected · check in MT5 whether the EA trades by itself", halted: false };
   const ageMs = Math.max(0, now - hb.at);
   const halted = hb.guard === "halted";
   const out = (state: Mt5State, label: Mt5Status["label"], detail: string): Mt5Status => ({ state, label, ageMs, detail, halted });
-  if (!hb.connected || ageMs >= OFFLINE_MS) return out("offline", "OFFLINE", "EA ikke forbundet · handler IKKE automatisk");
-  if (ageMs >= STALE_MS) return out("stale", "STALE", "Heartbeat forsinket · status er ikke bekræftet");
-  if (!hb.autoTrading || !hb.allowLive) return out("signal", "SIGNAL-ONLY", !hb.autoTrading ? "AutoTrading er slået fra" : "AllowLive er slået fra");
-  if (halted) return out("live", "LIVE", "Forbundet · FTMO-vagten har STOPPET nye ordrer");
-  return out("live", "LIVE", "EA forbundet · AutoTrading og AllowLive til");
+  if (!hb.connected || ageMs >= OFFLINE_MS) return out("offline", "OFFLINE", "EA not connected · NOT trading automatically");
+  if (ageMs >= STALE_MS) return out("stale", "STALE", "Heartbeat delayed · the status is not confirmed");
+  if (!hb.autoTrading || !hb.allowLive) return out("signal", "SIGNAL-ONLY", !hb.autoTrading ? "AutoTrading is off" : "AllowLive is off");
+  if (halted) return out("live", "LIVE", "Connected · The FTMO guard has STOPPED new orders");
+  return out("live", "LIVE", "EA connected · AutoTrading and AllowLive on");
 }
 
 export type DemoMode = "feed" | "live" | "signal" | "stale" | "offline" | "halted";

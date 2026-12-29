@@ -95,7 +95,7 @@ export class Feed {
 
   private async get(rest: string, interval: number) {
     const r = await fetch(`${REST}?pair=${rest}&interval=${interval}`, { signal: AbortSignal.timeout(10000) });
-    if (!r.ok) throw new Error(`Kraken svarede ${r.status}`);
+    if (!r.ok) throw new Error(`Kraken answered ${r.status}`);
     const c = parseOhlc(await r.json());
     await new Promise((ok) => window.setTimeout(ok, 1100));
     return c;
@@ -119,7 +119,7 @@ export class Feed {
       this.hourDone = hour;
       this.candleError = "";
     } catch (err) {
-      this.candleError = err instanceof Error ? err.message : "Lys kunne ikke hentes";
+      this.candleError = err instanceof Error ? err.message : "Candles could not be loaded";
       this.retryAt = Date.now() + 30000;
     } finally {
       this.loading = false;

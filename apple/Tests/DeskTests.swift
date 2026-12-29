@@ -22,7 +22,7 @@ private func near(_ a: Double?, _ b: Double?) -> Bool { a == nil && b == nil || 
     await T.run("aktier: manglende og forkerte felter vælter intet") {
         let s: EqSnapshot = try json(#"{"v":1,"rows":[{"sym":"A","px":10},{"sym":"B"},{"sym":"C","px":5,"chg":{"d1":"nej","w1":2},"spark":[1,null,3],"rsi14":71,"pe":null},7],"sectors":null}"#)
         T.equal(s.rows.map(\.sym), ["A", "C"]); T.equal(s.rows[0].name, "A"); T.check(s.sectors.isEmpty && s.rows[0].chg.d1 == nil && s.rows[0].tags.isEmpty, "tomme felter")
-        T.equal(s.rows[1].spark, [1, 3]); T.equal(s.rows[1].tags, ["RSI HIGH"])
+        T.equal(s.rows[1].spark, [1, 3]); T.equal(s.rows[1].tags, ["RSI high"])
         T.equal(EqSort.rsi.sorted(s.rows, .d1).map(\.sym), ["C", "A"]); T.equal(EqSort.rsi.sorted(s.rows, .d1, descending: false).map(\.sym), ["C", "A"], "manglende tal sidst")
         T.check(EqBreadth([], .d1).median == nil, "ingen rækker")
     }
@@ -88,7 +88,7 @@ private func near(_ a: Double?, _ b: Double?) -> Bool { a == nil && b == nil || 
         let rows = EdgeCompare.rows(imported: old, current: .init(all[0]), diff: all[0].diff), row = Dictionary(uniqueKeysWithValues: rows.map { ($0.name, $0) })
         T.equal(rows.count, 10)
         T.equal(row["Trades"]?.change?.value, "+1"); T.equal(row["Trades"]?.current.detail, "37 with R")
-        T.equal(row["Average R"]?.imported, .init(value: "+0.22R", detail: "-0.29R to +0.73R")); T.equal(row["Average R"]?.change, .init(value: "+0.02R", detail: "-0.65R to +0.69R"))
+        T.equal(row["Average R"]?.imported, .init(value: "+0.22 R", detail: "-0.29 R to +0.73 R")); T.equal(row["Average R"]?.change, .init(value: "+0.02 R", detail: "-0.65 R to +0.69 R"))
         T.equal(row["Win rate"]?.current, .init(value: "49%", detail: "33% to 64%")); T.equal(row["Win rate"]?.change?.value, "+2 pp")
         T.equal(row["Profit factor"]?.change?.value, "+0.06"); T.equal(row["Net result"]?.change?.value, "+$607.13")
         T.equal(row["Trades per month"]?.current.value, "32.5"); T.equal(row["Median risk"]?.change?.value, "+0.18 pp"); T.equal(row["Top 3 share of gains"]?.change?.value, "-3 pp")
@@ -96,7 +96,7 @@ private func near(_ a: Double?, _ b: Double?) -> Bool { a == nil && b == nil || 
         // Forskellen skal stemme med de to tal, også i retning
         for inR in [true, false] {
             let gap = EdgeCompare.Side(all[0]).fall(inR: inR)! - old!.fall(inR: inR)!, cell = row[inR ? "Max drawdown, R" : "Max drawdown, $"]!.change!
-            T.equal(cell.detail, gap < 0 ? "deeper" : "smaller", cell.value); T.equal(cell.value, inR ? Fmt.number(abs(gap)) + "R" : Fmt.money(abs(gap)))
+            T.equal(cell.detail, gap < 0 ? "deeper" : "smaller", cell.value); T.equal(cell.value, inR ? Fmt.number(abs(gap)) + " R" : Fmt.money(abs(gap)))
         }
         T.check(row["Win rate"]!.spoken("Test 10k").contains("Difference: +2 percentage points."), "VoiceOver")
         let alone = EdgeCompare.rows(imported: nil, current: .init(all[1]), diff: all[1].diff)
@@ -126,13 +126,13 @@ private func near(_ a: Double?, _ b: Double?) -> Bool { a == nil && b == nil || 
         func held(_ ci: String, _ word: String = "no-clear-difference") throws -> EdgeDiff { try json("{\"nImported\":40,\"nCurrent\":40,\"minTrades\":30,\"expR\":{\"value\":0.5,\"ci\":\(ci)},\"verdict\":\"\(word)\",\"movedImported\":3,\"withheld\":true}") }
         let kept = EdgeCompare.finding(try held("[0.1,0.9]"), account: "X")
         T.check(kept.title == "Cannot be decided" && kept.text.contains("3 journal trades") && !kept.text.contains("chance"), kept.text); T.check(try !held("[-0.1,0.9]").withheld, "kun når tallene pegede på bedre")
-        T.check(EdgeCompare.finding(try diff(40, 40, "better"), account: "X").text.contains("X is 0.50R above the journal"), "retning i ord")
+        T.check(EdgeCompare.finding(try diff(40, 40, "better"), account: "X").text.contains("X is 0.50 R above the journal"), "retning i ord")
         func text(_ value: String, _ ci: String, _ word: String) throws -> String { EdgeCompare.finding(try json("{\"nImported\":40,\"nCurrent\":40,\"expR\":{\"value\":\(value),\"ci\":\(ci)},\"verdict\":\"\(word)\"}"), account: "X").text }
-        T.check(try text("-0.25", "[-0.4,-0.1]", "worse").contains("X is 0.25R below the journal"), "værre"); T.check(try text("-0.25", "[-0.6,0.1]", "no-clear-difference").contains("X is 0.25R below the journal, but"), "uklar")
+        T.check(try text("-0.25", "[-0.4,-0.1]", "worse").contains("X is 0.25 R below the journal"), "værre"); T.check(try text("-0.25", "[-0.6,0.1]", "no-clear-difference").contains("X is 0.25 R below the journal, but"), "uklar")
         T.check(try text("-0.001", "[-0.3,0.3]", "no-clear-difference").contains("about the same as in the journal"), "nul")
         let few = EdgeCompare.finding(try diff(18, 12, "too-few"), account: "X")
         T.check(few.few && few.text.contains("The journal has 18 and X has 12") && !few.text.lowercased().contains("better"), few.text)
-        T.check(EdgeCompare.finding(try diff(40, 40, "no-clear-difference", ",\"ci\":[-0.1,1.1]"), account: "X").text.contains("-0.10R to +1.10R"), "interval i sætningen")
+        T.check(EdgeCompare.finding(try diff(40, 40, "no-clear-difference", ",\"ci\":[-0.1,1.1]"), account: "X").text.contains("-0.10 R to +1.10 R"), "interval i sætningen")
         T.check(EdgeCompare.finding(nil, account: "X").few, "uden sammenligning")
         let old: Personal = try json(#"{"count":0,"report":null}"#), failed: Personal = try json(#"{"count":0,"report":null,"current":null}"#), odd: Personal = try json(#"{"count":0,"current":"nej"}"#)
         T.check(old.current == nil && !old.sendsCurrent, "ældre server"); T.check(failed.current == nil && failed.sendsCurrent && odd.current == nil && odd.sendsCurrent, "kunne ikke læses")
@@ -237,8 +237,18 @@ private func near(_ a: Double?, _ b: Double?) -> Bool { a == nil && b == nil || 
         let split = try TokenPage.parse(page("1a:[[\"2026-12-01\",1,2,3,4,5]]\n") + page(#"5:{"owner":true,"usage":{"v":1,"asOf":1796083200000,"days":"$1a"}}"#))
         T.equal(split?.days.first?.total(cache: true), 10, "værdi på egen linje")
     }
-    await T.run("alle tekster til de nye skærme er oversat") {
+    await T.run("desk-texts: på engelsk eller oversat") {
         let texts: [String] = try read("desk-texts.json")
+        T.check(texts.count > 70, "for få: \(texts.count)")
+        for t in texts {
+            let e = ServerText.english(t)
+            T.check(!looksDanish(e), "dansk tilbage: \(e)")
+            T.equal(ServerText.english(e), e, "engelsk røres ikke")
+        }
+    }
+    // En ældre server sender stadig de danske tekster (de ligger fast i filen)
+    await T.run("alle tekster til de nye skærme er oversat") {
+        let texts: [String] = try read("desk-texts-da.json")
         T.check(texts.count > 70, "for få: \(texts.count)")
         func numbers(_ s: String) -> [String] { s.matches(of: /\d+(?:\.\d+)?/).map { String($0.0) }.sorted() }
         // Ens på begge sprog

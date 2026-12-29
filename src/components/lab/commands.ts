@@ -1,16 +1,17 @@
-// Kommandolinjen på /lab: fanerne (1–6), skift overflade, CSV og de andre skærme.
+// Kommandolinjen på /lab: fanerne ved navn, skift overflade, CSV og de andre skærme. De danske koder virker stadig som aliaser.
+// Et tal er altid et par (1–20), og tasterne 1–6 er bladene i menuen, som på alle andre sider.
 
 import type { Suggestion } from "@/lib/functions";
 
 export type LabTab = "oversigt" | "overflade" | "forloeb" | "tid" | "runde4" | "protokol";
 
-export const LAB_TABS: { id: LabTab; n: number; label: string }[] = [
-  { id: "oversigt", n: 1, label: "Oversigt" },
-  { id: "overflade", n: 2, label: "3D-overflade" },
-  { id: "forloeb", n: 3, label: "Forløb" },
-  { id: "tid", n: 4, label: "Beslutningstid" },
-  { id: "runde4", n: 5, label: "Runde 4" },
-  { id: "protokol", n: 6, label: "Protokol" },
+export const LAB_TABS: { id: LabTab; label: string }[] = [
+  { id: "oversigt", label: "Overview" },
+  { id: "overflade", label: "3D surface" },
+  { id: "forloeb", label: "Progress" },
+  { id: "tid", label: "Time to a decision" },
+  { id: "runde4", label: "Round 4" },
+  { id: "protokol", label: "Protocol" },
 ];
 
 export type LabCmd =
@@ -28,18 +29,18 @@ interface Cmd {
 }
 
 export const LAB_CMDS: Cmd[] = [
-  { code: "OVERSIGT", alias: ["1", "KORT", "KANDIDATER", "LAB"], name: "Oversigt over kandidaterne", run: { kind: "tab", tab: "oversigt" } },
-  { code: "OVERFLADE", alias: ["2", "3D", "SURFACE", "OVDV"], name: "3D-overflade", run: { kind: "tab", tab: "overflade" } },
-  { code: "FORLØB", alias: ["3", "FORLOB", "TRACK", "HISTORIK"], name: "Forløb: løbende gennemsnit og t/log-LR", run: { kind: "tab", tab: "forloeb" } },
-  { code: "TID", alias: ["4", "BESLUTNING", "BESLUTNINGSTID", "WALD"], name: "Beslutningstid", run: { kind: "tab", tab: "tid" } },
-  { code: "RUNDE4", alias: ["5", "R4", "STRØMME", "STROMME", "GATES"], name: "Runde 4: 23 strømme mod grænserne", run: { kind: "tab", tab: "runde4" } },
-  { code: "PROTOKOL", alias: ["6", "SEGL", "HASH", "REGLER"], name: "Protokol: segl og regler", run: { kind: "tab", tab: "protokol" } },
-  { code: "SHARPE", alias: ["SHARPEFLADE"], name: "Overflade: rullende Sharpe", run: { kind: "surface", surface: "sharpe" } },
-  { code: "TIDSFLADE", alias: ["SPRTFLADE"], name: "Overflade: år til afgørelse", run: { kind: "surface", surface: "tid" } },
-  { code: "CSV", alias: ["EKSPORT"], name: "Hent kandidaterne som CSV", run: { kind: "csv" } },
-  { code: "FX", alias: ["TERMINAL", "HJEM"], name: "FX-terminalen", run: { kind: "go", href: "/" } },
-  { code: "AKT", alias: ["AKTIER", "EQ"], name: "Aktiesiden", run: { kind: "go", href: "/aktier" } },
-  { code: "KANT", alias: ["MINKANT"], name: "Min kant", run: { kind: "go", href: "/kant" } },
+  { code: "OVERVIEW", alias: ["CANDIDATES", "LAB", "OVERSIGT", "KORT", "KANDIDATER"], name: "Overview of the candidates", run: { kind: "tab", tab: "oversigt" } },
+  { code: "SURFACE", alias: ["3D", "OVDV", "OVERFLADE"], name: "3D surface", run: { kind: "tab", tab: "overflade" } },
+  { code: "PROGRESS", alias: ["TRACK", "HISTORY", "FORLØB", "FORLOB", "HISTORIK"], name: "Progress: running average and t/log-LR", run: { kind: "tab", tab: "forloeb" } },
+  { code: "TIME", alias: ["DECISION", "WALD", "TID", "BESLUTNING", "BESLUTNINGSTID"], name: "Time to a decision", run: { kind: "tab", tab: "tid" } },
+  { code: "ROUND4", alias: ["R4", "STREAMS", "GATES", "RUNDE4", "STRØMME", "STROMME"], name: "Round 4: 23 streams against the limits", run: { kind: "tab", tab: "runde4" } },
+  { code: "PROTOCOL", alias: ["SEALS", "HASH", "RULES", "PROTOKOL", "SEGL", "REGLER"], name: "Protocol: seals and rules", run: { kind: "tab", tab: "protokol" } },
+  { code: "SHARPE", alias: ["SHARPEFLADE"], name: "Surface: rolling Sharpe", run: { kind: "surface", surface: "sharpe" } },
+  { code: "TIMESURFACE", alias: ["TIDSFLADE", "SPRTFLADE"], name: "Surface: years to a decision", run: { kind: "surface", surface: "tid" } },
+  { code: "CSV", alias: ["EXPORT", "EKSPORT"], name: "Save the candidates as CSV", run: { kind: "csv" } },
+  { code: "TERMINAL", alias: ["FX", "HOME", "HJEM"], name: "Terminal", run: { kind: "go", href: "/" } },
+  { code: "STOCKS", alias: ["EQ", "AKT", "AKTIER"], name: "Stocks", run: { kind: "go", href: "/aktier" } },
+  { code: "EDGE", alias: ["MYEDGE", "KANT", "MINKANT"], name: "My Edge", run: { kind: "go", href: "/kant" } },
 ];
 
 const BY_WORD = new Map<string, Cmd>(LAB_CMDS.flatMap((c) => [[c.code, c] as [string, Cmd], ...c.alias.map((a) => [a, c] as [string, Cmd])]));

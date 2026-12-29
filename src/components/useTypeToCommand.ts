@@ -1,6 +1,6 @@
 "use client";
 
-// Skriv hvor som helst på siden → den gule kommandolinje får fokus og forslag med det samme (Bloomberg-stil).
+// Skriv hvor som helst på siden: kommandolinjen får fokus og forslag med det samme.
 // Første tegn sættes ind i linjen, så intet går tabt. Rører aldrig tastetryk, når man skriver i et andet felt,
 // når en dialog er åben, eller når Cmd/Ctrl/Alt holdes nede. Telefoner uden tastatur sender ingen keydown
 // uden for felter, så dér har det ingen effekt.
@@ -8,7 +8,7 @@
 import { dialogOpen } from "@/lib/dialog";
 import { useEffect, type RefObject } from "react";
 
-/** Tegn der allerede er genveje på skærmen (fx 1–9, [ ] ? /) — de beholder deres betydning. */
+/** Tegn der allerede er genveje på skærmen (fx 1–6, [ ] ? /) — de beholder deres betydning. */
 export type Reserved = (key: string) => boolean;
 
 function isEditable(el: Element | null): boolean {
@@ -35,8 +35,9 @@ export function typeInto(input: HTMLInputElement, text: string) {
   }
 }
 
-export function useTypeToCommand(inputRef: RefObject<HTMLInputElement | null>, reserved: Reserved = () => false) {
+export function useTypeToCommand(inputRef: RefObject<HTMLInputElement | null>, reserved: Reserved = () => false, on = true) {
   useEffect(() => {
+    if (!on) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.repeat) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -55,5 +56,5 @@ export function useTypeToCommand(inputRef: RefObject<HTMLInputElement | null>, r
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [inputRef, reserved]);
+  }, [inputRef, reserved, on]);
 }

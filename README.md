@@ -97,7 +97,7 @@ Udforskning på de 20 sete par: `npx tsx scripts/round3-explore.ts diag|variants
 - Terminalen handler `LIVE_SYMBOLS` = de 10 kernepar + de 10 hold-out-par. `SYMBOLS` er stadig forskningens træningssæt.
 - Kursopdateringen henter i hold á 8 symboler (Twelve Datas minutgrænse): 20 par ≈ 2 minutter, 20 credits pr. kørsel.
 - PINE-SCRIPTS-knappen (eller kommandoen `PINE`) genererer FTMO-QS og FTMO-QS Scanner i det øjeblik, man åbner vinduet,
-  ud fra terminalens aktuelle model, par, omkostninger og konto (`src/lib/pine.ts`). Versionen (fx `v2.3-xxxxx`) står i
+  ud fra terminalens aktuelle model, par, omkostninger og konto (`src/lib/pine.ts`). Versionen (fx `v2.6-xxxxx`) står i
   vinduet, i scriptets top og i TradingView-tabellen. Filerne i `pine/` er kun et øjebliksbillede til reference.
 
 ## Funktionsskærme i Bloomberg-stil (15. nov. 2026)

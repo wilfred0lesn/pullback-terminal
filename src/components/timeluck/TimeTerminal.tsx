@@ -2,9 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { PHASES, type AccountSettings } from "@/lib/config";
-import { cls, dayYear, num, signedUsd, usd } from "@/lib/format";
+import { niceStep, scale, ticks } from "@/lib/drawing";
+import { cls, dayYear, signed, signedUsd, usd } from "@/lib/format";
 import { meanR, replay, replayChallenge, startMonths, tally, type End, type Feed, type Run, type Tally } from "@/lib/timemachine";
-import { Cell, Pick, Shell, still, useSize } from "./bits";
+import { DimV, Drawing, Hatch, Line, Text } from "../drawing";
+import { Curve } from "../drawing/curve";
+import { Sheet } from "../sheet";
+import { Area, Pick, still } from "./bits";
 
 interface Props {
   feed: Feed | null;
@@ -17,57 +21,82 @@ const goalOf = (id: string) => PHASES.find((p) => p.id === id)!.targetPct;
 const T1 = goalOf("Challenge");
 const T2 = goalOf("Verification");
 const MARK: Record<End, string> = { pass: "✓", dead: "×", open: "–", cut: "·" };
-const WORD: Record<End, string> = { pass: "bestod", dead: "døde", open: "var stadig i gang", cut: "er ikke færdig, fordi data slutter" };
-const MON = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
-const MONTH = ["januar", "februar", "marts", "april", "maj", "juni", "juli", "august", "september", "oktober", "november", "december"];
+const WORD: Record<End, string> = { pass: "passed", dead: "failed", open: "was still running", cut: "is not finished, because the data ends" };
+const MONTH = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const monthName = (d: string) => `${MONTH[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
-const share = (t: Tally, k: "pass" | "dead" | "open") => (t.n ? `${Math.round((100 * t[k]) / t.n)} %` : "–");
-const took = (d: number | null) => (d === null ? "ingen" : d < 60 ? `typisk ${d} dage` : `typisk ${Math.round(d / 30.4)} måneder`);
+const share = (t: Tally, k: "pass" | "dead" | "open") => (t.n ? `${Math.round((100 * t[k]) / t.n)}%` : "–");
+const took = (d: number | null) => (d === null ? undefined : d < 60 ? `typically ${d} days` : `typically ${Math.round(d / 30.4)} months`);
 
+/** Forløbet som tegning: saldoen i trapper, gulvet som en tyk streg, målet stiplet og faldet fra toppen skraveret */
 function PathChart({ run, shown, from, pass, pass2, floor }: { run: Run; shown: number; from: number; pass: number; pass2: number; floor: number }) {
-  const [ref, w, h] = useSize();
   const t0 = Date.parse(run.start);
   const t1 = Math.max(Date.parse(run.endDate), t0 + 30 * 864e5);
-  const bals = [from, ...run.steps.map((s) => s.bal)];
-  const lo = Math.min(floor, ...bals);
-  const hi = Math.max(Number.isFinite(pass) ? pass : 0, ...bals);
-  const pad = (hi - lo) * 0.1 || 1;
-  const X = (d: number) => 8 + ((d - t0) / (t1 - t0)) * (w - 16);
-  const Y = (v: number) => 8 + (1 - (v - lo + pad) / (hi - lo + 2 * pad)) * (h - 16);
   const pts = run.steps.slice(0, shown);
   const p2 = run.phase2At;
-  const x2 = p2 ? X(Date.parse(run.steps[p2 - 1].d)) : null;
-  let d = `M${X(t0)},${Y(from)}`;
-  pts.forEach((s, k) => {
-    if (k === p2) d += `M${x2},${Y(from)}`;
-    d += `H${X(Date.parse(s.d)).toFixed(1)}V${Y(s.bal).toFixed(1)}`;
-  });
+  const inTwo = p2 !== undefined && shown > p2;
+  // Ny fase: saldoen begynder forfra, så de to faser er hver sin kurve
+  const legs = p2 ? [pts.slice(0, p2), pts.slice(p2)] : [pts];
+  const last = pts.at(-1)?.bal ?? from;
   return (
-    <div className="bl-chart tl-path" ref={ref}>
-      {w > 0 && (
-        <svg width={w} height={h} role="img" aria-label={`Balancen fra ${dayYear(run.start)} til ${dayYear(run.endDate)}. Kontoen ${WORD[run.end]}.`}>
-          {Number.isFinite(pass) && (
-            <>
-              <line className="goal" x1={0} x2={x2 ?? w} y1={Y(pass)} y2={Y(pass)} />
-              <text x={6} y={Y(pass) + 14}>MÅL {usd(pass, 0)}</text>
-            </>
-          )}
-          <line className="stop" x1={0} x2={w} y1={Y(floor)} y2={Y(floor)} />
-          <text x={6} y={Y(floor) + 14}>GULV {usd(floor, 0)}</text>
-          {x2 !== null && (
-            <>
-              <line className="now" x1={x2} x2={x2} y1={0} y2={h} />
-              <line className="goal" x1={x2} x2={w} y1={Y(pass2)} y2={Y(pass2)} />
-              <text x={w - 6} y={Y(pass2) - 6} textAnchor="end">FASE 2 · MÅL {usd(pass2, 0)}</text>
-            </>
-          )}
-          <path className="bal" d={d} />
-          {pts.map((s) => (
-            <circle key={s.i} className={s.usd >= 0 ? "won" : "lost"} cx={X(Date.parse(s.d))} cy={Y(s.bal)} r={pts.length > 60 ? 1.8 : 3} />
-          ))}
-        </svg>
-      )}
-    </div>
+    <Drawing className="tm-path" label={`The balance from ${dayYear(run.start)} to ${dayYear(run.endDate)}. The account ${WORD[run.end]}. Floor ${usd(floor, 0)}${Number.isFinite(pass) ? `, target ${usd(pass, 0)}` : ""}. Balance now ${usd(last, 0)}, ${signedUsd(last - from, 0)}.`}>
+      {({ w, h }) => {
+        const wide = w >= 560;
+        const [x0, x1, y0, y1] = [14, w - (wide ? 164 : 84), 14, h - 26];
+        const bals = [from, floor, ...run.steps.map((s) => s.bal), ...(Number.isFinite(pass) ? [pass] : []), ...(p2 ? [pass2] : [])];
+        const [lo, hi] = [Math.min(...bals), Math.max(...bals)];
+        const pad = (hi - lo) * 0.08 || 1;
+        // Lidt ekstra luft i toppen, så målet på gevinsten kan stå over kurven
+        const Y = scale(lo - pad, hi + pad, y1, y0 + 22);
+        const X = scale(t0, t1, x0, x1);
+        const step = niceStep(hi - lo, Math.max(3, (y1 - y0) / 52));
+        const goal = inTwo ? pass2 : pass;
+        const marks = [{ v: floor, text: `Floor ${usd(floor, 0)}` }, ...(Number.isFinite(goal) ? [{ v: goal, text: `Target ${usd(goal, 0)}` }] : [])];
+        const x2 = p2 ? X(Date.parse(run.steps[p2 - 1].d)) : null;
+        const end = pts.length ? X(Date.parse(pts[pts.length - 1].d)) : x0;
+        // Tidsaksen: så mange hele måneder, der er plads til
+        const all = (t1 - t0) / (30.44 * 864e5);
+        const every = [1, 2, 3, 6, 12, 24].find((n) => (n * (x1 - x0)) / all > 62) ?? 24;
+        const d0 = new Date(t0);
+        const at = Array.from({ length: Math.floor(all / every) + 1 }, (_, i) => new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() + i * every, 1)));
+        return (
+          <>
+            {ticks(lo - pad, hi + pad, step).map((v) => (
+              <g key={v}>
+                <Line x1={x0} x2={x1} y1={Y(v)} y2={Y(v)} kind="hair" className="dw-grid" />
+                <Line x1={x1} x2={x1 + 5} y1={Y(v)} y2={Y(v)} />
+                {!marks.some((m) => Math.abs(Y(m.v) - Y(v)) < 16) && <Text x={x1 + 10} y={Y(v)} tone="dim">{usd(v, 0)}</Text>}
+              </g>
+            ))}
+            <Line x1={x1} x2={x1} y1={y0} y2={y1} />
+            <Line x1={x0} x2={x1} y1={y1} y2={y1} />
+            {at.map((d) => (
+              <g key={d.getTime()}>
+                <Line x1={X(d.getTime())} x2={X(d.getTime())} y1={y1} y2={y1 + 5} />
+                {X(d.getTime()) < x1 - 56 && <Text x={X(d.getTime()) + 3} y={y1 + 14} tone="dim">{`${MONTH[d.getUTCMonth()].slice(0, 3)} ${d.getUTCFullYear()}`}</Text>}
+              </g>
+            ))}
+            {Number.isFinite(pass) && <Line x1={x0} x2={x2 ?? x1} y1={Y(pass)} y2={Y(pass)} kind="dash" className="is-ink" />}
+            {x2 !== null && (
+              <>
+                <Line x1={x2} x2={x2} y1={y0} y2={y1} />
+                <Line x1={x2} x2={x1} y1={Y(pass2)} y2={Y(pass2)} kind="dash" className="is-ink" />
+                <Text x={x2 + 6} y={y0 + 6} clear>Phase 2</Text>
+              </>
+            )}
+            <Line x1={x0} x2={x1} y1={Y(floor)} y2={Y(floor)} kind="trade" />
+            {marks.map((m) => <Text key={m.text} x={x1 + 10} y={Y(m.v)} tone="ink">{wide ? m.text : usd(m.v, 0)}</Text>)}
+            {legs.map((l, k) => {
+              const start = k ? (x2 as number) : x0;
+              const xs = [start, ...l.map((s) => X(Date.parse(s.d)))];
+              const vs = [from, ...l.map((s) => s.bal)];
+              if (k && !l.length) return null;
+              return <Curve key={k} steps values={vs} X={(i) => xs[i]} Y={Y} end={k === legs.length - 1 && run.end !== "pass" && run.end !== "dead" && shown === run.steps.length ? x1 : undefined} />;
+            })}
+            {pts.length > 0 && <DimV x={Math.min(end + 28, x1 - 34)} y1={Y(from)} y2={Y(last)} label={signedUsd(last - from, 0)} />}
+          </>
+        );
+      }}
+    </Drawing>
   );
 }
 
@@ -87,23 +116,18 @@ function Replay({ run, feed, from, pass, pass2, floor }: { run: Run; feed: Feed;
   const worst = run.steps.length ? run.steps.reduce((a, s) => (s.usd < a.usd ? s : a)) : null;
   const t = worst && feed.model.trades[worst.i];
   return (
-    <section className="tl-replay" aria-label="Afspilning">
-      <div className="tl-say">
-        <h2>STARTET I {monthName(run.start).toUpperCase()}</h2>
-        <p className="big">
-          Kontoen <b className={run.end}>{WORD[run.end]}</b>
-          {run.end === "pass" || run.end === "dead" ? ` ${dayYear(run.endDate)}` : ""} efter {n} {n === 1 ? "handel" : "handler"}.
-        </p>
-        {worst && worst.usd < 0 && t && (
-          <p>
-            Dyreste handel: {feed.model.syms[t[0]]} {t[1] > 0 ? "køb" : "salg"}, {signedUsd(worst.usd, 0)}, lukket {dayYear(worst.d)}.
-          </p>
-        )}
-        {run.phase2At !== undefined && <p>Første fase blev bestået efter {run.phase2At} handler. Derefter begyndte saldoen forfra.</p>}
-        {run.end === "dead" && <p>Død betyder her, at bufferen ikke længere rakte til den mindste handel, eller at gulvet blev ramt.</p>}
-      </div>
+    <Area title={`Started in ${monthName(run.start)}`} className="col-7 tm-replay" label="Replay">
+      <p className="tm-say">
+        The account {WORD[run.end]}
+        {run.end === "pass" || run.end === "dead" ? ` on ${dayYear(run.endDate)}` : ""} after {n} {n === 1 ? "trade" : "trades"}.
+      </p>
+      <p className="note">
+        {worst && worst.usd < 0 && t && `Largest loss: ${feed.model.syms[t[0]]} ${t[1] > 0 ? "buy" : "sell"}, ${signedUsd(worst.usd, 0)}, closed ${dayYear(worst.d)}. `}
+        {run.phase2At !== undefined && `The first phase was passed after ${run.phase2At} trades. Then the balance started over. `}
+        {run.end === "dead" && "Failed means here that the buffer no longer covered the smallest trade, or that the floor was hit."}
+      </p>
       <PathChart run={run} shown={shown} from={from} pass={pass} pass2={pass2} floor={floor} />
-      <div className="tl-ctl">
+      <div className="tm-ctl">
         <button
           type="button"
           className="btn"
@@ -115,14 +139,54 @@ function Replay({ run, feed, from, pass, pass2, floor }: { run: Run; feed: Feed;
             setPlay(true);
           }}
         >
-          {play ? "STOP" : "AFSPIL"}
+          {play ? "Stop" : "Play"}
         </button>
-        <input className="bl-scrub" type="range" min={0} max={n} value={shown} aria-label="Handel nummer" onChange={(e) => { setPlay(false); setShown(Number(e.target.value)); }} />
-        <span className="tl-now">
-          {last ? dayYear(last.d) : dayYear(run.start)} · <b>{usd(last?.bal ?? from, 0)}</b>
+        <input className="scrub" type="range" min={0} max={n} value={shown} aria-label="Trade number" onChange={(e) => { setPlay(false); setShown(Number(e.target.value)); }} />
+        <span className="tm-now">
+          {last ? dayYear(last.d) : dayYear(run.start)} <b>{usd(last?.bal ?? from, 0)}</b>
         </span>
       </div>
-    </section>
+    </Area>
+  );
+}
+
+/** Udfaldene som én bjælke: fyldt = bestod, tom = stadig i gang, skraveret = døde */
+function Outcomes({ t }: { t: Tally }) {
+  return (
+    <Drawing height={22} label={t.n ? `${share(t, "pass")} passed, ${share(t, "open")} still running, ${share(t, "dead")} failed` : "No complete periods"}>
+      {({ w, h }) => {
+        const X = scale(0, Math.max(1, t.n), 0, w - 1);
+        const [a, b] = [X(t.pass), X(t.pass + t.open)];
+        return (
+          <>
+            <rect className="dw-l dw-edge-2" x={0.5} y={2.5} width={w - 1} height={h - 5} />
+            {t.pass > 0 && <rect className="dw-gain" x={0} y={2} width={a} height={h - 4} />}
+            {t.dead > 0 && <Hatch x={b} y={2} w={w - b} h={h - 4} gap={4} strong outline />}
+          </>
+        );
+      }}
+    </Drawing>
+  );
+}
+
+function Outcome({ k, sub, t, on, onPick }: { k: string; sub: string; t: Tally; on: boolean; onPick: () => void }) {
+  const cell = (id: "pass" | "dead" | "open", extra?: string) => (
+    <td data-k={{ pass: "Passed", dead: "Failed", open: "Still running" }[id]}>
+      <b>{share(t, id)}</b> <small>{t[id]} of {t.n}{extra ? `, ${extra}` : ""}</small>
+    </td>
+  );
+  return (
+    <tr className={cls(on && "on")} onClick={onPick}>
+      <td>
+        <b>{k}</b> <small>{sub}</small>
+      </td>
+      <td className="tm-bar">
+        <Outcomes t={t} />
+      </td>
+      {cell("pass", took(t.medDays.pass))}
+      {cell("dead", took(t.medDays.dead))}
+      {cell("open")}
+    </tr>
   );
 }
 
@@ -148,9 +212,9 @@ export default function TimeTerminal({ feed, accounts, edge }: Props) {
 
   if (!feed || !acc || !view)
     return (
-      <Shell name="TIDSMASKINEN" sub="RIGTIGE HANDLER, ANDEN START" active="tid">
-        <section className="bl-head"><h1>Ingen handler at afspille endnu</h1><p>Siden virker, når terminalen har hentet kurser og beregnet modellens handler.</p></section>
-      </Shell>
+      <Sheet page="tid" title="Time Machine" sub="What if you had started in another month?">
+        <p className="empty">No trades to replay yet. The page works when the terminal has loaded prices and calculated the model&apos;s trades.</p>
+      </Sheet>
     );
   const s = acc.settings;
   const cur = view[who];
@@ -163,64 +227,82 @@ export default function TimeTerminal({ feed, accounts, edge }: Props) {
   const t = cur.t;
 
   return (
-    <Shell name="TIDSMASKINEN" sub="RIGTIGE HANDLER, ANDEN START" active="tid">
-      <section className="bl-head">
-        <h1>Hvad hvis du var startet en anden måned?</h1>
-        <p>Hvert felt er en konto, der åbner den første i måneden og tager modellens handler i den rækkefølge, de kom, én ad gangen og med dine regler for risiko. Vælg en måned for at se forløbet.</p>
-      </section>
-
-      <div className="tl-picks">
-        {accounts.length > 1 && <Pick label="REGLER FRA" value={acc.id} options={accounts.map((a) => [a.id, a.name.toUpperCase()])} onChange={setId} />}
-        <Pick label="START MED" value={who} options={[["now", `DIN BALANCE ${usd(s.balance, 0)}`], ["new", `NY CHALLENGE ${usd(s.acctSize, 0)}`]]} onChange={setWho} />
-        <Pick label="TID" value={months} options={[[12, "1 ÅR"], [24, "2 ÅR"], [60, "5 ÅR"]]} onChange={setMonths} />
-        <Pick label="KANT PR. HANDEL" value={honest} options={[["oos", `FORSIGTIG ${edge >= 0 ? "+" : ""}${num(edge)}R`], ["raw", `BACKTEST ${mean >= 0 ? "+" : ""}${num(mean)}R`]]} onChange={setHonest} />
+    <Sheet page="tid" title="Time Machine" sub="What if you had started in another month? The model's real trades, with your risk rules.">
+      <div className="valg">
+        {accounts.length > 1 && <Pick label="Rules from" value={acc.id} options={accounts.map((a) => [a.id, a.name])} onChange={setId} />}
+        <Pick label="Start with" value={who} options={[["now", `Your balance ${usd(s.balance, 0)}`], ["new", `New challenge ${usd(s.acctSize, 0)}`]]} onChange={setWho} />
+        <Pick label="Time" value={months} options={[[12, "1 year"], [24, "2 years"], [60, "5 years"]]} onChange={setMonths} />
+        <Pick label="Edge per trade" value={honest} options={[["oos", `Cautious ${signed(edge)} R`], ["raw", `Backtest ${signed(mean)} R`]]} onChange={setHonest} />
       </div>
 
-      <div className="bl-cells">
-        <Cell k="BESTOD" v={share(t, "pass")} s={`${t.pass} af ${t.n} · ${took(t.medDays.pass)}`} c="tl-pass" />
-        <Cell k="DØDE" v={share(t, "dead")} s={`${t.dead} af ${t.n} · ${took(t.medDays.dead)}`} c="tl-dead" />
-        <Cell k="STADIG I GANG" v={share(t, "open")} s={`${t.open} af ${t.n}`} />
-        <Cell k={who === "now" ? "NY CHALLENGE BESTOD" : "DIN BALANCE BESTOD"} v={share(view[who === "now" ? "new" : "now"].t, "pass")} s={who === "now" ? `først +${T1} %, så +${T2} %` : "samme måneder og regler"} />
-      </div>
-
-      <div className="tl-mapbox">
-        <table className="tl-map" aria-label="Udfald pr. startmåned">
-          <thead>
-            <tr><th scope="col">START</th>{MON.map((m, i) => <th key={i} scope="col">{m}</th>)}</tr>
-          </thead>
-          <tbody>
-            {years.map((y) => (
-              <tr key={y}>
-                <th scope="row">{y}</th>
-                {MON.map((_, i) => {
-                  const r = by.get(`${y}-${String(i + 1).padStart(2, "0")}`);
-                  return (
-                    <td key={i}>
-                      {r && (
-                        <button type="button" className={cls(r.end, r === run && "on")} aria-pressed={r === run} aria-label={`${monthName(r.start)}: ${WORD[r.end]}`} title={`${monthName(r.start)}: ${WORD[r.end]}`} onClick={() => setPick(r.start)}>
-                          {MARK[r.end]}
-                        </button>
-                      )}
-                    </td>
-                  );
-                })}
+      <div className="grid">
+        <section className="panel col-12" aria-label="Outcome">
+          <table className="tbl tm-out">
+            <thead>
+              <tr>
+                <th>Start with</th>
+                <th className="l">Share of starting months</th>
+                <th>Passed</th>
+                <th>Failed</th>
+                <th>Still running</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-        <p className="tl-key">
-          <span className="pass">✓ bestod</span>
-          <span className="dead">× døde</span>
-          <span className="open">– stadig i gang</span>
-          <span className="cut">· data slutter før tiden</span>
-        </p>
+            </thead>
+            <tbody>
+              <Outcome k="Your balance" sub={s.targetPct > 0 ? usd(s.balance, 0) : `${usd(s.balance, 0)}, no target`} t={view.now.t} on={who === "now"} onPick={() => setWho("now")} />
+              <Outcome k="New challenge" sub={`first +${T1}%, then +${T2}%`} t={view.new.t} on={who === "new"} onPick={() => setWho("new")} />
+            </tbody>
+          </table>
+          <p className="note tm-warn">
+            Do not read the shares as your chance. Nearby months share almost all trades, so {t.n} starting months are only about {t.separate} separate periods.
+          </p>
+        </section>
+
+        <Area title="Choose a starting month" className="col-5">
+          <table className="tm-map" aria-label="Outcome per starting month">
+            <thead>
+              <tr>
+                <th scope="col">Start</th>
+                {MONTH.map((m) => (
+                  <th key={m} scope="col" aria-label={m}>
+                    {m.slice(0, 3)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {years.map((y) => (
+                <tr key={y}>
+                  <th scope="row">{y}</th>
+                  {MONTH.map((_, i) => {
+                    const r = by.get(`${y}-${String(i + 1).padStart(2, "0")}`);
+                    return (
+                      <td key={i}>
+                        {r && (
+                          <button type="button" className={cls(r.end, r === run && "on")} aria-pressed={r === run} aria-label={`${monthName(r.start)}: ${WORD[r.end]}`} title={`${monthName(r.start)}: ${WORD[r.end]}`} onClick={() => setPick(r.start)}>
+                            <span>{MARK[r.end]}</span>
+                          </button>
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <ul className="tm-key">
+            <li className="pass"><i>✓</i> passed</li>
+            <li className="dead"><i><span>×</span></i> failed</li>
+            <li className="open"><i>–</i> still running</li>
+            <li className="cut"><i>·</i> the data ends first</li>
+          </ul>
+          <p className="note">Each field is an account that opens on the first of the month and takes the model&apos;s trades in the order they came, one at a time.</p>
+        </Area>
+
+        <Replay key={`${run.start}-${who}-${months}-${honest}-${acc.id}`} run={run} feed={feed} from={cur.bal} pass={pass} pass2={s.acctSize * (1 + T2 / 100)} floor={floor} />
       </div>
-
-      <Replay key={`${run.start}-${who}-${months}-${honest}-${acc.id}`} run={run} feed={feed} from={cur.bal} pass={pass} pass2={s.acctSize * (1 + T2 / 100)} floor={floor} />
-
-      <p className="bl-note">
-        Læs ikke procenten som din chance. Nabomåneder deler næsten alle handler, så {t.n} startmåneder svarer kun til cirka {t.separate} helt adskilte perioder. Modellens regler er valgt med kendskab til en del af årene, og antallet af valutapar var mindre før 2020. Derfor er den forsigtige kant valgt fra start: hver handel er flyttet lige meget, så gennemsnittet passer med det, modellen har klaret på kurser, den ikke er bygget på. Et stop koster det samme i dollars som i dag, og FTMO&apos;s daglige tabsgrænse, gebyret og swap-ændringer er ikke regnet med.
+      <p className="note foot">
+        The model&apos;s rules were chosen with knowledge of some of the years, and there were fewer currency pairs before 2020. That is why the cautious edge is selected from the start: every trade is moved by the same amount, so the average matches what the model has done on prices it was not built on. A stop costs the same in dollars as today, and FTMO&apos;s daily loss limit, the fee and changes in swap are not included.
       </p>
-    </Shell>
+    </Sheet>
   );
 }

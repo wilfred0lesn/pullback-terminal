@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useMemo, type ReactNode } from "react";
 import { PHASES, STRESS_STOP_R, TV_REFERENCE, type AccountSettings } from "@/lib/config";
+import { textWidth } from "@/lib/drawing";
 import { eventsFor } from "@/lib/data/calendar";
 import { livePx, type Derived, type OpenPosition, type Ticket, type WatchItem } from "@/lib/derive";
 import { cls, day, dayYear, isNum, lots, num, pct, px, rMult, short, signed, signedUsd, stamp, move, tone, usd } from "@/lib/format";
@@ -13,6 +14,11 @@ import { execAdvice, execWindow, type ExecWindow } from "@/lib/time";
 import type { PerfStats } from "@/lib/quant/stats";
 import type { Snapshot, SymSnap } from "@/lib/snapshot";
 import type { Account, BalancePoint, TradeRow } from "@/lib/store";
+import { trendOf } from "@/lib/tradeCase";
+import { Drawing, LimitsBar, Line, Path, Side, SideMark, Text } from "./drawing";
+import { exitReason } from "./storedText";
+import { bare, waitsFor, whyOf, type LimitSource } from "./terminal/model";
+import { Position, Vectors } from "./marked/Relations";
 import { EquityChart, FanChart, HoldBars, RHist, Spark, YearBars } from "./charts";
 
 const PriceChart = dynamic(() => import("./PriceChart"), { ssr: false });
@@ -23,7 +29,7 @@ export function Panel(props: {
   title: string;
   meta?: ReactNode;
   right?: ReactNode;
-  fk?: string;
+ 
   className?: string;
   bodyClass?: string;
   children: ReactNode;
@@ -35,29 +41,23 @@ export function Panel(props: {
         {props.meta && <span className="m">{props.meta}</span>}
         <span className="sp" />
         {props.right}
-        {props.fk && <span className="k">{props.fk}</span>}
       </header>
       <div className={cls("panel-b", props.bodyClass)}>{props.children}</div>
     </section>
   );
 }
 
-/** Måler centreret om nul. `range` er udslaget til hver side, `thr` tegner tærskler. */
-function Meter({ v, range, thr, color }: { v: number | null; range: number; thr?: number; color: string }) {
-  if (!isNum(v)) return <span className="meter" />;
-  const f = Math.max(-1, Math.min(1, v / range));
-  const left = f >= 0 ? 50 : 50 + f * 50;
+/** Lille vektor fra en midterlinje: fyldt til højre er plus, hul til venstre er minus. `thr` er grænsen for en trend. */
+function Mini({ v, range, thr, w = 66 }: { v: number | null; range: number; thr?: number; w?: number }) {
+  const X = (x: number) => Math.round(w / 2 + (Math.max(-1, Math.min(1, x / range)) * (w - 4)) / 2);
+  const a = isNum(v) ? X(v) : X(0);
+  const over = isNum(v) && thr !== undefined && Math.abs(v) > thr;
   return (
-    <span className="meter" aria-hidden>
-      {thr !== undefined && (
-        <>
-          <i className="thr" style={{ left: `${50 + (thr / range) * 50}%` }} />
-          <i className="thr" style={{ left: `${50 - (thr / range) * 50}%` }} />
-        </>
-      )}
-      <i style={{ left: `${left}%`, width: `${Math.abs(f) * 50}%`, background: color }} />
-      <i className="mid" />
-    </span>
+    <svg className="pa-mini" width={w} height={14} viewBox={`0 0 ${w} 14`} aria-hidden>
+      {thr !== undefined && [-thr, thr].map((t) => <Line key={t} x1={X(t)} x2={X(t)} y1={3} y2={11} />)}
+      {isNum(v) && a !== X(0) && <rect className={cls("ch-bar", v < 0 && "is-hollow", over && "is-ink")} x={Math.min(a, X(0)) + (v < 0 ? 0.5 : 0)} y={v < 0 ? 5.5 : 5} width={Math.max(1, Math.abs(a - X(0)) - (v < 0 ? 1 : 0))} height={v < 0 ? 4 : 5} />}
+      <Line x1={X(0)} x2={X(0)} y1={1} y2={13} kind="centre" />
+    </svg>
   );
 }
 
@@ -89,6 +89,8 @@ export function ActionsPanel(props: {
   activeId: string;
   multi: boolean;
   d: Derived;
+  /** Tabsgrænserne: en konto med en brudt grænse må ikke stå som klar */
+  limits: LimitSource;
   groups: TicketGroup[];
   exits: ExitItem[];
   /** Positioner hvor modellen går ud ved dagens close, hvis kursen holder */
@@ -115,39 +117,41 @@ export function ActionsPanel(props: {
   return (
     <Panel
       id="sec-orders"
-      title="HANDLINGER"
-      meta={`signaler fra close ${day(snap.lastClosed)}`}
-      fk="1"
+      title="Actions"
+      meta={`signals from the close ${day(snap.lastClosed)}`}
+     
       className="fill"
       bodyClass="scroll"
     >
       {props.exits.map(({ a, p }) => (
-        <div key={p.t.id} className="ticket exit">
-          <div className="ticket-h">
-            <span className="chip solid-amber">{p.status === "stop" ? "STOP?" : "✕ LUK"}</span>
+        <div key={p.t.id} className="pa-tk is-act">
+          <div className="pa-tk-h">
+            <span className="chip solid-amber">{p.status !== "stop" ? "Close" : bare(p) ? "No stop" : "Stop?"}</span>
             <span className="sym">{p.t.symbol}</span>
             <span className="dim">
-              {p.t.side > 0 ? "LONG" : "SHORT"} {lots(p.t.lots)}
+              {p.t.side > 0 ? "Buy" : "Sell"} {lots(p.t.lots)} lots
             </span>
             <span style={{ flex: 1 }} />
             <span className={tone(p.pnlUsd)}>{signedUsd(p.pnlUsd)}</span>
           </div>
-          <div className="ticket-b">
+          <div className="pa-tk-b">
             {props.multi && (
-              <div className="dim" style={{ marginBottom: 3 }}>
-                KONTO <span className="white">{a.name}</span>
+              <div className="dim">
+                Account <span className="white">{a.name}</span>
               </div>
             )}
-            <div className="amber">{p.why}</div>
+            <div className={bare(p) ? "pa-alarm" : "white"}>{whyOf(p)}</div>
             <div className="note">
-              {p.status === "stop"
-                ? "Kursen har været ved dit stop. Bekræft i MT5 og registrér resultatet."
-                : `Luk positionen i MT5 ved markedspris — ikke i rollover-timen kl. ${win.closeDk}–${win.reopenDk} dansk tid, hvor spreadet er bredt. Registrér derefter resultatet her.`}
+              {p.status === "stop" && bare(p)
+                ? "If the trade is already closed in MT5, register the result here."
+                : p.status === "stop"
+                ? "The price has been at your stop. Confirm in MT5 and register the result."
+                : `Close the position in MT5 at the market price, but not in the rollover hour ${win.closeDk} to ${win.reopenDk} Copenhagen time, when the spread is wide. Then register the result here.`}
             </div>
             {advice && p.status !== "stop" && <div className="note warn">{advice}</div>}
-            <div className="ticket-f">
+            <div className="pa-tk-f">
               <button className="btn pri" onClick={() => props.onClose(p, a.id)}>
-                REGISTRÉR LUKNING
+                Register the close
               </button>
             </div>
           </div>
@@ -155,30 +159,29 @@ export function ActionsPanel(props: {
       ))}
 
       {soon.map(({ a, p }) => (
-        <div key={`soon-${p.t.id}`} className="ticket exit">
-          <div className="ticket-h">
-            <span className="chip solid-amber">LUK FØR CLOSE?</span>
+        <div key={`soon-${p.t.id}`} className="pa-tk is-act">
+          <div className="pa-tk-h">
+            <span className="chip solid-amber">Close before the daily close?</span>
             <span className="sym">{p.t.symbol}</span>
             <span className="dim">
-              {p.t.side > 0 ? "LONG" : "SHORT"} {lots(p.t.lots)}
+              {p.t.side > 0 ? "Buy" : "Sell"} {lots(p.t.lots)} lots
             </span>
             <span style={{ flex: 1 }} />
             <span className={tone(p.pnlUsd)}>{signedUsd(p.pnlUsd)}</span>
           </div>
-          <div className="ticket-b">
+          <div className="pa-tk-b">
             {props.multi && (
-              <div className="dim" style={{ marginBottom: 3 }}>
-                KONTO <span className="white">{a.name}</span>
+              <div className="dim">
+                Account <span className="white">{a.name}</span>
               </div>
             )}
-            <div className="amber">{p.why}</div>
+            <div className={bare(p) ? "pa-alarm" : "white"}>{whyOf(p)}</div>
             <div className="note">
-              Lukker du nu, før kl. {win.closeDk} dansk tid, undgår du rollover-spreadet og en nats swap. Modellen lukker selv ved næste
-              åbning, så kursen er næsten den samme — men signalet er først endeligt ved close.
+              If you close now, before {win.closeDk} Copenhagen time, you avoid the rollover spread and one night of swap. The model itself closes at the next open, so the price is almost the same. But the signal is only final at the daily close.
             </div>
-            <div className="ticket-f">
+            <div className="pa-tk-f">
               <button className="btn pri" onClick={() => props.onClose(p, a.id)}>
-                REGISTRÉR LUKNING
+                Register the close
               </button>
             </div>
           </div>
@@ -192,6 +195,7 @@ export function ActionsPanel(props: {
           snap={snap}
           account={props.account}
           d={d}
+          limits={props.limits}
           activeId={props.activeId}
           multi={props.multi}
           medBars={props.medBars}
@@ -203,52 +207,51 @@ export function ActionsPanel(props: {
 
       {nothing && (
         <div className="empty">
-          <div className="big-idle">AFVENT</div>
-          <div style={{ marginTop: 6 }}>
-            Ingen nye ordrer fra close {day(snap.lastClosed)}.
+          <div className="big-idle">Wait</div>
+          <div>
+            No new orders from the close {day(snap.lastClosed)}.
             <br />
-            Der skal ikke gøres noget i dag.
+            Nothing to do today.
           </div>
         </div>
       )}
 
       {done.length > 0 && (
         <div className="note">
-          Registreret{props.multi ? " på alle konti" : ""}: {done.map((g) => `${g.t.side > 0 ? "▲" : "▼"} ${g.sym}`).join(" · ")}
+          Registered{props.multi ? " on all accounts" : ""}: {done.map((g) => `${g.t.side > 0 ? "buy" : "sell"} ${g.sym}`).join(" · ")}
         </div>
       )}
 
-      <div className="sub-h">TÆTTEST PÅ SIGNAL VED NÆSTE CLOSE</div>
+      <div className="sub-h">Closest to a signal at the next close</div>
       {d.watch.length === 0 ? (
-        <div className="dim">Ingen par har trend over tærsklen lige nu.</div>
+        <div className="dim">No pair has a trend above the threshold right now.</div>
       ) : (
-        <div className="watch">
+        <div className="pa-watch">
           {d.watch.slice(0, 6).map((w) => (
             <WatchRow key={w.s.sym} w={w} onSelect={props.onSelect} />
           ))}
         </div>
       )}
       <div className="note">
-        Signaler opstår kun ved daglig close (17:00 New York). Bjælken viser, hvor tæt kursen er på trigger-niveauet
-        {snap.forming ? " lige nu" : " ved seneste close"}.
+        Signals only appear at the daily close (17:00 New York). The bar is the distance from the price to the limit
+        {snap.forming ? " right now" : " at the latest close"}.
       </div>
     </Panel>
   );
 }
 
+/** Afstanden fra kursen til grænsen, højst 2 ATR. Jo kortere streg, jo nærmere et signal. */
 function WatchRow({ w, onSelect }: { w: WatchItem; onSelect: (s: string) => void }) {
-  // 0 ATR væk = fuld bjælke, ≥ 2 ATR væk = tom
-  const fillPct = Math.max(0, Math.min(100, (1 - w.distAtr / 2) * 100));
-  const col = w.side > 0 ? "var(--long)" : "var(--short)";
+  const f = Math.max(0, Math.min(1, w.distAtr / 2));
   return (
     <>
-      <button className="btn sm" style={{ borderColor: "transparent", padding: 0, textAlign: "left" }} onClick={() => onSelect(w.s.sym)}>
-        <span className={w.side > 0 ? "mv-up" : "mv-dn"}>{w.side > 0 ? "▲" : "▼"}</span> <span className="white">{w.s.sym}</span>
+      <button type="button" onClick={() => onSelect(w.s.sym)}>
+        <Side side={w.side} /> {w.s.sym}
       </button>
-      <div className="prox" title={`${w.side > 0 ? "køb hvis close <" : "sælg hvis close >"} ${px(w.trigger, w.s.digits)}`}>
-        <i style={{ width: `${fillPct}%`, background: col, opacity: w.hot ? 1 : 0.6 }} />
-      </div>
-      <span className={cls("r", w.hot ? "amber b" : "dim")}>{w.hot ? "UDLØST NU" : `${num(Math.max(0, w.distPips), 0)} pips`}</span>
+      <span className="pa-near" title={`${w.side > 0 ? "Buy if the day closes below" : "Sell if the day closes above"} ${px(w.trigger, w.s.digits)}`}>
+        <i style={{ width: `${f * 100}%` }} />
+      </span>
+      <span className={cls("r", w.hot && "white b")}>{w.hot ? "Triggered now" : `${num(Math.max(0, w.distPips), 0)} pips`}</span>
     </>
   );
 }
@@ -258,6 +261,7 @@ function TicketCard(props: {
   snap: Snapshot;
   account: AccountSettings;
   d: Derived;
+  limits: LimitSource;
   activeId: string;
   multi: boolean;
   medBars: number;
@@ -271,12 +275,13 @@ function TicketCard(props: {
   const long = t.side > 0;
   const own = g.rows.find((r) => r.a.id === props.activeId);
   const full = own?.full ?? false;
+  const shut = !!own && waitsFor(own, props.limits) === "limit broken";
   const moved = Math.abs(t.driftR) >= 0.25;
   // Flere signaler end ledige pladser: billigst i R først
   const freeSlots = Math.max(0, props.account.maxOpen - d.slotsUsed);
   const ranked = d.tickets.filter((x) => x.rank > 0);
   const crowded = ranked.length > freeSlots && freeSlots > 0;
-  const first = crowded && t.rank > 0 && t.rank <= freeSlots;
+  const first = !shut && crowded && t.rank > 0 && t.rank <= freeSlots;
   const later = crowded && t.rank > freeSlots;
   const passReach = isNum(t.passR) && t.passR <= 4;
   // Store nøgletal i parrets to valutaer inden for en typisk handels levetid (5 døgn)
@@ -284,42 +289,44 @@ function TicketCard(props: {
   const newsSoon = news.length > 0 && news[0].t - props.now < 24 * 3600000;
   const hasTarget = props.account.targetPct > 0;
   return (
-    <div className={cls("ticket", long ? "long" : "short")}>
-      <div className="ticket-h">
-        <span className={cls("tq-dir", long ? "mv-up" : "mv-dn")}>{long ? "▲ KØB" : "▼ SÆLG"}</span>
+    <div className="pa-tk">
+      <div className="pa-tk-h">
+        <span className="sym">
+          <Side side={t.side} size={11} label={false} /> {long ? "Buy" : "Sell"}
+        </span>
         <span className="sym">{s.sym}</span>
-        {first && <span className="chip up">TAG DENNE FØRST</span>}
+        {first && <span className="chip solid-up">Take this one first</span>}
         <span style={{ flex: 1 }} />
         <span className="dim">signal {day(s.day)}</span>
       </div>
-      <div className="ticket-b">
+      <div className="pa-tk-b">
         {/* De fem ting, der skal tastes i MT5 — læsbart på 3 sekunder */}
-        <div className="tq-cap">Modelsignal (C1) – edge lille og ikke bevist</div>
-        <div className="tq" aria-label="Ordre i MT5">
-          <div className="tq-c">
-            <span className="tq-l">ENTRY</span>
-            <span className="tq-v">MARKED</span>
-            <span className="tq-s">ref {px(t.entryRef, s.digits)}</span>
+        <div className="pa-cap">Model signal (C1): the edge is small and not proven</div>
+        <div className="pa-q" aria-label="Order in MT5">
+          <div className="pa-q-c">
+            <span className="pa-q-l">Entry</span>
+            <span className="pa-q-v">Market</span>
+            <span className="pa-q-s">ref {px(t.entryRef, s.digits)}</span>
           </div>
-          <div className="tq-c">
-            <span className="tq-l">STOP LOSS</span>
-            <span className="tq-v dn">{px(t.stop, s.digits)}</span>
-            <span className="tq-s">
-              {num(pipsOf(t.gapAdjusted ? t.effDist : t.dist, s), 0)} pips{t.gapAdjusted ? " fra kursen nu" : " · −1R"}
+          <div className="pa-q-c">
+            <span className="pa-q-l">Stop loss</span>
+            <span className="pa-q-v">{px(t.stop, s.digits)}</span>
+            <span className="pa-q-s">
+              {num(pipsOf(t.gapAdjusted ? t.effDist : t.dist, s), 0)} pips{t.gapAdjusted ? " from the price now" : " · −1 R"}
             </span>
           </div>
-          <div className="tq-c tq-hi">
-            <span className="tq-l">LOTS{props.multi ? " · DENNE KONTO" : ""}</span>
-            <span className={cls("tq-v big", !t.sizing.ok && "dn")}>{t.sizing.ok ? lots(t.sizing.lots) : "0.00"}</span>
+          <div className="pa-q-c">
+            <span className="pa-q-l">Lots{props.multi ? " · this account" : ""}</span>
+            <span className={"pa-q-v"}>{t.sizing.ok ? lots(t.sizing.lots) : "0"}</span>
           </div>
-          <div className="tq-c tq-hi">
-            <span className="tq-l">RISIKO</span>
-            <span className="tq-v big amber">{usd(t.sizing.riskUsd)}</span>
-            <span className="tq-s">budget {usd(d.budget.riskUsd)}</span>
+          <div className="pa-q-c">
+            <span className="pa-q-l">Risk</span>
+            <span className="pa-q-v">{usd(t.sizing.riskUsd)}</span>
+            <span className="pa-q-s">budget {usd(d.budget.riskUsd)}</span>
           </div>
         </div>
         <dl className="kv">
-          <dt>TAKE PROFIT</dt>
+          <dt>Take profit</dt>
           <dd>
             close {long ? ">" : "<"} SMA{snap.params.exitLen}{" "}
             <small>
@@ -328,20 +335,20 @@ function TicketCard(props: {
           </dd>
           {hasTarget && (
             <>
-              <dt>PASS-NIVEAU</dt>
+              <dt>Pass level</dt>
               <dd className={passReach ? "up" : "dim"}>
-                {isNum(t.passPx) ? px(t.passPx, s.digits) : "–"} <small>{isNum(t.passR) ? `${num(t.passR, 1)}R væk` : ""}</small>
+                {isNum(t.passPx) ? px(t.passPx, s.digits) : "–"} <small>{isNum(t.passR) ? `${num(t.passR, 1)} R away` : ""}</small>
               </dd>
             </>
           )}
-          <dt>TIDSHORISONT</dt>
+          <dt>Time horizon</dt>
           <dd>
-            typisk {props.medBars} dage <small>· tidsstop {day(t.timeStopDay)}</small>
+            typically {props.medBars} days <small>· time stop {day(t.timeStopDay)}</small>
           </dd>
           {news.length > 0 && (
             <>
-              <dt>NØGLETAL</dt>
-              <dd className={newsSoon ? "amber" : undefined} title="Nøgletal med høj betydning i parrets valutaer de næste 5 døgn (dansk tid). Skriv ECO for hele kalenderen.">
+              <dt>Key figures</dt>
+              <dd className={newsSoon ? "amber" : undefined} title="Key figures with high impact in the pair's currencies over the next 5 days (Copenhagen time). Type ECO for the whole calendar.">
                 {news.map((e) => (
                   <span key={`${e.t}-${e.ccy}-${e.title}`} style={{ display: "block" }}>
                     <span className="b">{e.ccy}</span> {e.title} <small>{day(dkDay(e.t)).slice(0, 3)} {dkTime(e.t)}</small>
@@ -350,84 +357,83 @@ function TicketCard(props: {
               </dd>
             </>
           )}
-          <dt>KURS NU</dt>
+          <dt>Price now</dt>
           <dd className={moved ? "amber" : undefined}>
-            {px(t.nowPx, s.digits)} <small>{rMult(t.driftR)} siden signal</small>
+            {px(t.nowPx, s.digits)} <small>{rMult(t.driftR)} since the signal</small>
           </dd>
-          <dt>EDGE ({s.sym})</dt>
+          <dt>Edge ({s.sym})</dt>
           <dd>
             <span className={tone(s.bt.expR)}>{rMult(s.bt.expR, 3)}</span>{" "}
             <small>
-              · {pct(s.bt.winPct)} win · n={s.bt.n}
+              · {pct(s.bt.winPct)} won · n={s.bt.n}
             </small>
           </dd>
         </dl>
+        {shut && <div className="note pa-alarm">The loss limit is broken on this account. Do not open new trades.</div>}
         {!t.sizing.ok && (
-          <div className="note warn">Bufferen er for lille til mindste lot ({lots(props.account.lotStep)}). Spring signalet over.</div>
+          <div className="note warn">The buffer is too small for the smallest lot ({lots(props.account.lotStep)}). Skip the signal.</div>
         )}
         {t.clash && (
           <div className="note warn">
-            Valutaregel: du har allerede en åben handel med samme retning i {t.clash}. To sådanne handler er reelt ét væddemål med dobbelt
-            risiko — spring over på denne konto.
+            Currency rule: you already have an open trade in the same direction in {t.clash}. Two such trades are really one bet with double the risk. Skip it on this account.
           </div>
         )}
         {full && !t.taken && (
           <div className="note warn">
-            Du har allerede {d.slotsUsed} åbne handler (maks {props.account.maxOpen}). Spring over på denne konto.
+            You already have {d.slotsUsed} open trades (max {props.account.maxOpen}). Skip it on this account.
           </div>
         )}
         {moved && t.driftR < 0 && (
-          <div className="note warn">Kursen er gået imod signalet. Din reelle risiko til stop er nu mindre end vist.</div>
+          <div className="note warn">The price has moved against the signal. Your real risk to the stop is now smaller than shown.</div>
         )}
         {t.gapAdjusted && (
           <div className="note warn">
-            Kursen ligger {rMult(t.driftR, 1)} længere fra stoppet end ved signalet (fx weekend-gap). Lots er sat ned, så tabet ved stop
-            stadig er {usd(t.sizing.riskUsd, 0)}.
+            The price is {rMult(t.driftR, 1)} further from the stop than at the signal (e.g. a weekend gap). The lots are reduced, so the loss at the stop is still {usd(t.sizing.riskUsd, 0)}.
           </div>
         )}
         {later && !t.taken && (
           <div className="note warn">
-            Der er kun plads til {freeSlots} handel{freeSlots === 1 ? "" : "er"} på kontoen, og {ranked[0].s.sym} er billigst (lavest
-            omkostning i forhold til stoppet). Tag den først, og spring denne over.
+            There is only room for {freeSlots} trade{freeSlots === 1 ? "" : "s"} on the account, and {ranked[0].s.sym} is the cheapest (lowest cost relative to the stop). Take that one first, and skip this one.
           </div>
         )}
-        <div className="ticket-f">
+        <div className="pa-tk-f">
           {t.taken ? (
-            <span className="chip up">✓ TAGET{props.multi ? " PÅ DENNE KONTO" : ""}</span>
+            <span className="white">Taken{props.multi ? " on this account" : ""}</span>
           ) : (
-            <button className="btn pri" disabled={!t.sizing.ok} onClick={() => props.onTake(t, props.activeId)}>
-              REGISTRÉR SOM TAGET
+            <button className="btn pri" disabled={shut || !t.sizing.ok} onClick={() => props.onTake(t, props.activeId)}>
+              Take the trade
             </button>
           )}
           <button className="btn" onClick={() => props.onCopy(t)}>
-            KOPIÉR ORDRE
+            Copy order
           </button>
         </div>
         {props.multi && (
-          <div className="acct-lots" aria-label="Lots pr. konto">
-            <div className="sub-h" style={{ gridColumn: "1 / -1", margin: "8px 0 2px" }}>
-              LOTS PR. KONTO
+          <div className="pa-lots" aria-label="Lots per account">
+            <div className="sub-h">
+              Lots per account
             </div>
-            {g.rows.map((r) => (
+            {g.rows.map((r) => {
+              const w = waitsFor(r, props.limits);
+              return (
               <span key={r.a.id} style={{ display: "contents" }}>
-                <span className={r.a.id === props.activeId ? "amber" : "white"}>{r.a.name}</span>
+                <span className={r.a.id === props.activeId ? "white b" : undefined}>{r.a.name}</span>
                 <span className="r b">{r.t.sizing.ok ? lots(r.t.sizing.lots) : "–"}</span>
-                <span className="r dim">{r.t.sizing.ok ? usd(r.t.sizing.riskUsd, 0) : "for lille"}</span>
+                <span className="r dim">{r.t.sizing.ok ? usd(r.t.sizing.riskUsd, 0) : "–"}</span>
                 {r.t.taken ? (
-                  <span className="r up">✓ TAGET</span>
-                ) : r.full ? (
-                  <span className="r amber">FULD</span>
-                ) : r.t.clash ? (
-                  <span className="r amber" title={`Valutaregel: samme retning i ${r.t.clash} som en åben handel`}>
-                    {r.t.clash}-KONFLIKT
+                  <span className="r">Taken</span>
+                ) : w ? (
+                  <span className={cls("r", w === "limit broken" ? "pa-alarm" : "white")} title={w.startsWith("wait") ? `Currency rule: same direction in ${r.t.clash} as an open trade` : undefined}>
+                    {w}
                   </span>
                 ) : (
-                  <button className="btn sm" disabled={!r.t.sizing.ok} onClick={() => props.onTake(r.t, r.a.id)}>
-                    REGISTRÉR
+                  <button className="btn sm" onClick={() => props.onTake(r.t, r.a.id)}>
+                    Register
                   </button>
                 )}
               </span>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
@@ -449,58 +455,38 @@ export function PositionsPanel(props: {
   return (
     <Panel
       id={props.id}
-      title="ÅBNE POSITIONER"
-      meta={`${d.slotsUsed}/${account.maxOpen} · risiko ${usd(d.openRisk)}`}
+      title="Open trades"
+      meta={`${d.slotsUsed}/${account.maxOpen} · risk ${usd(d.openRisk)}`}
       right={
         <button className="btn sm" onClick={props.onManual}>
-          + MANUEL
+          + Manual
         </button>
       }
       bodyClass="flush scroll"
     >
       {d.open.length === 0 ? (
-        <div className="empty" style={{ padding: 12 }}>
-          Ingen åbne positioner registreret.
-        </div>
+        <div className="empty">No open trades registered.</div>
       ) : (
-        <table className="tbl">
-          <thead>
-            <tr>
-              <th>PAR</th>
-              <th>LOTS</th>
-              <th>ENTRY</th>
-              <th>STOP</th>
-              <th>P/L</th>
-              <th>MODEL</th>
-            </tr>
-          </thead>
-          <tbody>
-            {d.open.map((p) => (
-              <tr key={p.t.id} onClick={() => props.onSelect(p.t.symbol)} title={p.why}>
-                <td>
-                  <span className={p.t.side > 0 ? "mv-up" : "mv-dn"}>{p.t.side > 0 ? "▲" : "▼"}</span> <span className="white">{p.t.symbol}</span>
-                </td>
-                <td>{lots(p.t.lots)}</td>
-                <td>{px(p.t.entry_px, p.s?.digits ?? 5)}</td>
-                <td className="dn">{px(p.t.stop_px, p.s?.digits ?? 5)}</td>
-                <td className={tone(p.pnlUsd)}>
-                  {signedUsd(p.pnlUsd)} <span className="dim">{rMult(p.r, 1)}</span>
-                </td>
-                <td>
-                  <button
-                    className={cls("btn sm", p.status !== "hold" && "pri")}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      props.onClose(p);
-                    }}
-                  >
-                    {p.status === "hold" ? "HOLD · LUK" : p.status === "stop" ? "STOP?" : "LUK NU"}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <ul className="pa-pos">
+          {d.open.map((p) => {
+            const digits = p.s?.digits ?? 5;
+            return (
+              <li key={p.t.id} title={whyOf(p)}>
+                <button type="button" className="pa-pos-p" onClick={() => props.onSelect(p.t.symbol)}>
+                  <Side side={p.t.side} /> <b>{p.t.symbol}</b> {lots(p.t.lots)} lots
+                </button>
+                <span className="r white">{signedUsd(p.pnlUsd)}</span>
+                <span className="r">{rMult(p.r, 1)}</span>
+                <span className="dim">
+                  entry {px(p.t.entry_px, digits)}, {bare(p) ? <b className="pa-alarm">no stop</b> : `stop ${px(p.t.stop_px, digits)}`}
+                </span>
+                <button type="button" className={cls("btn sm", p.status !== "hold" && "pri")} onClick={() => props.onClose(p)}>
+                  {p.status === "hold" ? "Hold · close" : p.status !== "stop" ? "Close now" : bare(p) ? "Close" : "Stop?"}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </Panel>
   );
@@ -524,124 +510,128 @@ export function RiskPanel(props: {
   const funded = !(a.targetPct > 0);
   const lo = b.hardFloor;
   const hi = funded ? a.acctSize * 1.1 : b.passLevel;
-  const pos = (v: number) => `${Math.max(0, Math.min(100, ((v - lo) / (hi - lo)) * 100))}%`;
   const needR = !funded && b.riskUsd > 0 ? b.need / b.riskUsd : NaN;
   const dayLimit = (a.acctSize * a.dayLossPct) / 100;
   // Værste dag i stresstesten: alle åbne + resterende pladser stopper samme dag med 1R ekstra gap
   const freeSlots = Math.max(0, a.maxOpen - d.slotsUsed);
   const worstDay = (d.openRisk + Math.min(freeSlots * b.riskUsd, Math.max(0, b.stressRoom))) * STRESS_STOP_R;
   const pBox = funded ? mc.pDead : mc.pPass;
-  // Sandsynligheder vises altid neutralt (cyan) — aldrig grøn/rød, uanset værdien
   const profit = a.balance - a.acctSize;
   return (
     <Panel
       id="sec-risk"
-      title="FTMO RISIKO"
+      title="FTMO risk"
       meta={`${props.name} · ${a.phase}${a.accType ? ` · ${a.accType}` : ""}`}
-      fk="3"
+     
       right={
         <button className="btn sm" onClick={props.onSettings}>
-          INDSTIL
+          Settings
         </button>
       }
     >
-      <button type="button" className="phase-steps" onClick={props.onPhase} title="Skift fase (FASE)" aria-label={`Fase: ${a.phase}. Klik for at skifte`}>
+      <button type="button" className="pa-ph" onClick={props.onPhase} title="Change phase (PHASE)" aria-label={`Phase: ${a.phase}. Click to change`}>
         {PHASES.map((p, i) => (
           <span key={p.id} className={cls(p.id === a.phase && "on", PHASES.findIndex((x) => x.id === a.phase) > i && "done")}>
-            <b>{PHASES.findIndex((x) => x.id === a.phase) > i ? "✓" : i + 1}</b>
-            {p.id.toUpperCase()}
+            <b>{i + 1}</b> {p.id}
           </span>
         ))}
       </button>
       {!funded && b.need <= 0 && (
-        <div className="note warn" style={{ marginTop: 0 }}>
-          Target er nået. Luk åbne handler i MT5, og skift til næste fase, når FTMO har bekræftet.{" "}
+        <div className="note warn">
+          The target is reached. Close open trades in MT5, and change to the next phase when FTMO has confirmed.{" "}
           <button className="btn sm" onClick={props.onPhase}>
-            NÆSTE FASE
+            Next phase
           </button>
         </div>
       )}
-      <div className="ladder" aria-hidden>
-        <div className="ladder-track" />
-        <div className="ladder-fill" style={{ left: 0, width: pos(a.balance) }} />
-        <div className="ladder-mark" style={{ left: pos(b.softFloor) }} />
-        <div className="ladder-mark" style={{ left: pos(a.acctSize) }} />
-        <span className="ladder-lbl top" style={{ left: `clamp(34px, ${pos(a.balance)}, calc(100% - 34px))` }}>
-          {usd(a.balance)}
-        </span>
-        <span className="ladder-lbl" style={{ left: 0, transform: "none" }}>
-          GULV {usd(lo, 0)}
-        </span>
-        <span className="ladder-lbl" style={{ left: pos(a.acctSize) }}>
-          START
-        </span>
-        <span className="ladder-lbl" style={{ left: "auto", right: 0, transform: "none" }}>
-          {funded ? `+10 % ${usd(hi, 0)}` : `TARGET ${usd(hi, 0)}`}
-        </span>
-      </div>
-
+      <Drawing height={78} label={`Balance ${usd(a.balance)}. Floor ${usd(lo, 0)}. ${funded ? `10 percent above the start is ${usd(hi, 0)}` : `Target ${usd(hi, 0)}`}.`}>
+        {({ w }) => {
+          const x0 = 3;
+          const x1 = w - 3;
+          const X = (v: number) => x0 + Math.max(0, Math.min(1, (v - lo) / (hi - lo))) * (x1 - x0);
+          const half = textWidth(usd(a.balance), 13) / 2;
+          return (
+            <>
+              <Line x1={x0} x2={x1} y1={36} y2={36} kind="hair" />
+              <LimitsBar x0={x0} x1={x1} y={36} min={lo} max={hi} floor={lo} dayFloor={null} value={a.balance} atRisk={d.openRisk} target={hi} broken={a.balance <= lo} />
+              <Text x={Math.max(half, Math.min(w - half, X(a.balance)))} y={12} size={13} anchor="middle" tone="ink">
+                {usd(a.balance)}
+              </Text>
+              <Line x1={X(a.acctSize)} x2={X(a.acctSize)} y1={48} y2={55} />
+              <Text x={0} y={66}>
+                {`floor ${usd(lo, 0)}`}
+              </Text>
+              <Text x={X(a.acctSize)} y={66} anchor="middle" tone="dim">
+                start
+              </Text>
+              <Text x={w} y={66} anchor="end">
+                {`${funded ? "+10%" : "target"} ${usd(hi, 0)}`}
+              </Text>
+            </>
+          );
+        }}
+      </Drawing>
       <div className="rows">
         <span className="k">Balance</span>
         <span className="v">
-          <button className="btn sm" onClick={props.onBalance} title="Opdatér efter hver lukket handel">
-            <span className="white b">{usd(a.balance)}</span> ✎
+          <button className="btn sm" onClick={props.onBalance} title="Update after every closed trade">
+            <span className="white b">{usd(a.balance)}</span> edit
           </button>
         </span>
-        <span className="k">Urealiseret (åbne)</span>
+        <span className="k">Unrealised (open)</span>
         <span className={cls("v", tone(d.floating))}>{signedUsd(d.floating)}</span>
         <hr />
-        <span className="k">Buffer over gulv + margin</span>
+        <span className="k">Buffer above floor + margin</span>
         <span className={cls("v b", b.cushion > 0 ? "white" : "dn")}>{usd(b.cushion)}</span>
-        <span className="k">Risiko i åbne handler</span>
+        <span className="k">Risk in open trades</span>
         <span className="v">{usd(d.openRisk)}</span>
         <span className="k">
-          Risiko pr. handel{" "}
+          Risk per trade{" "}
           <span className="faint">
-            ({b.stressCapped ? "stress-loft" : b.capped ? `loft ${short(a.capPct * 100)}%` : `${pct(a.kCush * 100)} af buffer`})
+            ({b.stressCapped ? "stress cap" : b.capped ? `cap ${short(a.capPct * 100)}%` : `${pct(a.kCush * 100)} of the buffer`})
           </span>
         </span>
-        <span className="v amber b glow-amber">{usd(b.riskUsd)}</span>
+        <span className="v white b">{usd(b.riskUsd)}</span>
         <hr />
         {funded ? (
           <>
-            <span className="k">Profit siden start</span>
+            <span className="k">Profit since the start</span>
             <span className={cls("v", tone(profit))}>{signedUsd(profit)}</span>
           </>
         ) : (
           <>
-            <span className="k">Mangler til target</span>
+            <span className="k">To target</span>
             <span className="v">
-              {b.need > 0 ? usd(b.need) : "nået"} <span className="dim">{b.need > 0 && isNum(needR) ? `≈ ${num(needR, 1)}R` : ""}</span>
+              {b.need > 0 ? usd(b.need) : "reached"} <span className="dim">{b.need > 0 && isNum(needR) ? `≈ ${num(needR, 1)} R` : ""}</span>
             </span>
           </>
         )}
-        <span className="k">Dagligt tabsloft</span>
+        <span className="k">Daily loss limit</span>
         <span className="v">
           {usd(dayLimit, 0)}{" "}
-          <span className={cls(worstDay >= dayLimit ? "dn" : "dim")} title="Hvis alle åbne handler og ledige pladser stopper samme dag med et gap på 1R ud over stoppet">
-            stress {usd(worstDay, 0)}/dag
+          <span className={cls(worstDay >= dayLimit ? "dn" : "dim")} title="If all open trades and free slots are stopped on the same day with a gap of 1 R past the stop">
+            stress {usd(worstDay, 0)}/day
           </span>
         </span>
-        <span className="k">Åbne handler</span>
-        <span className={cls("v", d.slotsUsed >= a.maxOpen && "amber")}>
+        <span className="k">Open trades</span>
+        <span className={cls("v", d.slotsUsed >= a.maxOpen && "white b")}>
           {d.slotsUsed} / {a.maxOpen}
         </span>
       </div>
 
-      <div className="pp">
+      <div className="pa-p">
         <div>
-          <div className="kpi-l">
-            {funded ? "SIMULERET: MISTE KONTOEN" : "SIMULERET: BESTÅ"} · {props.simTrades} HANDLER
+          <div>
+            {funded ? "Simulated: lose the account" : "Simulated: pass"} · {props.simTrades} trades
           </div>
-          <div className="dim" style={{ fontSize: 10 }}>
-            {props.simEdge === "tv" ? "Med TradingViews kant" : "Ud fra backtesten"}, ikke serverens tal øverst
+          <div className="dim">
+            {props.simEdge === "tv" ? "With TradingView's edge" : "From the backtest"}, not the server&apos;s number at the top
           </div>
         </div>
-        <div className="big cyan">{isNum(pBox) ? pct(pBox * 100, 1) : "–"}</div>
+        <div className="big">{isNum(pBox) ? pct(pBox * 100, 1) : "–"}</div>
       </div>
       <div className="note">
-        Gulvet kan asymptotisk ikke rammes, fordi hver handel kun risikerer en andel af bufferen. Kun gaps og slippage kan bryde det —
-        derfor sikkerhedsmarginen på {usd(a.safetyUsd, 0)}.
+        In theory the floor cannot be reached, because each trade only risks a share of the buffer. Only gaps and slippage can break it. That is the reason for the safety margin of {usd(a.safetyUsd, 0)}.
       </div>
     </Panel>
   );
@@ -649,14 +639,21 @@ export function RiskPanel(props: {
 
 // ── 4 · Scanner ───────────────────────────────────────────────────────────
 function signalCell(s: SymSnap) {
-  if (s.sig === 1) return <span className="chip solid-up">▲ KØB</span>;
-  if (s.sig === -1) return <span className="chip solid-dn">▼ SÆLG</span>;
-  if (s.sig === 2) return <span className="chip solid-amber">✕ LUK LONG</span>;
-  if (s.sig === -2) return <span className="chip solid-amber">✕ LUK SHORT</span>;
-  if (s.stoppedOut) return <span className="chip dn">STOPPET</span>;
-  if (s.pos > 0) return <span className="cyan">I LONG · dag {Math.max(1, s.barsIn)}</span>;
-  if (s.pos < 0) return <span className="cyan">I SHORT · dag {Math.max(1, s.barsIn)}</span>;
-  return <span className="faint">afvent</span>;
+  if (s.sig === 1 || s.sig === -1)
+    return (
+      <span className="chip solid-up">
+        <Side side={s.sig} label={false} /> {s.sig > 0 ? "Buy" : "Sell"}
+      </span>
+    );
+  if (s.sig === 2 || s.sig === -2) return <span className="chip solid-amber">Close {s.sig > 0 ? "buy" : "sell"}</span>;
+  if (s.stoppedOut) return <span className="chip">Stopped</span>;
+  if (s.pos)
+    return (
+      <span>
+        model <Side side={s.pos} /> day {Math.max(1, s.barsIn)}
+      </span>
+    );
+  return <span className="faint">wait</span>;
 }
 
 export function ScannerPanel(props: {
@@ -672,37 +669,35 @@ export function ScannerPanel(props: {
   return (
     <Panel
       id="sec-scan"
-      title="SCANNER"
-      meta={`${snap.syms.length} par · daglig · close ${day(snap.lastClosed)} · backtest ${dayYear(snap.portfolio.from)} → ${dayYear(snap.portfolio.to)}`}
-      fk="4"
+      title="All numbers"
+      meta={`${snap.syms.length} pairs · closed ${day(snap.lastClosed)} · backtest ${dayYear(snap.portfolio.from)} to ${dayYear(snap.portfolio.to)}`}
       className="col-12"
       bodyClass="flush scroll"
     >
-      <table className="tbl">
+      <table className="tbl pa-scan">
         <thead>
           <tr>
-            <th>PAR</th>
-            <th>KURS</th>
-            <th>Δ DAG</th>
-            <th className="l">TREND</th>
-            <th className="l">PULLBACK Z</th>
-            <th className="l">SIGNAL</th>
-            <th>TRIGGER NÆSTE CLOSE</th>
-            <th>AFSTAND</th>
-            <th>STOP</th>
-            <th>LOTS · RISIKO</th>
-            <th className="l">90 D</th>
-            <th>HANDLER</th>
-            <th>WIN</th>
-            <th>E[R]</th>
-            <th>PF</th>
+            <th>Pair</th>
+            <th>Price</th>
+            <th>Day</th>
+            <th className="l">Trend</th>
+            <th className="l" title="Distance to the average in ATR. The shaded field is where a signal can come.">From the average</th>
+            <th className="l">Signal</th>
+            <th>Limit at the next close</th>
+            <th>Distance</th>
+            <th>Stop</th>
+            <th>Lots · risk</th>
+            <th className="l">90 days</th>
+            <th>Trades</th>
+            <th>Won</th>
+            <th>Average R</th>
+            <th>Profit factor</th>
           </tr>
         </thead>
         <tbody>
           {snap.syms.map((s) => {
             const reg = s.regime;
-            const up = isNum(reg) && reg > thr;
-            const dn = isNum(reg) && reg < -thr;
+            const way = trendOf(reg, thr);
             const next = s.score;
             const armed = s.pos === 0 && isNum(next) ? (next > thr ? 1 : next < -thr ? -1 : 0) : 0;
             const trig = s.pos !== 0 ? s.exitTrig : armed > 0 ? s.longTrig : armed < 0 ? s.shortTrig : null;
@@ -711,65 +706,66 @@ export function ScannerPanel(props: {
             const fresh = s.sig === 1 || s.sig === -1;
             const dist = fresh && s.dist ? s.dist : s.stopDistNext;
             const sz = sizeLots(d.budget.riskUsd, dist, s.usdPerUnit, props.account);
-            const zCol = isNum(s.z) && Math.abs(s.z) >= snap.params.zIn ? "var(--amber)" : "var(--faint)";
             return (
               <tr key={s.sym} className={s.sym === props.sel ? "sel" : undefined} onClick={() => props.onSelect(s.sym)}>
-                <td className="white b">{s.sym}</td>
+                <td>
+                  <button type="button" className="pa-sym">
+                    {s.sym}
+                  </button>
+                </td>
                 <td>
                   {px(ref, s.digits)}
-                  {s.live && <span className="cyan"> •</span>}
+                  {s.live && <span title="The price right now"> •</span>}
                 </td>
                 <td className={move(s.chgPct)}>{signed(s.chgPct, 2)}%</td>
                 <td className="l">
-                  <Meter v={reg} range={1} thr={thr} color={up ? "var(--long)" : dn ? "var(--short)" : "var(--faint)"} />{" "}
-                  <span className={up ? "mv-up b" : dn ? "mv-dn b" : "dim"}>{up ? "OP" : dn ? "NED" : "neutral"}</span>{" "}
-                  <span className="faint">{signed(reg, 2)}</span>
+                  <Mini v={reg} range={1} thr={thr} /> <span className={cls("pa-w4", way ? "white" : "dim")}>{way > 0 ? "up" : way < 0 ? "down" : "none"}</span> {signed(reg, 2)}
                 </td>
                 <td className="l">
-                  <Meter v={s.z} range={3} thr={snap.params.zIn} color={zCol} /> <span className={isNum(s.z) && Math.abs(s.z) >= snap.params.zIn ? "amber" : undefined}>{signed(s.z, 2)}</span>
+                  <Position z={s.z} zIn={snap.params.zIn} field={armed} /> <span className={isNum(s.z) && Math.abs(s.z) >= snap.params.zIn ? "white" : undefined}>{signed(s.z, 2)}</span>
                 </td>
                 <td className="l">
                   {signalCell(s)}
                   {s.live && s.live.wouldSig !== 0 && s.live.wouldSig !== s.sig && (
-                    <span className="amber" title="Signal hvis dagen lukkede på nuværende kurs">
+                    <span className="white" title="Signal if the day closed at the price now">
                       {" "}
-                      → {s.live.wouldSig === 1 ? "▲" : s.live.wouldSig === -1 ? "▼" : "✕"}
+                      now {Math.abs(s.live.wouldSig) === 1 ? <Side side={s.live.wouldSig} /> : "close"}
                     </span>
                   )}
                 </td>
                 <td>
                   {isNum(trig) ? (
                     <>
-                      <span className="dim">{s.pos > 0 ? "exit >" : s.pos < 0 ? "exit <" : armed > 0 ? "køb <" : "sælg >"}</span> {px(trig, s.digits)}
+                      <span className="dim">{s.pos > 0 ? "close above" : s.pos < 0 ? "close below" : armed > 0 ? "buy below" : "sell above"}</span> {px(trig, s.digits)}
                     </>
                   ) : (
-                    <span className="faint">ingen trend</span>
+                    <span className="faint">no trend</span>
                   )}
                 </td>
-                <td className={isNum(gapPips) && gapPips <= 0 ? "amber b" : "dim"}>
-                  {isNum(gapPips) ? (gapPips <= 0 ? "udløst" : `${num(gapPips, 0)} pips`) : "–"}
+                <td className={isNum(gapPips) && gapPips <= 0 ? "white b" : undefined}>
+                  {isNum(gapPips) ? (gapPips <= 0 ? "triggered" : `${num(gapPips, 0)} pips`) : "–"}
                 </td>
-                <td className={s.stop ? "dn" : "faint"}>{s.stop ? px(s.stop, s.digits) : "–"}</td>
-                <td className={fresh ? "white b" : "dim"}>{sz.ok ? `${fresh ? "" : "≈ "}${lots(sz.lots)} · ${usd(sz.riskUsd, 0)}` : "for lille"}</td>
+                <td className={s.stop ? undefined : "faint"}>{s.stop ? px(s.stop, s.digits) : "–"}</td>
+                <td className={fresh ? "white b" : "dim"}>{sz.ok ? `${fresh ? "" : "≈ "}${lots(sz.lots)} · ${usd(sz.riskUsd, 0)}` : "too small"}</td>
                 <td className="l">
                   <Spark data={s.spark} />
                 </td>
                 <td>{s.bt.n}</td>
                 <td>{pct(s.bt.winPct)}</td>
                 <td className={tone(s.bt.expR)}>{rMult(s.bt.expR, 3)}</td>
-                <td className={isNum(s.bt.pf) ? (s.bt.pf > 1 ? "up" : "dn") : "dim"}>{num(s.bt.pf)}</td>
+                <td className={isNum(s.bt.pf) && s.bt.pf > 1 ? "white" : "dim"}>{num(s.bt.pf)}</td>
               </tr>
             );
           })}
           <tr className="tot">
-            <td className="amber">PORTEFØLJE</td>
+            <td>All pairs</td>
             <td colSpan={10} className="l dim">
-              {num(all.tradesPerYear, 0)} handler/år · median {all.medBars} dage i handlen · max drawdown {num(all.maxDdR, 1)}R · t-værdi {num(all.tStat)}
+              {num(all.tradesPerYear, 0)} trades/year · median {all.medBars} days in the trade · largest fall {num(all.maxDdR, 1)} R · t value {num(all.tStat)}
             </td>
             <td>{all.n}</td>
             <td>{pct(all.winPct)}</td>
             <td className={tone(all.expR)}>{rMult(all.expR, 3)}</td>
-            <td className={all.pf > 1 ? "up" : "dn"}>{num(all.pf)}</td>
+            <td className={all.pf > 1 ? "white" : undefined}>{num(all.pf)}</td>
           </tr>
         </tbody>
       </table>
@@ -777,28 +773,54 @@ export function ScannerPanel(props: {
   );
 }
 
+/** Stregerne i kursbilledet, tegnet med de samme streger som i billedet selv */
+function ChartKey({ mean, exit, z, own }: { mean: number; exit: number; z: number; own: string | null }) {
+  const row = (name: string, draw: ReactNode) => (
+    <span key={name}>
+      <svg width={26} height={12} viewBox="0 0 26 12" aria-hidden>
+        {draw}
+      </svg>
+      {name}
+    </span>
+  );
+  const bar = (c: string) => <rect className={c} x={9.5} y={1.5} width={7} height={9} />;
+  return (
+    <div className="pa-key" role="note" aria-label="Key to the chart">
+      {row(`${mean}-day average`, <Line x1={0} x2={26} y1={6} y2={6} kind="centre" />)}
+      {row(`${exit}-day average, where the model exits`, <Path d="M0,6.5H26" className="tg-exit" />)}
+      {own && row(own, <Line x1={0} x2={26} y1={6} y2={6} kind="trade" />)}
+      {row("limit at the next close", <Line x1={0} x2={26} y1={6} y2={6} kind="dash" />)}
+      {row("the model buys or sells", <><SideMark x={7} y={6} side={1} /><SideMark x={19} y={6} side={-1} /></>)}
+      {row("the model exits", <circle className="dw-l dw-thin" fill="none" cx={13} cy={6} r={3} />)}
+      <span>Bars below: distance to the average, limit {num(z, 1)} ATR</span>
+      {row("in an uptrend", bar("tg-z-up"))}
+      {row("in a downtrend", bar("tg-z-dn"))}
+      {row("no trend", bar("tg-z-no"))}
+    </div>
+  );
+}
+
 // ── 2 · Chart ─────────────────────────────────────────────────────────────
 export function ChartPanel(props: { snap: Snapshot; sel: string; onSelect: (sym: string) => void; d: Derived; id?: string | null }) {
   const { snap } = props;
   const s = snap.syms.find((x) => x.sym === props.sel) ?? snap.syms[0];
-  if (!s) return <Panel title="CHART">Ingen data.</Panel>;
+  if (!s) return <Panel title="Prices">No data.</Panel>;
   const thr = snap.params.regimeThr;
   const mine = props.d.open.find((p) => p.t.symbol === s.sym);
   const own = mine ? { entry: mine.t.entry_px, stop: mine.t.stop_px, side: mine.t.side } : null;
   const reg = s.regime;
   return (
-    <Panel id={props.id === null ? undefined : (props.id ?? "sec-chart")} title="CHART" meta={`${s.sym} · D · close 17:00 New York`} fk={props.id === null ? undefined : "2"} className="fill" bodyClass="flush">
+    <Panel id={props.id === null ? undefined : (props.id ?? "sec-chart")} title="Prices" meta={`${s.sym} · days, closed at 17:00 New York`} className="fill" bodyClass="flush">
       <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
-        <div className="chart-tabs" role="tablist">
+        <div className="pa-tabs" role="tablist">
           {snap.syms.map((x) => (
             <button key={x.sym} role="tab" aria-selected={x.sym === s.sym} className={cls("tab", x.sym === s.sym && "on")} onClick={() => props.onSelect(x.sym)}>
               {x.sym}
-              {(x.sig === 1 || x.pos > 0) && <i className={x.sym === s.sym ? undefined : "mv-up"}>▲</i>}
-              {(x.sig === -1 || x.pos < 0) && <i className={x.sym === s.sym ? undefined : "mv-dn"}>▼</i>}
+              {(Math.abs(x.sig) === 1 || x.pos !== 0) && <Side side={Math.abs(x.sig) === 1 ? x.sig : x.pos} size={7} />}
             </button>
           ))}
         </div>
-        <div className="chart-info">
+        <div className="pa-info">
           <span>
             <b>{px(livePx(s), s.digits)}</b> <span className={move(s.chgPct)}>{signed(s.chgPct, 2)}%</span>
           </span>
@@ -809,37 +831,19 @@ export function ChartPanel(props: { snap: Snapshot; sel: string; onSelect: (sym:
             Trend <b className={isNum(reg) && reg > thr ? "mv-up" : isNum(reg) && reg < -thr ? "mv-dn" : undefined}>{signed(reg, 2)}</b>
           </span>
           <span className="dim">
-            z <b>{signed(s.z, 2)}</b>
+            From the average <b>{signed(s.z, 2)}</b>
           </span>
           <span className="dim">
-            Stop ved signal <b>{num(pipsOf(s.stopDistNext, s), 0)} pips</b>
+            Stop at a signal <b>{num(pipsOf(s.stopDistNext, s), 0)} pips</b>
           </span>
           <span className="dim">
-            Model <b>{s.pos > 0 ? "LONG" : s.pos < 0 ? "SHORT" : "flad"}</b>
+            Model <b>{s.pos > 0 ? "buy" : s.pos < 0 ? "sell" : "out"}</b>
           </span>
         </div>
-        <div className="chart-wrap">
+        <div className="pa-chart">
           <PriceChart key={`${s.sym}-${snap.asof}`} s={s} params={snap.params} own={own} />
         </div>
-        <div className="legend">
-          <span>
-            <i style={{ background: "var(--faint)" }} />
-            SMA{snap.params.meanLen} (middel)
-          </span>
-          <span>
-            <i style={{ background: "var(--dim)" }} />
-            SMA{snap.params.exitLen} (exit)
-          </span>
-          <span>
-            <i style={{ background: "var(--long)" }} />
-            z i optrend
-          </span>
-          <span>
-            <i style={{ background: "var(--short)" }} />
-            z i nedtrend
-          </span>
-          <span>Stiplede linjer: trigger / exit ved næste close</span>
-        </div>
+        <ChartKey mean={snap.params.meanLen} exit={snap.params.exitLen} z={snap.params.zIn} own={mine ? (bare(mine) ? "your entry" : "your entry and stop") : null} />
       </div>
     </Panel>
   );
@@ -863,67 +867,62 @@ export function MonteCarloPanel(props: {
   const sorted = useMemo(() => [...mc.finals].sort((x, y) => x - y), [mc]);
   const medFinal = sorted.length ? sorted[Math.floor(sorted.length / 2)] : NaN;
   const above = sorted.length ? sorted.filter((f) => f >= props.account.acctSize).length / sorted.length : NaN;
-  const stat = (l: string, v: string, color?: string) => (
+  const stat = (l: string, v: string) => (
     <div className="stat">
       <div className="l">{l}</div>
-      <div className="v" style={color ? { color } : undefined}>
-        {v}
-      </div>
+      <div className="v">{v}</div>
     </div>
   );
   return (
     <Panel
       id="sec-mc"
-      title={props.funded ? "MONTE CARLO · FUNDED" : "MONTE CARLO · FTMO-PASS"}
-      meta="blok-bootstrap · CPPI"
-      fk="5"
+      title={props.funded ? "Simulated: can the account survive?" : "Simulated: pass or lose"}
+      meta="Monte Carlo, block bootstrap, CPPI"
       className="col-5"
       bodyClass="flush"
       right={
         <>
-          <span className="seg" role="group" aria-label="Edge-antagelse" title="Hvilken forventet R pr. handel simuleringen bygger på">
+          <span className="seg" role="group" aria-label="Edge assumption" title="The expected R per trade the simulation is based on">
             <button className={props.edge === "own" ? "on" : undefined} onClick={() => props.setEdge("own")}>
-              EGNE DATA {signed(props.ownExpR, 3)}R
+              Own data {signed(props.ownExpR, 3)} R
             </button>
             <button className={props.edge === "tv" ? "on" : undefined} onClick={() => props.setEdge("tv")}>
-              TV {signed(TV_REFERENCE.expR, 3)}R
+              TV {signed(TV_REFERENCE.expR, 3)} R
             </button>
           </span>
-          <span className="seg" role="group" aria-label="Horisont">
+          <span className="seg" role="group" aria-label="Horizon">
             {[1, 2, 5].map((y) => (
               <button key={y} className={props.years === y ? "on" : undefined} onClick={() => props.setYears(y)}>
-                {y} ÅR
+                {y} {y === 1 ? "year" : "years"}
               </button>
             ))}
           </span>
           {props.onSens && (
-            <button className="btn sm" onClick={props.onSens} title="PASS: hvor meget afhænger pass-chancen af usikkerheden i edge? (+ Kelly-reference)">
-              FØLSOMHED ›
+            <button className="btn sm" onClick={props.onSens} title="PASS: how much does the chance to pass depend on the uncertainty in the edge? (+ Kelly reference)">
+              Sensitivity
             </button>
           )}
         </>
       }
     >
-      <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
-        <div style={{ flex: 1, minHeight: 250, padding: "4px 4px 0" }}>
-          <FanChart mc={mc} balance={props.account.balance} tradesPerYear={props.tradesPerYear} />
-        </div>
+      <div className="pa-mc">
+        <FanChart mc={mc} balance={props.account.balance} tradesPerYear={props.tradesPerYear} />
         <div className="stat-row">
           {props.funded ? (
             <>
-              {stat("TABT KONTO", isNum(mc.pDead) ? pct(mc.pDead * 100, 1) : "–", "var(--cyan)")}
-              {stat("I PLUS VED SLUT", isNum(above) ? pct(above * 100, 1) : "–", "var(--cyan)")}
-              {stat("STADIG AKTIV", isNum(mc.pOpen) ? pct(mc.pOpen * 100, 1) : "–", "var(--violet)")}
-              {stat("MEDIAN SLUTBALANCE", usd(medFinal, 0))}
-              {stat("FORV. SLUTBALANCE", usd(mc.meanFinal, 0))}
+              {stat("Account lost", isNum(mc.pDead) ? pct(mc.pDead * 100, 1) : "–")}
+              {stat("In profit at the end", isNum(above) ? pct(above * 100, 1) : "–")}
+              {stat("Still active", isNum(mc.pOpen) ? pct(mc.pOpen * 100, 1) : "–")}
+              {stat("Median final balance", usd(medFinal, 0))}
+              {stat("Average final balance", usd(mc.meanFinal, 0))}
             </>
           ) : (
             <>
-              {stat("PASS", isNum(mc.pPass) ? pct(mc.pPass * 100, 1) : "–", "var(--cyan)")}
-              {stat("DØD BUFFER", isNum(mc.pDead) ? pct(mc.pDead * 100, 1) : "–", "var(--cyan)")}
-              {stat("STADIG I GANG", isNum(mc.pOpen) ? pct(mc.pOpen * 100, 1) : "–", "var(--violet)")}
-              {stat("MEDIAN TIL PASS", isNum(mc.medYearsToPass) ? `${num(mc.medYearsToPass, 1)} år` : "–")}
-              {stat("FORV. SLUTBALANCE", usd(mc.meanFinal, 0))}
+              {stat("Passed", isNum(mc.pPass) ? pct(mc.pPass * 100, 1) : "–")}
+              {stat("Buffer lost", isNum(mc.pDead) ? pct(mc.pDead * 100, 1) : "–")}
+              {stat("Still running", isNum(mc.pOpen) ? pct(mc.pOpen * 100, 1) : "–")}
+              {stat("Median time to pass", isNum(mc.medYearsToPass) ? `${num(mc.medYearsToPass, 1)} years` : "–")}
+              {stat("Average final balance", usd(mc.meanFinal, 0))}
             </>
           )}
         </div>
@@ -940,7 +939,7 @@ function PerfRow({ name, s }: { name: string; s: PerfStats }) {
       <td>{s.n}</td>
       <td>{pct(s.winPct)}</td>
       <td className={tone(s.expR)}>{rMult(s.expR, 3)}</td>
-      <td className={isNum(s.pf) ? (s.pf > 1 ? "up" : "dn") : "dim"}>{num(s.pf)}</td>
+      <td className={isNum(s.pf) && s.pf > 1 ? "white" : "dim"}>{num(s.pf)}</td>
       <td className={tone(s.sumR)}>{rMult(s.sumR, 1)}</td>
       <td>{num(s.tStat)}</td>
     </tr>
@@ -951,32 +950,32 @@ export function EquityPanel({ snap }: { snap: Snapshot }) {
   const p = snap.portfolio;
   const sig = Math.abs(p.all.tStat) >= 2;
   return (
-    <Panel id="sec-bt" title="BACKTEST · KUMULATIV R" meta={`${p.all.n} handler · omkostning pr. par + swap 0,5 pip/nat + stop-slippage`} fk="6" className="col-4" bodyClass="flush">
-      <div style={{ padding: "6px 6px 0" }}>
+    <Panel id="sec-bt" title="Backtest in R" meta={`${p.all.n} trades · cost per pair + swap 0.5 pip/night + stop slippage`} className="col-4" bodyClass="flush">
+      <div className="pa-draw">
         <EquityChart eq={p.eq} />
         <YearBars rows={p.yearly} />
       </div>
       <table className="tbl static">
         <thead>
           <tr>
-            <th>PERIODE</th>
-            <th>N</th>
-            <th>WIN</th>
-            <th>E[R]</th>
-            <th>PF</th>
-            <th>ΣR</th>
-            <th>T</th>
+            <th>Period</th>
+            <th>Trades</th>
+            <th>Won</th>
+            <th>Average R</th>
+            <th title="Profit factor">PF</th>
+            <th>Total R</th>
+            <th title="t value. Above 2 is reliably different from zero">t</th>
           </tr>
         </thead>
         <tbody>
-          <PerfRow name="Hele perioden" s={p.all} />
-          <PerfRow name="Før 2020" s={p.pre2020} />
-          <PerfRow name="2020 →" s={p.post2020} />
-          <PerfRow name="Seneste 12 mdr." s={p.last12m} />
-          <PerfRow name="Long" s={p.long} />
-          <PerfRow name="Short" s={p.short} />
+          <PerfRow name="The whole period" s={p.all} />
+          <PerfRow name="Before 2020" s={p.pre2020} />
+          <PerfRow name="From 2020" s={p.post2020} />
+          <PerfRow name="Last 12 months" s={p.last12m} />
+          <PerfRow name="Buy" s={p.long} />
+          <PerfRow name="Sell" s={p.short} />
           <tr className="tot">
-            <td title={`Din TradingView-scanner (OANDA), aflæst ${dayYear(TV_REFERENCE.asOf)}`}>TradingView {TV_REFERENCE.from} →</td>
+            <td title={`Your TradingView scanner (OANDA), read ${dayYear(TV_REFERENCE.asOf)}`}>TradingView from {TV_REFERENCE.from}</td>
             <td>{TV_REFERENCE.n}</td>
             <td>{pct(TV_REFERENCE.winPct)}</td>
             <td className="up">{rMult(TV_REFERENCE.expR, 3)}</td>
@@ -986,14 +985,13 @@ export function EquityPanel({ snap }: { snap: Snapshot }) {
           </tr>
         </tbody>
       </table>
-      <div className="note" style={{ padding: "0 8px 8px" }}>
-        <span className={sig ? "up" : "amber"}>
+      <div className="note">
+        <span className="white">
           {sig
-            ? "Edgen er statistisk signifikant på terminalens egne data (|t| ≥ 2)."
-            : `På terminalens egne data kan edgen ikke skelnes fra nul (t = ${num(p.all.tStat)}; kræver |t| ≥ 2).`}
+            ? "The edge is statistically significant on the terminal's own data (|t| ≥ 2)."
+            : `On the terminal's own data the edge cannot be told apart from zero (t = ${num(p.all.tStat)}; needs |t| ≥ 2).`}
         </span>{" "}
-        TradingViews længere historik viser {rMult(TV_REFERENCE.expR, 3)}. Forskellen ligger inden for den statistiske usikkerhed
-        (ca. ±0,02R pr. handel) — den sande edge er sandsynligvis lille og positiv.
+        TradingView&apos;s longer history shows {rMult(TV_REFERENCE.expR, 3)}. The difference is within the statistical uncertainty (about ±0.02 R per trade). The true edge is probably small and positive.
       </div>
     </Panel>
   );
@@ -1001,21 +999,21 @@ export function EquityPanel({ snap }: { snap: Snapshot }) {
 
 export function DistPanel({ snap }: { snap: Snapshot }) {
   const p = snap.portfolio;
-  const label: Record<string, string> = { mean: `Close × SMA${snap.params.exitLen}`, time: "Tidsstop", stop: "Stop-loss" };
+  const label: Record<string, string> = { mean: `Back at the ${snap.params.exitLen}-day average`, time: "Time stop", stop: "Stop" };
   return (
-    <Panel title="R-FORDELING" meta="pr. handel" className="col-3">
+    <Panel title="Result per trade" meta="filled is plus, hollow is minus" className="col-3">
       <RHist bins={p.hist} mean={p.all.expR} />
-      <div className="rows" style={{ marginTop: 6 }}>
-        <span className="k">Gns. vinder / taber</span>
+      <div className="rows">
+        <span className="k">Average winner / loser</span>
         <span className="v">
           <span className="up">{rMult(p.all.avgWinR)}</span> / <span className="dn">{rMult(p.all.avgLossR)}</span>
         </span>
-        <span className="k">Længste tabsstime</span>
-        <span className="v">{p.all.longestLosing} handler</span>
-        <span className="k">Max drawdown</span>
-        <span className="v dn">{num(p.all.maxDdR, 1)}R</span>
+        <span className="k">Longest losing streak</span>
+        <span className="v">{p.all.longestLosing} trades</span>
+        <span className="k">Largest fall</span>
+        <span className="v">{num(p.all.maxDdR, 1)} R</span>
       </div>
-      <div className="sub-h">EXIT-ÅRSAG</div>
+      <div className="sub-h">Why the trade ended</div>
       <div className="rows">
         {p.reasons.map((r) => (
           <span key={r.reason} style={{ display: "contents" }}>
@@ -1026,11 +1024,14 @@ export function DistPanel({ snap }: { snap: Snapshot }) {
           </span>
         ))}
       </div>
-      <div className="sub-h">DAGE I HANDLEN</div>
+      <div className="sub-h">Days in the trade</div>
       <HoldBars hold={p.hold} />
     </Panel>
   );
 }
+
+/** Årsager, som modellen selv har skrevet dem */
+const EXIT: Record<string, string> = { mean: "at the average", time: "time stop", stop: "stop" };
 
 // ── 7 · Journal ───────────────────────────────────────────────────────────
 export function JournalPanel(props: { d: Derived; balances: BalancePoint[]; digitsOf: (sym: string) => number; onDelete: (t: TradeRow) => void }) {
@@ -1043,30 +1044,30 @@ export function JournalPanel(props: { d: Derived; balances: BalancePoint[]; digi
   return (
     <Panel
       id="sec-jrnl"
-      title="JOURNAL"
-      meta={closed.length ? `${closed.length} lukkede · ${signedUsd(total)} · ${pct((100 * wins) / closed.length)} win · gns. ${rMult(avgR)}` : "dine rigtige handler"}
-      fk="7"
+      title="Journal"
+      meta={closed.length ? `${closed.length} closed · ${signedUsd(total)} · ${pct((100 * wins) / closed.length)} won · average ${rMult(avgR)}` : "your real trades"}
+     
       className="col-4"
       bodyClass="flush scroll"
-      right={bal.length > 1 ? <Spark data={bal} w={70} h={14} color="var(--amber)" /> : undefined}
+      right={bal.length > 1 ? <Spark data={bal} w={70} h={14} color="var(--white)" /> : undefined}
     >
       {closed.length === 0 ? (
         <div className="empty">
-          Ingen lukkede handler endnu.
-          <div className="note">Når du registrerer en lukning, opdateres balancen og dermed lots på næste signal automatisk.</div>
+          No closed trades yet.
+          <div className="note">When you register a close, the balance, and so the lots on the next signal, is updated automatically.</div>
         </div>
       ) : (
-        <table className="tbl static" style={{ maxHeight: 260 }}>
+        <table className="tbl static">
           <thead>
             <tr>
-              <th>LUKKET</th>
-              <th className="l">PAR</th>
-              <th>LOTS</th>
-              <th>ENTRY</th>
-              <th>EXIT</th>
-              <th>P/L</th>
-              <th>R</th>
-              <th className="l">ÅRSAG</th>
+              <th>Closed</th>
+              <th className="l">Pair</th>
+              <th>Lots</th>
+              <th>Entry</th>
+              <th>Exit</th>
+              <th>Result</th>
+              <th className="l pa-r">R</th>
+              <th className="l">Reason</th>
               <th />
             </tr>
           </thead>
@@ -1075,17 +1076,19 @@ export function JournalPanel(props: { d: Derived; balances: BalancePoint[]; digi
               <tr key={t.id}>
                 <td>{t.closed_at ? stamp(Date.parse(t.closed_at)) : "–"}</td>
                 <td className="l">
-                  <span className={t.side > 0 ? "mv-up" : "mv-dn"}>{t.side > 0 ? "▲" : "▼"}</span> {t.symbol}
+                  <Side side={t.side} /> <span className="white">{t.symbol}</span>
                 </td>
                 <td>{lots(t.lots)}</td>
                 <td>{px(t.entry_px, props.digitsOf(t.symbol))}</td>
                 <td>{px(t.exit_px, props.digitsOf(t.symbol))}</td>
                 <td className={tone(t.pnl_usd)}>{signedUsd(t.pnl_usd)}</td>
-                <td className={tone(t.r_mult)}>{rMult(t.r_mult)}</td>
-                <td className="l dim">{t.exit_reason ?? "–"}</td>
+                <td className="l pa-r">
+                  <Mini v={t.r_mult} range={3} w={96} /> <span className={tone(t.r_mult)}>{rMult(t.r_mult)}</span>
+                </td>
+                <td className="l dim">{EXIT[t.exit_reason ?? ""] ?? exitReason(t.exit_reason)}</td>
                 <td>
-                  <button className="btn sm danger" title="Slet rækken (ændrer ikke balancen)" onClick={() => props.onDelete(t)}>
-                    ×
+                  <button type="button" className="pa-del" title="Delete the row (does not change the balance)" onClick={() => props.onDelete(t)}>
+                    Delete
                   </button>
                 </td>
               </tr>
@@ -1100,20 +1103,20 @@ export function JournalPanel(props: { d: Derived; balances: BalancePoint[]; digi
 // ── Log, korrelation, valutastyrke ────────────────────────────────────────
 export function LogPanel({ snap }: { snap: Snapshot }) {
   return (
-    <Panel title="SIGNAL-LOG" meta="modellens seneste hændelser" className="col-3" bodyClass="scroll">
-      <div className="log" style={{ maxHeight: 250 }}>
+    <Panel title="The model's latest trades" className="col-3" bodyClass="scroll">
+      <div className="pa-log">
         {snap.events.map((e, i) => {
           const d = snap.syms.find((s) => s.sym === e.sym)?.digits ?? 5;
+          const side = e.type === "BUY" ? 1 : e.type === "SELL" ? -1 : 0;
           return (
             <div key={i}>
-              <span className="ts">{e.d.slice(2)}</span>
-              {e.type === "BUY" && <span className="mv-up">▲ KØB&nbsp;</span>}
-              {e.type === "SELL" && <span className="mv-dn">▼ SÆLG</span>}
-              {e.type === "EXIT" && <span className="amber">✕ EXIT</span>}
-              {e.type === "STOP" && <span className="dn">■ STOP</span>}
+              <span className="dim">{day(e.d, false)}</span>
               <span className="white">{e.sym}</span>
-              <span className="dim">@ {px(e.px, d)}</span>
-              {isNum(e.r) && <span className={tone(e.r)}>{rMult(e.r)}</span>}
+              <span>
+                {side !== 0 && <Side side={side} size={8} label={false} />} {side > 0 ? "Buy" : side < 0 ? "Sell" : e.type === "STOP" ? "Stop" : "Close"}
+              </span>
+              <span className="r">{px(e.px, d)}</span>
+              <span className={cls("r", isNum(e.r) && tone(e.r))}>{isNum(e.r) ? rMult(e.r) : ""}</span>
             </div>
           );
         })}
@@ -1122,96 +1125,104 @@ export function LogPanel({ snap }: { snap: Snapshot }) {
   );
 }
 
-function corrColor(v: number): string {
-  if (!isNum(v)) return "transparent";
-  const a = Math.min(1, Math.abs(v));
-  return v >= 0 ? `rgba(217,148,74,${0.06 + a * 0.5})` : `rgba(99,179,209,${0.06 + a * 0.5})`;
-}
-
-export function CorrPanel({ snap, onSelect }: { snap: Snapshot; onSelect: (s: string) => void }) {
+/** Alle par mod alle. Fyldt felt følges ad, hult felt går modsat, og siden er styrken. Tallene står i CORR. */
+export function CorrPanel({ snap, onSelect, onOpen, id }: { snap: Snapshot; onSelect: (s: string) => void; onOpen?: () => void; id?: string }) {
   const { syms, m } = snap.corr;
-  const abbr = (s: string) => (s.slice(0, 3) === "USD" ? s.slice(3, 6) : s.slice(0, 3) + (s.slice(3) === "USD" ? "" : s.slice(3, 4)));
-  // Med mange par kan et gitter ikke læses i panelet → vis de stærkeste sammenhænge som liste
-  const compact = syms.length > 12;
   const top = useMemo(() => {
-    if (!compact) return [];
     const list: { a: string; b: string; v: number }[] = [];
     for (let i = 0; i < syms.length; i++) for (let j = i + 1; j < syms.length; j++) if (isNum(m[i]?.[j])) list.push({ a: syms[i], b: syms[j], v: m[i][j] });
     return list.sort((x, y) => Math.abs(y.v) - Math.abs(x.v)).slice(0, 10);
-  }, [compact, syms, m]);
+  }, [syms, m]);
   return (
-    <Panel title="KORRELATION" meta={`60 dage · ${compact ? "stærkeste sammenhænge" : "daglige afkast"}`} className="col-3">
+    <Panel
+      id={id}
+      title="Correlation"
+      meta="60 days"
+      className="col-3"
+      right={
+        onOpen && (
+          <button type="button" className="btn sm" onClick={onOpen}>
+            CORR
+          </button>
+        )
+      }
+    >
       {m.length === 0 ? (
-        <div className="dim">Ingen data.</div>
-      ) : compact ? (
-        <div className="bars-h" style={{ gridTemplateColumns: "118px 1fr 40px" }} role="list" aria-label="Stærkeste korrelationer">
-          {top.map((x) => (
-            <span key={`${x.a}-${x.b}`} style={{ display: "contents" }} role="listitem">
-              <button className="btn sm" style={{ borderColor: "transparent", padding: 0, textAlign: "left" }} onClick={() => onSelect(x.a)} title={`${x.a} / ${x.b}`}>
-                <span className="white">{x.a}</span> <span className="dim">·</span> <span className="white">{x.b}</span>
-              </button>
-              <div className="bar-h">
-                <i style={{ left: 0, width: `${Math.abs(x.v) * 100}%`, background: x.v >= 0 ? "var(--long)" : "var(--short)" }} />
-              </div>
-              <span className={cls("r", x.v >= 0 ? "mv-up" : "mv-dn")}>{signed(x.v, 2)}</span>
-            </span>
-          ))}
-        </div>
+        <div className="dim">No data.</div>
       ) : (
-        <div className="heat" style={{ gridTemplateColumns: `34px repeat(${syms.length}, minmax(0, 1fr))` }} role="table" aria-label="Korrelationsmatrix">
-          <div />
-          {syms.map((s) => (
-            <div key={s} className="hl" title={s}>
-              {abbr(s)}
-            </div>
-          ))}
-          {syms.map((a, i) => (
-            <span key={a} style={{ display: "contents" }}>
-              <div className="hl" style={{ justifyContent: "start", cursor: "pointer" }} title={a} onClick={() => onSelect(a)}>
-                {abbr(a)}
+        <>
+          <CorrTriangle syms={syms} m={m} />
+          <h4 className="sub-h">Strongest links</h4>
+          <div className="cp-top" role="list">
+            {top.map((x) => (
+              <div key={`${x.a}-${x.b}`} role="listitem">
+                <button type="button" onClick={() => onSelect(x.a)} title={`Choose ${x.a}`}>
+                  {x.a} · {x.b}
+                </button>
+                <i className={cls(x.v < 0 && "is-hollow")} style={{ width: `${Math.abs(x.v) * 100}%` }} />
+                <b>{signed(x.v, 2)}</b>
               </div>
-              {syms.map((b, j) => (
-                <div key={b} style={{ background: corrColor(m[i][j]), color: Math.abs(m[i][j]) > 0.55 ? "#fff" : "var(--dim)" }} title={`${a} / ${b}: ${num(m[i][j])}`}>
-                  {i === j ? "" : Math.round(m[i][j] * 100)}
-                </div>
-              ))}
-            </span>
-          ))}
-        </div>
+            ))}
+          </div>
+        </>
       )}
       <div className="note">
-        Høj korrelation = samme væddemål. Valutareglen stopper to handler i samme retning i samme valuta; tjek også listen, før du tager to
-        handler i par, der følges tæt.
+        High correlation = the same bet. The currency rule stops two trades in the same direction in the same currency. Also check the list before you take two trades in pairs that move closely together.
       </div>
     </Panel>
+  );
+}
+
+/** Nederste halvdel af tabellen: to par mødes kun ét sted */
+function CorrTriangle({ syms, m }: { syms: string[]; m: number[][] }) {
+  const n = syms.length;
+  return (
+    <Drawing label={`Correlation between ${n} pairs. A filled square moves together, a hollow one moves opposite.`} className="cp-tri">
+      {({ w }) => {
+        const c = Math.min(26, (w - 48) / Math.max(1, n - 1));
+        return (
+          <>
+            {syms.map((a, i) => (
+              <g key={a}>
+                {i > 0 && (
+                  <>
+                    <Text x={0} y={(i - 0.5) * c}>
+                      {a}
+                    </Text>
+                    <Line x1={48} x2={48 + i * c} y1={i * c} y2={i * c} kind="hair" />
+                  </>
+                )}
+                {i < n - 1 && (
+                  <text className="dw-t is-dim" transform={`translate(${48 + (i + 0.5) * c},${(n - 1) * c + 6}) rotate(90)`} fontSize={12} dominantBaseline="central">
+                    {a}
+                  </text>
+                )}
+                {syms.slice(0, i).map((b, j) => {
+                  const v = m[i]?.[j];
+                  if (!isNum(v)) return null;
+                  const q = Math.sqrt(Math.min(1, Math.abs(v))) * (c - 4);
+                  return (
+                    <rect key={b} className={cls("cp-sq", v < 0 && "is-hollow")} x={48 + (j + 0.5) * c - q / 2} y={(i - 0.5) * c - q / 2} width={q} height={q}>
+                      <title>{`${a} and ${b}: ${signed(v, 2)}`}</title>
+                    </rect>
+                  );
+                })}
+              </g>
+            ))}
+          </>
+        );
+      }}
+    </Drawing>
   );
 }
 
 export function StrengthPanel({ snap }: { snap: Snapshot }) {
   return (
-    <Panel title="VALUTASTYRKE" meta="TSMOM" className="col-2">
-      <div className="bars-h">
-        {snap.strength.map((x) => {
-          const f = Math.max(-1, Math.min(1, x.v));
-          return (
-            <span key={x.ccy} style={{ display: "contents" }}>
-              <span className="white b">{x.ccy}</span>
-              <div className="bar-h">
-                <i style={{ left: "50%", width: 1, background: "var(--faint)" }} />
-                <i
-                  style={{
-                    left: f >= 0 ? "50%" : `${50 + f * 50}%`,
-                    width: `${Math.abs(f) * 50}%`,
-                    background: f >= 0 ? "var(--long)" : "var(--short)",
-                  }}
-                />
-              </div>
-              <span className={cls("r", move(x.v))}>{signed(x.v, 2)}</span>
-            </span>
-          );
-        })}
+    <Panel title="Currency strength" className="col-3">
+      <div className="pa-vec">
+        <Vectors rows={snap.strength} format={(v) => signed(v, 2)} label="Currency strength" />
       </div>
-      <div className="note">Gennemsnitlig trendscore for hver valuta på tværs af de par, den indgår i.</div>
+      <div className="note">Average trend score for each currency across the pairs it is part of.</div>
     </Panel>
   );
 }

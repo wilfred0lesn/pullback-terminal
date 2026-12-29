@@ -3,27 +3,13 @@
 import { useState } from "react";
 import { createInviteAction, unlinkLinkedinAction, updateProfileAction } from "@/app/actions";
 import type { User } from "@/lib/users";
-import { Avatar, AvatarPicker } from "./avatar";
+import { AvatarPicker } from "./avatar";
 import { Modal } from "./modals";
 
 export interface MeInfo {
   role: "owner" | "user";
   profile: User | null;
   linkedinEnabled: boolean;
-}
-
-/** Knap i toplinjen: hvem er logget ind. */
-export function UserChip({ me, onClick }: { me: MeInfo; onClick: () => void }) {
-  const name = me.profile?.name ?? "Ejer";
-  return (
-    <button className="user-chip" onClick={onClick} aria-label={me.profile ? "Åbn profil" : "Invitér en bruger"} title={me.profile ? "Profil" : "Invitér en bruger"}>
-      <Avatar name={name} src={me.profile?.avatar ?? null} size={26} />
-      <span>
-        <span className="kpi-l">{me.role === "owner" ? "EJER" : "BRUGER"}</span>
-        <span className="user-name">{name}</span>
-      </span>
-    </button>
-  );
 }
 
 export function ProfileModal(props: { me: MeInfo; onSaved: (u: User) => void; onFlash: (msg: string) => void; onClose: () => void }) {
@@ -38,9 +24,9 @@ export function ProfileModal(props: { me: MeInfo; onSaved: (u: User) => void; on
     setErr(null);
     const res = await updateProfileAction({ name, avatar });
     setBusy(false);
-    if (!res.ok || !res.profile) return setErr(res.error ?? "Kunne ikke gemme");
+    if (!res.ok || !res.profile) return setErr(res.error ?? "Could not save");
     props.onSaved(res.profile);
-    props.onFlash("Profil gemt");
+    props.onFlash("Profile saved");
     props.onClose();
   };
 
@@ -59,50 +45,50 @@ export function ProfileModal(props: { me: MeInfo; onSaved: (u: User) => void; on
     setBusy(true);
     const res = await unlinkLinkedinAction();
     setBusy(false);
-    if (!res.ok || !res.profile) return setErr(res.error ?? "Kunne ikke fjerne LinkedIn");
+    if (!res.ok || !res.profile) return setErr(res.error ?? "Could not remove LinkedIn");
     props.onSaved(res.profile);
-    props.onFlash("LinkedIn er fjernet fra profilen");
+    props.onFlash("LinkedIn is removed from the profile");
   };
 
   return (
-    <Modal title="PROFIL" onClose={props.onClose}>
+    <Modal title="Profile" onClose={props.onClose}>
       <div className="form">
         <div className="field full">
-          PROFILBILLEDE
+          Profile picture
           <AvatarPicker name={name} value={avatar} onChange={setAvatar} />
         </div>
         <label className="full">
-          NAVN
+          Name
           <input id="profile-name" className="inp" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
         </label>
         <div className="field full">
-          BRUGERNAVN
+          Username
           <span className="white">@{u.username}</span>
         </div>
         {props.me.linkedinEnabled && (
           <div className="field full">
-            LINKEDIN
+            LinkedIn
             {u.linkedin ? (
               <div className="li-row">
-                <span className="up">✓ Tilknyttet. Du kan logge ind med LinkedIn.</span>
+                <span className="up">✓ Linked. You can log in with LinkedIn.</span>
                 <button type="button" className="btn sm" disabled={busy} onClick={unlink}>
-                  FJERN
+                  Remove
                 </button>
               </div>
             ) : (
               <a className="btn li-btn" href="/api/linkedin/start?mode=link">
-                <b>in</b> TILKNYT LINKEDIN
+                <b>in</b> Link LinkedIn
               </a>
             )}
           </div>
         )}
         {props.me.role === "user" && (
           <div className="field full">
-            SESSIONER
+            Sessions
             <div className="li-row">
-              <span className="dim">{confirmAll ? "Du logges ud her og på alle andre enheder. Fortsæt?" : "Mistet en enhed? Log ud overalt på én gang."}</span>
+              <span className="dim">{confirmAll ? "You will be logged out here and on all other devices. Continue?" : "Lost a device? Log out everywhere at once."}</span>
               <button type="button" className="btn sm" disabled={busy} onClick={logoutAll}>
-                {confirmAll ? "JA, LOG UD OVERALT" : "LOG UD PÅ ALLE ENHEDER"}
+                {confirmAll ? "Yes, log out everywhere" : "Log out on all devices"}
               </button>
             </div>
           </div>
@@ -111,10 +97,10 @@ export function ProfileModal(props: { me: MeInfo; onSaved: (u: User) => void; on
       {err && <div className="err">{err}</div>}
       <div className="modal-f">
         <button className="btn" onClick={props.onClose}>
-          ANNULLER
+          Cancel
         </button>
         <button className="btn pri" disabled={busy || !name.trim()} onClick={save}>
-          {busy ? "GEMMER…" : "GEM"}
+          {busy ? "Saving…" : "Save"}
         </button>
       </div>
     </Modal>
@@ -132,39 +118,39 @@ export function InviteModal(props: { onFlash: (msg: string) => void; onClose: ()
     setErr(null);
     const res = await createInviteAction(note);
     setBusy(false);
-    if (!res.ok || !res.code || !res.expires) return setErr(res.error ?? "Kunne ikke oprette invitation");
+    if (!res.ok || !res.code || !res.expires) return setErr(res.error ?? "Could not create the invitation");
     setInv({ code: res.code, link: `${window.location.origin}/register?invite=${res.code}`, expires: res.expires });
   };
 
   const copy = async (text: string, what: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      props.onFlash(`${what} kopieret`);
+      props.onFlash(`${what} copied`);
     } catch {
-      props.onFlash("Kunne ikke kopiere. Markér teksten og kopiér selv.");
+      props.onFlash("Could not copy. Select the text and copy it yourself.");
     }
   };
 
   return (
-    <Modal title="INVITÉR EN BRUGER" onClose={props.onClose}>
+    <Modal title="Invite a user" onClose={props.onClose}>
       {!inv ? (
         <>
           <p className="dim" style={{ marginTop: 0 }}>
-            Opret et personligt link. Din ven opretter sin egen profil med navn, billede og sin egen FTMO-konto. De kan ikke se dine konti eller handler.
+            Create a personal link. Your friend creates their own profile with name, picture and their own FTMO account. They cannot see your accounts or trades.
           </p>
           <div className="form">
             <label className="full">
-              TIL HVEM (valgfrit, kun til dig selv)
-              <input id="invite-note" className="inp" maxLength={40} placeholder="fx Anders" value={note} onChange={(e) => setNote(e.target.value)} />
+              For whom (optional, only for you)
+              <input id="invite-note" className="inp" maxLength={40} placeholder="e.g. Anders" value={note} onChange={(e) => setNote(e.target.value)} />
             </label>
           </div>
           {err && <div className="err">{err}</div>}
           <div className="modal-f">
             <button className="btn" onClick={props.onClose}>
-              ANNULLER
+              Cancel
             </button>
             <button className="btn pri" disabled={busy} onClick={create}>
-              {busy ? "OPRETTER…" : "OPRET INVITATION"}
+              {busy ? "Creating…" : "Create invitation"}
             </button>
           </div>
         </>
@@ -172,30 +158,30 @@ export function InviteModal(props: { onFlash: (msg: string) => void; onClose: ()
         <>
           <div className="form">
             <div className="field full">
-              LINK TIL DIN VEN
+              Link for your friend
               <div className="copy-row">
                 <input id="invite-link" className="inp" readOnly value={inv.link} onFocus={(e) => e.target.select()} />
                 <button className="btn pri" onClick={() => copy(inv.link, "Link")}>
-                  KOPIÉR
+                  Copy
                 </button>
               </div>
             </div>
             <div className="field full">
-              KODE
+              Code
               <div className="copy-row">
                 <span className="invite-code">{inv.code}</span>
-                <button className="btn sm" onClick={() => copy(inv.code, "Kode")}>
-                  KOPIÉR
+                <button className="btn sm" onClick={() => copy(inv.code, "Code")}>
+                  Copy
                 </button>
               </div>
             </div>
           </div>
           <p className="note">
-            Kan bruges én gang og udløber {new Date(inv.expires).toLocaleDateString("da-DK", { day: "numeric", month: "long" })}. Koden vises kun nu, så kopiér den, før du lukker.
+            Can be used once and expires {new Date(inv.expires).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}. The code is only shown now, so copy it before you close.
           </p>
           <div className="modal-f">
             <button className="btn" onClick={props.onClose}>
-              LUK
+              Close
             </button>
           </div>
         </>

@@ -8,7 +8,7 @@ import { Mt5Bar } from "./Mt5";
 const POLL_MS = 15_000;
 
 /** Statuslinjen med rigtige data fra MT5-vagten. Uden svar vises den tomme SIGNAL-ONLY-linje. */
-export function Mt5Live() {
+export function Mt5Live({ onWatch }: { onWatch?: (w: Mt5Watch | null) => void }) {
   const [s, setS] = useState<{ watch: Mt5Watch | null; now: number } | null>(null);
   useEffect(() => {
     let stop = false;
@@ -27,5 +27,7 @@ export function Mt5Live() {
       document.removeEventListener("visibilitychange", load);
     };
   }, []);
+  const watch = s?.watch ?? null;
+  useEffect(() => onWatch?.(watch), [onWatch, watch]);
   return <Mt5Bar watch={s?.watch} now={s?.now} />;
 }

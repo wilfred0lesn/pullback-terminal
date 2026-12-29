@@ -3,23 +3,23 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { PageFrame } from "@/components/PageFrame";
+import { Boot } from "@/components/sheet/Boot";
 import Cockpit, { type ViewMode } from "@/components/labui/Cockpit";
 import { requireSession } from "@/lib/auth";
 import { toFeed, type LabFeed } from "@/lib/labui/feed";
 import { DEMO_NOW, demoData } from "@/lib/labui/fixtures";
 import { DEMO_MODES } from "@/lib/labui/mt5";
 import { getUser } from "@/lib/users";
-import "./obsidian.css";
 
 export const metadata: Metadata = {
-  title: "FTMO-QS · Obsidian cockpit",
+  title: "Pullback Terminal · MT5 Cockpit",
   // Egen app-identitet. Ligger under /icons, som proxy'en i forvejen lader være offentlig (manifest hentes uden cookies).
   manifest: "/icons/lab-ui.webmanifest",
   appleWebApp: { capable: true, title: "QS Cockpit", statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#000000",
+  themeColor: "#060606",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -47,7 +47,7 @@ async function Loader({ searchParams }: { searchParams: PageProps<"/lab-ui">["se
 
 export default function Page({ searchParams }: PageProps<"/lab-ui">) {
   return (
-    <PageFrame fallback={<div className="ob ob-boot" data-theme="obsidian">Starter cockpit…</div>}>
+    <PageFrame fallback={<Boot title="MT5 Cockpit" lines={["Loading status…"]} />}>
       <Loader searchParams={searchParams} />
     </PageFrame>
   );

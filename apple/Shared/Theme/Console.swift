@@ -1,10 +1,10 @@
-// Konsollens dele: paneler, nøgletal, aflæsninger, prikker, mærker og diagrammernes akser. Se apple/DESIGN.md.
+// Dele til de lange ark: områder, nøgletal, aflæsninger, mærker og diagrammernes akser. Se apple/DESIGN.md.
 import Charts
 import SwiftUI
 
 // MARK: Panel
 
-/// En flade med en tynd kant. Navnet står i små versaler, og `meta` siger, hvor tallene kommer fra, eller hvor gamle de er.
+/// Et område på arket med det navn, skærmene kender. Samme som `Area`.
 struct Panel<Content: View, Accessory: View>: View {
     let title: String
     var meta: String?
@@ -17,24 +17,7 @@ struct Panel<Content: View, Accessory: View>: View {
         self.title = title; self.meta = meta; self.padded = padded
         self.accessory = accessory(); self.content = content()
     }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 10) {
-                Text(title).qsLabel().foregroundStyle(QS.bone).lineLimit(1).minimumScaleFactor(0.8).accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 0)
-                if let meta { Text(meta).qsMono(11).foregroundStyle(QS.dim).lineLimit(1) }
-                accessory
-            }
-            .padding(.horizontal, 14)
-            .frame(minHeight: 36)
-            Hairline()
-            VStack(alignment: .leading, spacing: 0) { content }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(padded ? 14 : 0)
-        }
-        .surface()
-    }
+    var body: some View { Area(title, note: meta, padded: padded, accessory: { accessory }, content: { content }) }
 }
 extension Panel where Accessory == EmptyView {
     init(_ title: String, meta: String? = nil, padded: Bool = true, @ViewBuilder content: () -> Content) {
@@ -43,38 +26,60 @@ extension Panel where Accessory == EmptyView {
 }
 
 extension View {
-    /// Panelets flade og kant
+    /// Et område, der går til kanten og deler sin øverste streg med det, der ligger over
     func surface() -> some View {
         // Højden følger naboen i Columns. Alene i en rullende side er den bare indholdets egen.
         frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(QS.panel)
-            .clipShape(.rect(cornerRadius: QS.panelCorner))
-            .overlay { RoundedRectangle(cornerRadius: QS.panelCorner).strokeBorder(QS.rule).allowsHitTesting(false) }
+            .overlay(alignment: .top) { Hairline() }
+            .containerValue(\.flush, true)
     }
 }
 
-/// Paneler med samme luft imellem, i skærmens kant
+/// Områder under hinanden uden mellemrum. Løse dele, fx et valg eller en bemærkning, får luft til kanten.
 struct Deck<Content: View>: View {
     @ViewBuilder let content: Content
-    var body: some View { VStack(alignment: .leading, spacing: 12) { content }.padding(.top, 12).qsInset() }
+    @Environment(\.sheet) private var sheet
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Group(subviews: content) { all in
+                ForEach(all) { s in
+                    if s.containerValues.flush { s } else { s.padding(.horizontal, sheet.pad).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading) }
+                }
+            }
+        }
+        // Den øverste streg er arkets egen
+        .padding(.top, -1)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
 }
 
-/// To paneler ved siden af hinanden og lige høje, når der er plads
+/// To områder ved siden af hinanden og lige høje, når der er plads, med en streg imellem
 struct Columns<Content: View>: View {
     var from: Room = .mid
     @ViewBuilder let content: Content
     @Environment(\.qsRoom) private var room
     var body: some View {
         let wide = room == .wide || (from == .mid && room == .mid)
-        let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 12)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
-        layout { content }.fixedSize(horizontal: false, vertical: true)
+        Group(subviews: content) { all in
+            if wide {
+                HStack(alignment: .top, spacing: 0) {
+                    ForEach(all) { s in
+                        if s.id != all.first?.id { Hairline(vertical: true) }
+                        s.frame(maxWidth: .infinity)
+                    }
+                }
+            } else { VStack(alignment: .leading, spacing: 0) { all } }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .containerValue(\.flush, true)
     }
 }
 
 // MARK: Nøgletal
 
 enum Tone {
-    case plain, quiet, up, down, warn
+    /// `alarm` er kun til en brudt tabsgrænse og en åben handel uden stop
+    case plain, quiet, up, down, warn, alarm
     var color: Color {
         switch self {
         case .plain: QS.bone
@@ -82,6 +87,7 @@ enum Tone {
         case .up: QS.up
         case .down: QS.down
         case .warn: QS.amber
+        case .alarm: QS.alarm
         }
     }
     static func sign(_ x: Double?) -> Tone { x.map { $0 > 0 ? .up : $0 < 0 ? .down : .plain } ?? .quiet }
@@ -101,6 +107,7 @@ struct KPIStrip: View {
     init(_ items: [KPI]) { self.items = items }
     @Environment(\.qsRoom) private var room
     @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.sheet) private var sheet
 
     var body: some View {
         let columns = type.isAccessibilitySize ? 1 : room == .narrow ? 2 : room == .mid && items.count > 4 ? 3 : items.count
@@ -118,13 +125,13 @@ struct KPIStrip: View {
     }
 
     private func cell(_ k: KPI) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(k.name).qsLabel(room == .narrow ? 9.5 : 10).foregroundStyle(QS.dim).lineLimit(1).minimumScaleFactor(0.75)
-            Text(k.value).qsMono(room == .narrow ? 19 : 21, .semibold).foregroundStyle(k.tone.color).lineLimit(1).minimumScaleFactor(0.6)
-            if let d = k.detail { Text(d).qsMono(11).foregroundStyle(QS.dim).lineLimit(2).minimumScaleFactor(0.8) }
+        VStack(alignment: .leading, spacing: 2) {
+            Text(k.name).qsLabel().foregroundStyle(QS.dim).lineLimit(1)
+            Text(k.value).qsMono(18).foregroundStyle(k.tone.color).lineLimit(1).minimumScaleFactor(0.6)
+            if let d = k.detail { Text(d).qsLabel().foregroundStyle(QS.dim).lineLimit(2) }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 11)
+        .padding(.horizontal, sheet.pad)
+        .padding(.vertical, 9)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(QS.panel)
         .accessibilityElement(children: .ignore)
@@ -134,22 +141,17 @@ struct KPIStrip: View {
 
 // MARK: Aflæsninger
 
-/// En præcis prik: tændt, usikker eller galt. Den pulserer kun, mens noget er i gang.
+/// En prik: fyldt, når det er i orden, og en tom ring, når det ikke er. Den pulserer kun, mens noget er i gang.
 struct Pip: View {
     var tone = Tone.up
     var busy = false
     @Environment(\.accessibilityReduceMotion) private var still
-    @State private var out = false
 
     var body: some View {
-        Circle().fill(tone.color).frame(width: 6, height: 6)
-            .background {
-                if busy, !still {
-                    Circle().stroke(tone.color, lineWidth: 1).scaleEffect(out ? 2.6 : 1).opacity(out ? 0 : 0.9)
-                        .onAppear { withAnimation(.easeOut(duration: 1.2).repeatForever(autoreverses: false)) { out = true } }
-                        .onDisappear { out = false }
-                }
-            }
+        Circle().fill(tone == .up || tone == .alarm ? tone.color : QS.bg)
+            .overlay { Circle().strokeBorder(tone == .quiet ? QS.dim : tone.color, lineWidth: 1.2) }
+            .frame(width: 7, height: 7)
+            .phaseAnimator(busy && !still ? [1, 0.3] : [1]) { v, o in v.opacity(o) } animation: { _ in .easeInOut(duration: 0.6) }
             .frame(width: 12, height: 12)
             .accessibilityHidden(true)
     }
@@ -166,10 +168,10 @@ struct TelemetryRow: View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 12) { label.fixedSize(); Spacer(minLength: 8); reading.fixedSize() }
             HStack(alignment: .firstTextBaseline, spacing: 12) { label.fixedSize(horizontal: false, vertical: true); Spacer(minLength: 8); reading.fixedSize() }
-            VStack(alignment: .leading, spacing: 2) { label; reading }.frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) { label; reading.frame(maxWidth: .infinity, alignment: .trailing) }.frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.vertical, 7)
-        .frame(minHeight: 32)
+        .padding(.vertical, 4)
+        .frame(minHeight: 26)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(name): \(value)")
     }
@@ -177,7 +179,7 @@ struct TelemetryRow: View {
     private var reading: some View {
         HStack(spacing: 5) {
             if let pip { Pip(tone: pip) }
-            Text(value).qsMono(13, .semibold).foregroundStyle(tone.color)
+            Text(value).qsMono(13).foregroundStyle(tone.color)
         }
     }
 }
@@ -193,7 +195,6 @@ struct Telemetry: View {
                 r
             }
         }
-        .padding(.vertical, -7)
     }
 }
 
@@ -206,12 +207,8 @@ struct ChangeBadge: View {
 
     static func text(_ x: Double?, _ digits: Int = 2) -> String { x.map { ($0 > 0 ? "+" : "") + Fmt.pct($0, digits: digits) } ?? Fmt.missing }
     var body: some View {
-        let ink = QS.sign(value)
-        Text(Self.text(value, digits)).qsMono(12, .semibold).foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.8)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 3)
+        Text(QS.minus(Self.text(value, digits))).qsMono(13).foregroundStyle(QS.sign(value)).lineLimit(1).minimumScaleFactor(0.8)
             .frame(width: width.map { $0 * unit }, alignment: .trailing)
-            .background(ink.opacity(0.12), in: .rect(cornerRadius: QS.corner))
     }
 }
 
@@ -220,10 +217,10 @@ struct Tag: View {
     var tone = Tone.quiet
     init(_ text: String, _ tone: Tone = .quiet) { self.text = text; self.tone = tone }
     var body: some View {
-        Text(text).qsMono(10, .semibold).foregroundStyle(tone.color).lineLimit(1).fixedSize()
+        Text(text).qsLabel().foregroundStyle(tone.color).lineLimit(1).fixedSize()
             .padding(.horizontal, 5)
-            .padding(.vertical, 2)
-            .overlay { RoundedRectangle(cornerRadius: 3).strokeBorder(tone.color.opacity(0.4)) }
+            .frame(height: 18)
+            .overlay { Rectangle().strokeBorder(QS.edge) }
     }
 }
 
@@ -232,7 +229,7 @@ struct Note: View {
     let text: String
     var tone = Tone.quiet
     init(_ text: String, _ tone: Tone = .quiet) { self.text = text; self.tone = tone }
-    var body: some View { Text(text).qsText(12).foregroundStyle(tone.color).fixedSize(horizontal: false, vertical: true) }
+    var body: some View { Text(text).qsLabel().foregroundStyle(tone.color).fixedSize(horizontal: false, vertical: true) }
 }
 
 // MARK: Hentede tal
@@ -282,7 +279,7 @@ struct Trouble: View {
             Button(busy ? "Trying" : "Try again", action: retry).buttonStyle(EdgeStyle()).disabled(busy)
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 8)
+        .padding(.vertical, 10)
         .surface()
     }
 }
@@ -293,11 +290,11 @@ struct Blank<Action: View>: View {
     @ViewBuilder let action: Action
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title).qsText(17, .semibold)
-            Text(text).qsText(14).foregroundStyle(QS.dim).fixedSize(horizontal: false, vertical: true).frame(maxWidth: 560, alignment: .leading)
+            Text(title).qsText(16)
+            Text(text).qsText(13).foregroundStyle(QS.text).fixedSize(horizontal: false, vertical: true).frame(maxWidth: 560, alignment: .leading)
             action.padding(.top, 6)
         }
-        .padding(18)
+        .padding(14)
         .surface()
     }
 }
@@ -325,9 +322,9 @@ struct Legend: View {
                 HStack(spacing: 6) {
                     // Den tredje serie er stiplet i diagrammet, og så er den det også her
                     HStack(spacing: 2) {
-                        if i.color == QS.series[2] { ForEach(0..<2, id: \.self) { _ in Rectangle().fill(i.color).frame(width: 5, height: 2) } } else { Rectangle().fill(i.color).frame(width: 12, height: 2) }
+                        if i.color == QS.series[2] { ForEach(0..<2, id: \.self) { _ in Rectangle().fill(i.color).frame(width: 6, height: 1.5) } } else { Rectangle().fill(i.color).frame(width: 14, height: 1.5) }
                     }
-                    Text(i.name).qsText(11, .medium).foregroundStyle(QS.dim)
+                    Text(i.name).qsLabel().foregroundStyle(QS.dim)
                 }
             }
         }
@@ -343,10 +340,10 @@ struct Readout: View {
         HStack(alignment: .firstTextBaseline, spacing: 14) {
             Text(time).foregroundStyle(QS.dim)
             ForEach(values, id: \.name) { v in
-                Text("\(Text(v.name).foregroundStyle(QS.dim)) \(Text(v.value).fontWeight(.semibold).foregroundStyle(QS.bone))")
+                Text("\(Text(v.name).foregroundStyle(QS.dim)) \(Text(v.value).foregroundStyle(QS.bone))")
             }
         }
-        .qsMono(11)
+        .qsLabel()
         .lineLimit(1)
         .minimumScaleFactor(0.7)
     }
@@ -363,14 +360,14 @@ extension View {
         return chartYAxis {
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { v in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)).foregroundStyle(QS.rule)
-                AxisValueLabel { if let x = v.as(Double.self) { Text(y(x)).qsMono(10).foregroundStyle(QS.dim).frame(minWidth: labels, alignment: .leading) } }
+                AxisValueLabel { if let x = v.as(Double.self) { Text(QS.minus(y(x))).qsLabel().foregroundStyle(QS.dim).frame(minWidth: labels, alignment: .leading) } }
             }
         }
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: ticks)) { v in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)).foregroundStyle(QS.rule.opacity(0.5))
                 AxisValueLabel {
-                    if !numbers, let d = v.as(Date.self) { Text(d.formatted(label)).qsMono(10).foregroundStyle(QS.dim) } else if numbers, let x = v.as(Double.self) { Text(Fmt.number(x, digits: x == x.rounded() ? 0 : 1)).qsMono(10).foregroundStyle(QS.dim) }
+                    if !numbers, let d = v.as(Date.self) { Text(d.formatted(label)).qsLabel().foregroundStyle(QS.dim) } else if numbers, let x = v.as(Double.self) { Text(Fmt.number(x, digits: x == x.rounded() ? 0 : 1)).qsLabel().foregroundStyle(QS.dim) }
                 }
             }
         }
@@ -396,7 +393,7 @@ extension Collection {
     }
 }
 
-/// En kurve over tid med sigtekorn. Området under er kun en tone.
+/// En kurve over tid med sigtekorn
 struct TimeChart: View {
     struct Point: Identifiable { let date: Date; let value: Double; var id: Date { date } }
     let name: String
@@ -420,14 +417,12 @@ struct TimeChart: View {
             if let p = pick ?? points.last { Readout(time: time(p.date), values: [(name, show(p.value))]) }
             Chart {
                 ForEach(points) { p in
-                    AreaMark(x: .value("Time", p.date), yStart: .value("Base", fromZero ? 0 : bottom), yEnd: .value(name, p.value)).foregroundStyle(color.opacity(0.10))
-                    LineMark(x: .value("Time", p.date), y: .value(name, p.value)).foregroundStyle(color).lineStyle(StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
+                    LineMark(x: .value("Time", p.date), y: .value(name, p.value)).foregroundStyle(color).lineStyle(StrokeStyle(lineWidth: 1.5, lineJoin: .round))
                 }
-                if fromZero { RuleMark(y: .value("Zero", 0)).foregroundStyle(QS.edge).lineStyle(StrokeStyle(lineWidth: 1)) }
+                if fromZero { RuleMark(y: .value("Zero", 0)).foregroundStyle(QS.dim).lineStyle(StrokeStyle(lineWidth: 1, dash: QS.centre)) }
                 if let pick {
                     RuleMark(x: .value("Time", pick.date)).foregroundStyle(QS.dim.opacity(0.7)).lineStyle(StrokeStyle(lineWidth: 1))
-                    PointMark(x: .value("Time", pick.date), y: .value(name, pick.value)).foregroundStyle(QS.panel).symbolSize(110)
-                    PointMark(x: .value("Time", pick.date), y: .value(name, pick.value)).foregroundStyle(color).symbolSize(50)
+                    PointMark(x: .value("Time", pick.date), y: .value(name, pick.value)).foregroundStyle(QS.bone).symbolSize(24)
                 }
             }
             .chartYScale(domain: bottom...top)
@@ -467,11 +462,11 @@ struct Meter: View {
     var body: some View {
         GeometryReader { g in
             ZStack(alignment: .leading) {
-                Rectangle().fill(color.opacity(0.16))
+                Rectangle().strokeBorder(QS.edge)
                 Rectangle().fill(color).frame(width: g.size.width * max(0, min(1, share)))
             }
         }
-        .frame(height: 4)
+        .frame(height: 6)
         .accessibilityHidden(true)
     }
 }

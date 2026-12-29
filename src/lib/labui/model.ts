@@ -52,8 +52,6 @@ export interface CockpitView {
   guard: GuardView;
 }
 
-export const sideWord = (side: number) => (side > 0 ? "LONG" : side < 0 ? "SHORT" : "—");
-
 /** Trendretning på næste bar ud fra dagens score (samme tærskel som motoren). */
 export function trendSide(s: SymSnap, thr: number): 1 | -1 | 0 {
   if (s.score === null) return 0;
@@ -64,8 +62,8 @@ export function trendSide(s: SymSnap, thr: number): 1 | -1 | 0 {
 function idle(s: SymSnap, thr: number): Pick<PairView, "stage" | "side" | "why"> {
   const side = trendSide(s, thr);
   return side === 0
-    ? { stage: "scan", side, why: "Ingen trend (|score| under tærskel)" }
-    : { stage: "filter", side, why: `Trend ${sideWord(side)} · venter på pullback` };
+    ? { stage: "scan", side, why: "No trend (|score| below the threshold)" }
+    : { stage: "filter", side, why: `${side > 0 ? "Up" : "Down"} trend, waiting for a pullback` };
 }
 
 const price = (s: SymSnap) => s.live?.c ?? s.close;
@@ -80,16 +78,16 @@ export function viewFromDerived(snap: Snapshot, account: AccountSettings, d: Der
   for (const t of d.tickets) {
     if (t.taken) continue;
     const block = !t.sizing.ok
-      ? "Buffer rækker ikke til mindste lot"
+      ? "The buffer does not cover the smallest lot"
       : t.clash
-        ? `Valutaregel: ${t.clash} allerede i samme retning`
+        ? `Currency rule: ${t.clash} is already in the same direction`
         : free <= 0
-          ? `Max open ${account.maxOpen} er brugt`
+          ? `Max open ${account.maxOpen} is used up`
           : stressCapUsd !== null && d.openRisk + t.sizing.riskUsd > stressCapUsd + 1e-9
-            ? "Gap-stress-loftet ville blive overskredet"
+            ? "The gap stress cap would be exceeded"
             : null;
     if (!block) free -= 1;
-    verdict.set(t.s.sym, { stage: block ? "blocked" : "ready", side: t.side, why: block ?? `${t.sizing.lots.toFixed(2)} lot · $${t.sizing.riskUsd.toFixed(0)} risiko` });
+    verdict.set(t.s.sym, { stage: block ? "blocked" : "ready", side: t.side, why: block ?? `${t.sizing.lots.toFixed(2)} lots · $${t.sizing.riskUsd.toFixed(0)} risk` });
   }
   const open = new Map(d.open.map((p) => [p.t.symbol, p]));
   const pairs = snap.syms.map((s): PairView => {
@@ -143,13 +141,13 @@ export function viewFromLive(snap: Snapshot, dash: DashboardV1): CockpitView | n
     if (p) v = { stage: "active", side: p.side, why: p.why };
     else if (x) {
       const block = !x.sizingOk
-        ? "Buffer rækker ikke til mindste lot"
+        ? "The buffer does not cover the smallest lot"
         : x.clash
-          ? `Valutaregel: ${x.clash} allerede i samme retning`
+          ? `Currency rule: ${x.clash} is already in the same direction`
           : x.rank < 1 || x.rank > free
-            ? `Max open ${b.maxOpen} er brugt`
+            ? `Max open ${b.maxOpen} is used up`
             : null;
-      v = { stage: block ? "blocked" : "ready", side: x.side, why: block ?? `${x.lots.toFixed(2)} lot · $${x.riskUsd.toFixed(0)} risiko` };
+      v = { stage: block ? "blocked" : "ready", side: x.side, why: block ?? `${x.lots.toFixed(2)} lots · $${x.riskUsd.toFixed(0)} risk` };
     } else v = idle(s, thr);
     return { s, price: price(s), ...v };
   });

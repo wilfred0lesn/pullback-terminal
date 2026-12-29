@@ -906,24 +906,24 @@ test("ALRT: beskeden nævner ordrer med lots og stop, exits, og hvad der ikke er
   // Ingen åbne handler: én plads → den billigste (EURUSD) nævnes med lots og stop, den anden som "uden ledig plads"
   const a = composeAlert(snap, [acct("a", "FTMO 100k")], []);
   assert.equal(a.actionable, true);
-  assert.equal(a.title, "FTMO-QS · 1 handling");
+  assert.equal(a.title, "FTMO-QS · 1 action");
   assert.equal(a.tag, "close-2026-11-13");
-  assert.deepEqual(a.body.split("\n"), ["▲ KØB EURUSD · 1.10 lot · stop 1.08000", "+1 signal uden ledig plads"]);
+  assert.deepEqual(a.body.split("\n"), ["▲ Buy EURUSD · 1.10 lots · stop 1.08000", "+1 signal without a free slot"]);
 
   // Åben long AUDUSD, som modellen lukker: exit nævnes, og der er ingen plads til nye
   const open = { id: "t", account_id: "a", symbol: "AUDUSD", side: 1 as const, lots: 1, entry_px: 0.65, stop_px: 0.64, risk_usd: 1000, signal_date: "2026-11-10", opened_at: "2026-11-10T22:00:00Z", status: "open" as const, exit_px: null, closed_at: null, pnl_usd: null, r_mult: null, exit_reason: null, note: null };
   const b = composeAlert(snap, [acct("a", "FTMO 100k"), acct("b", "FTMO 10k")], [open]);
-  assert.equal(b.title, "FTMO-QS · 2 handlinger");
-  assert.ok(b.body.includes("FTMO 100k: ✕ LUK LONG AUDUSD"), b.body);
+  assert.equal(b.title, "FTMO-QS · 2 actions");
+  assert.ok(b.body.includes("FTMO 100k: ✕ Close buy AUDUSD"), b.body);
   // EURUSD (short USD) kolliderer med den åbne long AUDUSD via valutareglen og tælles ikke; GBPJPY mangler bare plads
-  assert.ok(b.body.includes("FTMO 100k: +1 signal uden ledig plads"), b.body);
-  assert.ok(b.body.includes("FTMO 10k: ▲ KØB EURUSD"), b.body);
+  assert.ok(b.body.includes("FTMO 100k: +1 signal without a free slot"), b.body);
+  assert.ok(b.body.includes("FTMO 10k: ▲ Buy EURUSD"), b.body);
 
   // Ingen signaler: en rolig besked, ikke en handling
   const quiet = composeAlert({ ...snap, syms: [sym({ ...eurusd, sig: 0, pos: 0, stop: null, dist: null })] } as unknown as Snapshot, [acct("a", "x")], []);
   assert.equal(quiet.actionable, false);
-  assert.equal(quiet.title, "FTMO-QS · intet at gøre");
-  assert.ok(quiet.body.includes("fre 13 nov"));
+  assert.equal(quiet.title, "FTMO-QS · nothing to do");
+  assert.ok(quiet.body.includes("Fri 13 Nov"));
 });
 
 test("kommandolinje: funktionskoder, par og forslag", () => {
@@ -1027,11 +1027,11 @@ test("faser: anbefalede regler og faseskift", () => {
   const fresh = newAccountSettings({ acctSize: 10000, phase: "Challenge", accType: "Swing", capPct: 0.022 });
   // Frisk Challenge/Verification: 3 % · en tredjedel af bufferen · uden gap-sikring
   const fast = recommendedRules(fresh, "Verification");
-  assert.deepEqual([fast.capPct, fast.stressCap, fast.maxOpen, fast.label], [0.03, false, 1, "hurtig"]);
+  assert.deepEqual([fast.capPct, fast.stressCap, fast.maxOpen, fast.label], [0.03, false, 1, "fast"]);
   near(fast.kCush, 1 / 3, 1e-12);
   // Din konto (9.110,65 af 10.000): under en tredjedel af bufferen tilbage → genopretning med 67 %
   const low = recommendedRules({ ...fresh, balance: 9110.65 }, "Verification");
-  assert.deepEqual([low.kCush, low.label], [0.67, "genopretning"]);
+  assert.deepEqual([low.kCush, low.label], [0.67, "recovery"]);
   // Funded: sikre regler med gap-sikring
   const safe = recommendedRules(fresh, "Funded");
   assert.deepEqual([safe.capPct, safe.kCush, safe.stressCap], [0.022, 0.25, true]);

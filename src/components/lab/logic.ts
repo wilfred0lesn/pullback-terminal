@@ -1,16 +1,20 @@
 // LAB: rene visningshjælpere (ingen I/O). Her regnes KUN det, der skal tegnes: enheder, grænser,
 // placering på skalaer og ventetid. Status og begrundelse kommer altid fra Quant.
 
+import { labEnglish } from "@/lib/lab/english";
 import { BUSY_TEXT } from "@/lib/politeFetch";
 import type { CsvCell } from "@/lib/screens";
 import { parseLabList, type LabCandidate, type LabSprt, type LabStatus, type LabUnit } from "./types";
 
-export const UNIT_LABEL: Record<LabUnit, string> = { R: "R", pct_month: "%/md" };
+export const UNIT_LABEL: Record<LabUnit, string> = { R: "R", pct_month: "%/month" };
+
+/** Enheden med sit forbehold: månedstallene er skaleret til 10% udsving om året og er ikke kontoens afkast. CSV bruger UNIT_LABEL. */
+export const UNIT_FULL: Record<LabUnit, string> = { R: "R", pct_month: "%/month at 10% vol" };
 
 export const STATUS_LABEL: Record<LabStatus, string> = {
-  skygge: "SKYGGE",
-  godkendt: "GODKENDT",
-  afvist: "AFVIST",
+  skygge: "In test",
+  godkendt: "Approved",
+  afvist: "Rejected",
 };
 
 const ORDER: Record<LabStatus, number> = { skygge: 0, godkendt: 1, afvist: 2 };
@@ -26,15 +30,6 @@ function fixed(x: number, d: number): string {
   return Number(s) === 0 ? (0).toFixed(d) : s;
 }
 
-const UNIT_DIGITS: Record<LabUnit, number> = { R: 3, pct_month: 2 };
-
-/** Tal med enhed og fortegn: "+0.021R", "-0.035R", "+0.55 %/md". */
-export function fmtVal(x: number, unit: LabUnit, sign = true): string {
-  const s = fixed(x, UNIT_DIGITS[unit]);
-  const p = sign && Number(s) > 0 ? "+" : "";
-  return unit === "R" ? `${p}${s}R` : `${p}${s} %/md`;
-}
-
 /** Tal uden enhed med fortegn: t-værdier og log-LR. */
 export function fmtSigned(x: number, d = 2): string {
   const s = fixed(x, d);
@@ -43,8 +38,8 @@ export function fmtSigned(x: number, d = 2): string {
 
 /** Hvad én observation hedder for kandidaten (ental, flertal). */
 export function obsWords(c: Pick<LabCandidate, "metric" | "unit">): [string, string] {
-  if (c.unit === "pct_month") return ["måned", "måneder"];
-  return c.metric === "paired" ? ["par", "par"] : ["handel", "handler"];
+  if (c.unit === "pct_month") return ["month", "months"];
+  return c.metric === "paired" ? ["pair", "pairs"] : ["trade", "trades"];
 }
 
 export const obsWord = (c: Pick<LabCandidate, "metric" | "unit">, n: number) => obsWords(c)[Math.round(n) === 1 ? 0 : 1];
@@ -76,18 +71,20 @@ export function perYearOf(c: LabCandidate): number | null {
   return c.progress.perYear ?? (c.unit === "pct_month" ? 12 : null);
 }
 
-/** Heltal med mellemrum som tusindtalsskille: 5627 → "5 627". */
+/** Heltal med komma mellem tusinder: 5627 → "5,627". */
 export function fmtCount(x: number): string {
-  return Math.round(x).toLocaleString("en-US").replace(/,/g, " ");
+  return Math.round(x).toLocaleString("en-US");
 }
 
-/** "ca. 7 mdr.", "ca. 2.3 år", "ca. 469 år", eller null uden en rate. */
+/** "about 7 months", "about 2.3 years", "about 469 years", eller null uden en rate. */
 export function durationText(obs: number, perYear: number | null): string | null {
   if (!perYear || !(obs >= 0)) return null;
   const years = obs / perYear;
-  if (years < 1) return `ca. ${Math.max(1, Math.round(years * 12))} mdr.`;
-  if (years < 10) return `ca. ${years.toFixed(1)} år`;
-  return `ca. ${fmtCount(years)} år`;
+  const months = Math.max(1, Math.round(years * 12));
+  if (years < 1) return `about ${months} ${months === 1 ? "month" : "months"}`;
+  if (years.toFixed(1) === "1.0") return "about 1 year";
+  if (years < 10) return `about ${years.toFixed(1)} years`;
+  return `about ${fmtCount(years)} years`;
 }
 
 /** Ærlig tekst om, hvor langt der er til en afgørelse. */
@@ -96,34 +93,34 @@ export function waitText(c: LabCandidate): string {
   const rate = perYearOf(c);
   if (c.status !== "skygge")
     return n === 0
-      ? "Afgjort ved registrering, før der var forward-data."
-      : `Afgjort efter ${n} ${obsWord(c, n)}. Tallene her ændrer ikke afgørelsen.`;
+      ? "Decided at registration, before there was any new data."
+      : `Decided after ${n} ${obsWord(c, n)}. The numbers here do not change the decision.`;
   const s = c.rule.sprt;
   if (s) {
     const e = waldExpectedN(s);
     const avg = Math.round((e.h0 + e.h1) / 2);
     const same = Math.abs(e.h0 - e.h1) < 0.5;
     const nText = same
-      ? `ca. ${fmtCount(avg)} ${obsWord(c, avg)}`
-      : `ca. ${fmtCount(e.h0)} ${obsWord(c, e.h0)}, hvis μ0 er sand, og ca. ${fmtCount(e.h1)}, hvis μ1 er sand`;
+      ? `about ${fmtCount(avg)} ${obsWord(c, avg)}`
+      : `about ${fmtCount(e.h0)} ${obsWord(c, e.h0)} if μ0 is true, and about ${fmtCount(e.h1)} if μ1 is true,`;
     const longest = durationText(Math.max(e.h0, e.h1), rate);
     return (
-      `Testen kan afgøres efter hver ny ${obsWords(c)[0]}, men en afgørelse kræver typisk ${nText} fra start` +
+      `The test can end after any new ${obsWords(c)[0]}, but a decision typically takes ${nText} from the start` +
       (longest ? ` (${longest})` : "") +
-      `. Indtil videre: ${n} ${obsWord(c, n)}. Det er et gennemsnit; det kan tage både kortere og meget længere.`
+      `. That is an average; it can be shorter or much longer. So far: ${n} ${obsWord(c, n)}.`
     );
   }
   const left = Math.max(0, nextLookAt - n);
   const dur = durationText(left, rate);
   const parts = [
     left > 0
-      ? `Næste beslutning ved n = ${nextLookAt}: mangler ${left} ${obsWord(c, left)}${dur ? ` (${dur})` : ""}.`
-      : `Næste beslutning er nået (n = ${n}); Quant opdaterer status ved næste kørsel.`,
+      ? `Next decision at n = ${nextLookAt}: ${left} ${obsWord(c, left)} to go${dur ? ` (${dur})` : ""}.`
+      : `The next decision is reached (n = ${n}); Quant updates the status at the next run.`,
   ];
   if (c.rule.minChanged !== undefined && nChanged !== undefined && nChanged < c.rule.minChanged)
-    parts.push(`Kræver også mindst ${c.rule.minChanged} ændrede exits (nu ${nChanged}).`);
-  parts.push(`Kig brugt: ${looksUsed} af ${c.rule.maxLooks}.`);
-  if (!rate) parts.push("Handelsraten er ikke oplyst, så ventetiden kan ikke vises i år.");
+    parts.push(`Also needs at least ${c.rule.minChanged} changed exits (now ${nChanged}).`);
+  parts.push(`Looks used: ${looksUsed} of ${c.rule.maxLooks}.`);
+  if (!rate) parts.push("The trade rate is not given, so the wait cannot be shown in years.");
   return parts.join(" ");
 }
 
@@ -146,11 +143,11 @@ export function lastLookAt(c: LabCandidate): number | null {
 /** Hvornår Quants begrundelse gælder, så den ikke ser ud til at modsige de nyere tal under den. */
 export function reasonWhen(c: LabCandidate): string {
   const { n, looksUsed } = c.progress;
-  if (c.rule.sprt) return `ved n = ${n}`;
-  if (looksUsed < 1) return `før første kig (n = ${n})`;
+  if (c.rule.sprt) return `at n = ${n}`;
+  if (looksUsed < 1) return `before the first look (n = ${n})`;
   const at = lastLookAt(c);
-  const look = at !== null ? `ved kig ${looksUsed} (n = ${at})` : `ved seneste afgjorte kig (kig ${looksUsed})`;
-  return at === n ? look : `${look} · tallene herunder er fra nu (n = ${n})`;
+  const look = at !== null ? `at look ${looksUsed} (n = ${at})` : `at the latest decided look (look ${looksUsed})`;
+  return at === n ? look : `${look} · the numbers below are from now (n = ${n})`;
 }
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
@@ -179,26 +176,26 @@ export function statusCounts(list: LabCandidate[]): Record<LabStatus, number> {
 export function labCsvRows(list: LabCandidate[]): { header: string[]; rows: CsvCell[][] } {
   return {
     header: [
-      "Kandidat",
+      "Candidate",
       "Status",
-      "Metrik",
-      "Enhed",
+      "Metric",
+      "Unit",
       "n",
-      "Ændrede",
-      "Kig brugt",
-      "Maks. kig",
-      "Næste kig ved",
-      "Gennemsnit",
+      "Changed",
+      "Looks used",
+      "Max looks",
+      "Next look at",
+      "Average",
       "SE",
       "t",
       "log-LR",
-      "Forseglet (UTC)",
+      "Sealed (UTC)",
       "sha256",
-      "Begrundelse",
+      "Reason",
     ],
     rows: list.map((c) => [
       c.id,
-      c.status,
+      STATUS_LABEL[c.status],
       c.metric,
       UNIT_LABEL[c.unit],
       c.progress.n,
@@ -227,12 +224,22 @@ export type LabLoad =
 export function labLoadFrom(status: number, body: unknown): LabLoad {
   const b = (body && typeof body === "object" ? body : null) as { ok?: unknown; asOf?: unknown; candidates?: unknown; bad?: unknown; error?: unknown } | null;
   if (status === 429) return { state: "error", error: BUSY_TEXT };
-  if (status === 401) return { state: "error", error: "Sessionen er udløbet. Log ind igen." };
+  if (status === 401) return { state: "error", error: "Your session has expired. Sign in again." };
   if (!b || b.ok !== true)
-    return { state: "error", error: typeof b?.error === "string" ? b.error : `Kunne ikke hente LAB-status (${status}).` };
+    return { state: "error", error: typeof b?.error === "string" ? b.error : `The Lab status could not be loaded (${status}).` };
   const { candidates, bad } = parseLabList(b.candidates);
   const total = bad + (typeof b.bad === "number" && b.bad > 0 ? b.bad : 0);
   const asOf = typeof b.asOf === "string" && b.asOf ? b.asOf : null;
   if (!asOf && !candidates.length && !total) return { state: "none" };
-  return { state: "ok", candidates, bad: total, asOf };
+  // Status-filen er skrevet på dansk; teksterne oversættes her, før de vises eller hentes som CSV
+  return { state: "ok", candidates: candidates.map((c) => ({ ...c, change: labEnglish(c.change), origin: labEnglish(c.origin), reason: labEnglish(c.reason) })), bad: total, asOf };
+}
+
+/** log-LR-sti fra historikken, men kun når der er ét punkt pr. observation (ellers kan den ikke regnes ærligt). */
+export function llrPath(c: LabCandidate): number[] | null {
+  const s = c.rule.sprt;
+  const h = c.history ?? [];
+  if (!s || h.length < 2 || h.length !== c.progress.n) return null;
+  const k = (s.mu1 - s.mu0) / (s.sigma * s.sigma);
+  return h.map((p, i) => (i + 1) * k * (p.cumMean - (s.mu0 + s.mu1) / 2));
 }

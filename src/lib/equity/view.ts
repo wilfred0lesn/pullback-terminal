@@ -3,57 +3,20 @@ import type { EqPeriod, EqRow } from "./types";
 
 export const EQ_PERIODS: readonly (readonly [EqPeriod, string])[] = [
   ["d1", "1D"],
-  ["w1", "1U"],
+  ["w1", "1W"],
   ["m1", "1M"],
   ["m3", "3M"],
-  ["ytd", "ÅTD"],
-  ["y1", "1Å"],
+  ["ytd", "YTD"],
+  ["y1", "1Y"],
 ];
 
 /** Farveskalaens yderpunkt i procent for hver periode */
 export const HEAT_MAX: Record<EqPeriod, number> = { d1: 3, w1: 6, m1: 12, m3: 20, ytd: 30, y1: 40 };
 
-export const SECTOR_DA: Record<string, string> = {
-  Technology: "Teknologi",
-  "Communication Services": "Kommunikation",
-  "Consumer Discretionary": "Cyklisk forbrug",
-  "Consumer Staples": "Stabilt forbrug",
-  "Health Care": "Sundhed",
-  Financials: "Finans",
-  Industrials: "Industri",
-  Energy: "Energi",
-  Materials: "Materialer",
-  Utilities: "Forsyning",
-  "Real Estate": "Ejendomme",
-};
-export const sectorName = (s: string) => SECTOR_DA[s] ?? s;
+/** Navnet på en branche. Nøglen er allerede det engelske navn. */
+export const sectorName = (s: string) => s;
 
 const isNum = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
-
-/** Baggrundsfarve for et afkast: rav (op) / is (ned) med styrke efter størrelse, neutral ved manglende tal. */
-export function heatBg(v: number | null | undefined, max: number): string {
-  if (!isNum(v)) return "#111316";
-  const t = Math.max(-1, Math.min(1, v / max));
-  const a = 0.1 + 0.46 * Math.abs(t);
-  return t >= 0 ? `rgba(217,148,74,${a.toFixed(2)})` : `rgba(99,179,209,${a.toFixed(2)})`;
-}
-
-export function capText(usd: number | null | undefined): string {
-  if (!isNum(usd)) return "–";
-  if (usd >= 1e12) return `$${(usd / 1e12).toFixed(2)} bio.`;
-  if (usd >= 1e9) return `$${(usd / 1e9).toFixed(1)} mia.`;
-  return `$${(usd / 1e6).toFixed(0)} mio.`;
-}
-
-export function volText(v: number | null | undefined): string {
-  if (!isNum(v)) return "–";
-  if (v >= 1e9) return `${(v / 1e9).toFixed(2)} mia.`;
-  if (v >= 1e6) return `${(v / 1e6).toFixed(1)} mio.`;
-  if (v >= 1e3) return `${(v / 1e3).toFixed(0)} t.`;
-  return String(Math.round(v));
-}
-
-export const pctText = (v: number | null | undefined, d = 2) => (isNum(v) ? `${v > 0 ? "+" : ""}${v.toFixed(d)}%` : "–");
 
 /** Afledte nøgletal til screeneren */
 export const relVol = (r: EqRow) => (isNum(r.vol) && isNum(r.avgVol20) && r.avgVol20 > 0 ? r.vol / r.avgVol20 : null);
@@ -100,7 +63,7 @@ export function sortRows(rows: EqRow[], k: SortKey, dir: 1 | -1): EqRow[] {
     if (x === null && y === null) return a.sym.localeCompare(b.sym);
     if (x === null) return 1;
     if (y === null) return -1;
-    if (typeof x === "string" || typeof y === "string") return String(x).localeCompare(String(y), "da") * dir;
+    if (typeof x === "string" || typeof y === "string") return String(x).localeCompare(String(y), "en") * dir;
     return (x - y) * dir || a.sym.localeCompare(b.sym);
   });
 }

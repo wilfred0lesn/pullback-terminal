@@ -9,7 +9,6 @@ import {
   backWalls,
   buildItems,
   DEFAULT_CAM,
-  divergingRgb,
   FIT_MARGIN,
   FLAT_CAM,
   H,
@@ -82,11 +81,7 @@ test("3D: painter's algorithm sorterer bagfra og springer huller over", () => {
   assert.ok(withLines.some((i) => i.kind === "point"));
 });
 
-test("3D: farveskala rød → rav → grøn og pæne aksetal", () => {
-  assert.deepEqual(divergingRgb(-1), [255, 73, 99]);
-  assert.deepEqual(divergingRgb(0), [255, 159, 28]);
-  assert.deepEqual(divergingRgb(1), [34, 214, 127]);
-  assert.deepEqual(divergingRgb(9), divergingRgb(1));
+test("3D: pæne aksetal", () => {
   assert.deepEqual(niceTicks(-1.5, 1.5, 4), [-1.5, -1, -0.5, 0, 0.5, 1, 1.5]);
   assert.deepEqual(niceTicks(0, 3.3, 3), [0, 1, 2, 3]);
 });
@@ -113,8 +108,8 @@ test("Beslutningstid: Wald E[N]/rate, faldende i edge og frekvens", () => {
   assert.equal(g.edges.length, 37);
   assert.ok(Math.abs(g.edges[36] - 0.1) < 1e-12 && Math.abs(g.rates[0] - 10) < 1e-12);
   assert.equal(g.years.length, 37);
-  assert.equal(yearsText(2.34), "2.3 år");
-  assert.equal(yearsText(1834.4), "1 834 år");
+  assert.equal(yearsText(2.34), "2.3 years");
+  assert.equal(yearsText(1834.4), "1,834 years");
   assert.deepEqual(candidateRates(LAB_MOCK).map((c) => c.id), ["X1-exit-sma9", "X2-testdata-stop"]);
 });
 
@@ -122,7 +117,7 @@ test("Overflade-svar: pladsholder, fejl og rigtige data", () => {
   assert.deepEqual(surfaceLoadFrom(200, { ok: true, asOf: null, months: [], streams: [], sharpe12: [] }), { state: "none", bad: 0 });
   assert.deepEqual(surfaceLoadFrom(200, { ok: true, asOf: null, months: [], streams: [], sharpe12: [], bad: 1 }), { state: "none", bad: 1 });
   const busy = surfaceLoadFrom(429, null);
-  assert.ok(busy.state === "error" && /travlt/.test(busy.error));
+  assert.ok(busy.state === "error" && /busy/.test(busy.error));
   assert.equal(surfaceLoadFrom(500, null).state, "error");
   const mock = makeSurfaceMock();
   const ok = surfaceLoadFrom(200, { ok: true, ...mock });
@@ -203,7 +198,9 @@ test("/lab: kommandoer og LAB fra alle skærme", () => {
   assert.deepEqual(parseLabCmd("fx"), { kind: "go", href: "/" });
   assert.deepEqual(parseLabCmd("xyz"), { kind: "unknown", text: "XYZ" });
   assert.equal(parseLabCmd("  "), null);
-  assert.equal(suggestLab("pro")[0]?.run, "PROTOKOL");
+  assert.equal(suggestLab("prot")[0]?.run, "PROTOCOL");
+  assert.deepEqual(parseLabCmd("progress"), { kind: "tab", tab: "forloeb" });
+  assert.deepEqual(parseLabCmd("terminal"), { kind: "go", href: "/" });
   assert.equal(parseCommand("skygge", []).fn?.code, "LAB");
   assert.deepEqual(parseStockCmd("LAB", () => false), { kind: "lab" });
   assert.deepEqual(parseKantCmd("lab"), { code: "LAB" });
@@ -296,8 +293,8 @@ test("LAB: en ukendt kandidat låner ikke C1's strøm eller forklaring (kun X1 e
   const s = [{ id: "T01" }, { id: "T03" }, { id: "CTRL" }];
   for (const id of ["R5-T03", "S1-testdata", "X10-ny", "T03"]) {
     assert.equal(streamOfCandidate(id, s), -1, id);
-    assert.doesNotMatch(noStreamText(id), /ændring af C1|runde 4/, id);
+    assert.doesNotMatch(noStreamText(id), /change to C1|round 4/i, id);
   }
   assert.equal(streamOfCandidate("X1-exit-sma9", s), 0);
-  assert.match(noStreamText("X1-exit-sma9"), /ændring af C1/);
+  assert.match(noStreamText("X1-exit-sma9"), /change to C1/);
 });

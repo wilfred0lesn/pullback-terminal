@@ -11,8 +11,8 @@ const record = (key: string) => recordLogin(key, false);
 async function alertOwner(): Promise<void> {
   const subs = await listPushSubs(null);
   await sendPush(subs, {
-    title: "Mange forkerte login-forsøg",
-    body: "Over 50 forkerte forsøg på ejerens adgangskode den seneste time (fra mange IP-adresser). Login er ikke spærret; overvej at skifte adgangskoden.",
+    title: "Many failed login attempts",
+    body: "More than 50 wrong attempts at the owner's password in the last hour (from many IP addresses). Login is not blocked; consider changing the password.",
     tag: "login-alarm",
     actionable: false,
     url: "/",

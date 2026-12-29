@@ -102,9 +102,9 @@ private struct Countdown: View {
     private var clock: some View {
         VStack(alignment: .trailing, spacing: 0) {
             Text(timerInterval: Date(timeInterval: -RunwayPlan.day, since: close)...close, countsDown: true).font(.system(size: size, weight: .bold)).monospacedDigit().multilineTextAlignment(.trailing)
-            Text("to close, \(Fmt.clock(close))").font(.system(size: 12, weight: .medium)).opacity(0.8)
+            Text("to daily close, \(Fmt.clock(close))").font(.system(size: 12, weight: .medium)).opacity(0.8).lineLimit(1).minimumScaleFactor(0.85)
         }
-        .frame(width: 118, alignment: .trailing)
+        .frame(width: 132, alignment: .trailing)
     }
 }
 

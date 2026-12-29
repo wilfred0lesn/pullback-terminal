@@ -1,4 +1,5 @@
 // A8 watchlist-struktur: korrelationsmatrix og PCA af log-afkast på fælles datoer.
+import { signed } from "../../format";
 import { eigSym, mean, sd } from "./math";
 import type { AnalysisPanel, EquityBars } from "./types";
 
@@ -65,29 +66,29 @@ export function watchlistPca(series: EquityBars[], window = 504, only?: string[]
  */
 export function pcaPanel(series: EquityBars[], only?: string[], maxMatrix = 30): AnalysisPanel {
   const r = watchlistPca(series, 504, only);
-  const base = { id: "pca", title: "Watchlist-struktur (PCA)" };
+  const base = { id: "pca", title: "Structure of the favourites (PCA)" };
   if (!r)
-    return { ...base, status: "insufficient", reason: "short-history", note: "Kræver mindst 3 aktier med ≥ 60 fælles handelsdage.", views: [] };
+    return { ...base, status: "insufficient", reason: "short-history", note: "Needs at least 3 stocks with ≥ 60 trading days in common.", views: [] };
   const top = (k: number) =>
     r.loadings[k]
       .map((x, i) => ({ s: r.symbols[i], x }))
       .sort((a, b) => Math.abs(b.x) - Math.abs(a.x))
       .slice(0, 3)
-      .map((o) => `${o.s} ${o.x >= 0 ? "+" : ""}${o.x.toFixed(2)}`)
+      .map((o) => `${o.s} ${signed(o.x, 2)}`)
       .join(", ");
   return {
     ...base,
     status: "ok",
     note:
-      `PC1 er typisk "markedet": hvor meget aktierne bevæger sig sammen. ` +
-      `Kun ${r.nSignal} af ${r.symbols.length} komponenter ligger over støjgrænsen (Marchenko-Pastur); resten kan ikke skelnes fra tilfældighed med ${r.n} dage.`,
+      `PC1 is typically "the market": how much the stocks move together. ` +
+      `Only ${r.nSignal} of ${r.symbols.length} components are above the noise limit (Marchenko-Pastur); the rest cannot be told from chance with ${r.n} days.`,
     views: [
       {
         kind: "stats",
         rows: [
-          ...r.explained.slice(0, 3).map((e, k) => ({ label: `PC${k + 1} forklarer`, value: e * 100, unit: "%" as const, digits: 1, hint: top(k) })),
-          { label: "Komponenter over støj", value: r.nSignal, unit: "" as const, digits: 0, hint: `grænse λ > ${r.mpUpper.toFixed(2)}` },
-          { label: "Dage i beregningen", value: r.n, unit: "dage" as const, digits: 0 },
+          ...r.explained.slice(0, 3).map((e, k) => ({ label: `PC${k + 1} explains`, value: e * 100, unit: "%" as const, digits: 1, hint: top(k) })),
+          { label: "Components above noise", value: r.nSignal, unit: "" as const, digits: 0, hint: `limit λ > ${r.mpUpper.toFixed(2)}` },
+          { label: "Days in the calculation", value: r.n, unit: "dage" as const, digits: 0 },
         ],
       },
       matrixView(r, maxMatrix),

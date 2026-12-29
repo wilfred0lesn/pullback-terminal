@@ -1,32 +1,18 @@
 "use client";
 
-// LAB: forhåndsregistrerede kandidater i skyggedrift (kun information).
-// useLabStatus henter listen fra GET /api/lab (research/lab-status.json, skrevet af Quant); LabCards tegner
-// kortene på fanen "Oversigt" på /lab. Testdata kun med ?mock=1 i udviklingstilstand.
+// Lab: forhåndsregistrerede kandidater i skyggedrift (kun information).
+// useLabStatus henter listen fra GET /api/lab (research/lab-status.json, skrevet af Quant). Candidate tegner én kandidat
+// mod dens grænser. Testdata kun med ?mock=1 i udviklingstilstand.
 
-import { useEffect, useMemo, useState } from "react";
-import { cls, dayYear } from "@/lib/format";
+import { useEffect, useState, type ReactNode } from "react";
+import { dayYear, dk } from "@/lib/format";
 import { isAbort, politeFetch } from "@/lib/politeFetch";
 import { toCsv } from "@/lib/screens";
-import { ViewBody, download } from "../stocks/AnalysisViews";
-import {
-  bounds,
-  fmtSigned,
-  fmtVal,
-  labCsvRows,
-  labLoadFrom,
-  type LabLoad,
-  llrOf,
-  llrScale,
-  obsWord,
-  reasonWhen,
-  sortCandidates,
-  STATUS_LABEL,
-  statusCounts,
-  tScale,
-  UNIT_LABEL,
-  waitText,
-} from "./logic";
+import { signed } from "../personal/format";
+import { download } from "../stocks/AnalysisViews";
+import { LimitDrawing } from "./LimitDrawing";
+import { bounds, labCsvRows, labLoadFrom, type LabLoad, llrOf, obsWord, reasonWhen, sortCandidates, STATUS_LABEL, UNIT_FULL, waitText } from "./logic";
+import { bare, plain, val } from "./tal";
 import type { LabCandidate } from "./types";
 
 export type LabStatusLoad = LabLoad | { state: "mock"; candidates: LabCandidate[]; asOf: string };
@@ -48,7 +34,7 @@ export function useLabStatus(mock: boolean): { load: LabStatusLoad | null; busy:
     } else {
       politeFetch("/api/lab", { cache: "no-store" }, { signal: ac.signal, onWait: () => setWaitKey(tries) })
         .then(async (r) => done(labLoadFrom(r.status, await r.json().catch(() => null))))
-        .catch((e) => !isAbort(e) && done({ state: "error", error: "Ingen forbindelse til serveren." }));
+        .catch((e) => !isAbort(e) && done({ state: "error", error: "No connection to the server." }));
     }
     return () => {
       live = false;
@@ -62,10 +48,21 @@ export function useLabStatus(mock: boolean): { load: LabStatusLoad | null; busy:
 /** Kandidaterne som CSV (komma som decimaltegn). */
 export function downloadLabCsv(list: LabCandidate[]) {
   const { header, rows } = labCsvRows(sortCandidates(list));
-  download("lab-kandidater.csv", toCsv(header, rows));
+  download("lab-candidates.csv", toCsv(header, rows));
 }
 
-/** Oversigten: noter, tællinger og ét kort pr. kandidat (fanen "Oversigt" på /lab). */
+/** En tom eller ventende side: hvad mangler, og hvad kan man gøre */
+export function Idle({ title, text, role, children }: { title: string; text?: string; role?: "status" | "alert"; children?: ReactNode }) {
+  return (
+    <div className="lb-idle" role={role}>
+      <h2>{title}</h2>
+      {text && <p>{text}</p>}
+      {children}
+    </div>
+  );
+}
+
+/** Oversigten: forbeholdene og hver kandidat mod sine grænser */
 export function LabCards(props: {
   candidates: LabCandidate[];
   /** Kandidater i kilden med en form, visningen ikke kender (vises ikke) */
@@ -73,254 +70,146 @@ export function LabCards(props: {
   /** Hvornår Quant sidst opdaterede status (YYYY-MM-DD) */
   asOf?: string | null;
   mock?: boolean;
+  onOpen: (id: string) => void;
+  onCsv: () => void;
 }) {
-  const list = useMemo(() => sortCandidates(props.candidates), [props.candidates]);
-  const counts = statusCounts(list);
-  const csv = () => downloadLabCsv(list);
+  const list = props.candidates;
   return (
-    <div className="lab-cards">
-      <p className="note">
-        Forhåndsregistrerede ændringer til strategien, som følges på forward-data, før nogen af dem må tages i brug. Kun information:
-        LAB ændrer aldrig signal, parametre eller sizing.
-      </p>
-      <p className="note warn">
-        Den evidens, en kandidat blev fundet på, tæller ikke. Kun data efter forseglingen indgår, og status sættes af Quant mod den
-        forseglede regel. Fordi modellen kun handler få gange om måneden, tager en afgørelse typisk flere år.
-      </p>
-      {props.mock && (
-        <div className="lab-mock" role="note">
-          TESTDATA · opdigtet scenarie set fra {dayYear(props.asOf?.slice(0, 10) ?? null)} · vises kun i udviklingstilstand
-        </div>
-      )}
-      <div className="scr-bar">
-        <span className="scr-info">
-          {list.length} {list.length === 1 ? "kandidat" : "kandidater"} · {counts.skygge} i skygge · {counts.godkendt} godkendt ·{" "}
-          {counts.afvist} afvist
-        </span>
-        <span className="sp" />
-        {props.asOf && !props.mock && <span className="scr-info dim">Status pr. {dayYear(props.asOf.slice(0, 10))}</span>}
-        {list.length > 0 && (
-          <button className="btn sm" onClick={csv} title="Hent alle kandidater som CSV">
-            ⤓ CSV
-          </button>
-        )}
+    <>
+      <div className="lb-intro">
+        <p>
+          Pre-registered changes to the strategy. They are followed on new data before any of them may be used. The lines are the candidate&apos;s numbers, and the dimensions are the distance to the sealed limits.
+        </p>
+        <p className="warn">
+          The evidence a candidate was found on does not count. Only data after the seal is used, and the status is set by Quant against the sealed rule. The model only trades a few times a month, so a decision typically takes several years.
+        </p>
+        <button className="btn sm" onClick={props.onCsv} disabled={!list.length}>
+          Candidates as CSV
+        </button>
       </div>
+      {props.mock && (
+        <p className="lb-say warn" role="note">
+          Test data: an invented scenario seen from {dayYear(props.asOf?.slice(0, 10) ?? null)}. Only shown in development.
+        </p>
+      )}
       {!!props.bad && (
-        <p className="note warn" role="status">
-          {props.bad} {props.bad === 1 ? "kandidat" : "kandidater"} i filen havde en form, skærmen ikke kender, og vises ikke.
+        <p className="lb-say warn" role="status">
+          {props.bad} {props.bad === 1 ? "candidate" : "candidates"} in the file had a form this screen does not know and {props.bad === 1 ? "is" : "are"} not shown.
         </p>
       )}
       {list.length === 0 ? (
-        <div className="st-insuf">
-          <div className="big-idle">INGEN KANDIDATER REGISTRERET</div>
-          <div className="dim">Der er ingen forseglede kandidater i skyggedrift lige nu.</div>
-        </div>
+        <Idle title="No candidates registered" text="There are no sealed candidates in shadow trading right now." />
       ) : (
-        <div className="lab-list">
-          {list.map((c) => (
-            <CandidateCard key={c.id} c={c} />
-          ))}
-        </div>
+        list.map((c) => <Candidate key={c.id} c={c} onOpen={props.onOpen} />)
       )}
-    </div>
-  );
-}
-
-function CandidateCard({ c }: { c: LabCandidate }) {
-  const { n, nChanged, looksUsed, nextLookAt } = c.progress;
-  const sprt = c.rule.sprt;
-  const llr = llrOf(c);
-  const sealedDay = c.sealedUtc.slice(0, 10);
-  const meanLabel = c.metric === "paired" ? "GNS. FORSKEL d" : "GENNEMSNIT";
-  const head = `lab-h-${c.id}`;
-  return (
-    <section className={cls("panel lab-c", `lab-${c.status}`)} aria-labelledby={head}>
-      <header className="panel-h lab-ch">
-        <span className="t" id={head}>
-          {c.id}
-        </span>
-        <span className={cls("chip", `lab-st-${c.status}`)}>{STATUS_LABEL[c.status]}</span>
-        <span className="chip lab-tag">{c.metric === "paired" ? "PARRET" : "SELVSTÆNDIG"}</span>
-        <span className="chip lab-tag">{UNIT_LABEL[c.unit]}</span>
-        <span className="sp" />
-        <span className="lab-seal" title={`Forseglet ${c.sealedUtc}\nsha256 ${c.sealHash}`}>
-          FORSEGLET {dayYear(sealedDay)} · {c.sealHash.slice(0, 8)}…
-        </span>
-      </header>
-      <div className="lab-b">
-        <div className="lab-change">{c.change}</div>
-        <div className="lab-reason">
-          <span className="scr-l">STATUS FRA QUANT · {reasonWhen(c)}</span>
-          <span>{c.reason}</span>
-        </div>
-        <div className="stat-row lab-stats">
-          <div className="stat">
-            <div className="l">{obsWord(c, 2).toUpperCase()}</div>
-            <div className="v">
-              {n}
-              {c.rule.minPairs !== undefined && <small> / {c.rule.minPairs}</small>}
-            </div>
-            {c.rule.minPairs !== undefined && <div className="unc">mindst før første kig</div>}
-          </div>
-          {nChanged !== undefined && (
-            <div className="stat">
-              <div className="l">ÆNDREDE EXITS</div>
-              <div className="v">
-                {nChanged}
-                {c.rule.minChanged !== undefined && <small> / {c.rule.minChanged}</small>}
-              </div>
-              <div className="unc">resten giver d = 0</div>
-            </div>
-          )}
-          <div className="stat">
-            <div className="l">{meanLabel}</div>
-            <div className="v">{fmtVal(c.est.mean, c.unit)}</div>
-            <div className="unc">± {fmtVal(c.est.se, c.unit, false)} (SE)</div>
-          </div>
-          {c.est.ci && (
-            <div className="stat">
-              <div className="l">95 %-INTERVAL</div>
-              <div className="v lab-ci">
-                {fmtVal(c.est.ci[0], c.unit)} … {fmtVal(c.est.ci[1], c.unit)}
-              </div>
-            </div>
-          )}
-          {sprt && llr ? (
-            <div className="stat">
-              <div className="l">LOG-LR</div>
-              <div className="v">
-                {llr.exact ? "" : "≈ "}
-                {fmtSigned(llr.value)}
-              </div>
-              <div className="unc">
-                grænser {fmtSigned(bounds(sprt).lower)} / {fmtSigned(bounds(sprt).upper)}
-              </div>
-            </div>
-          ) : (
-            <>
-              <div className="stat">
-                <div className="l">t</div>
-                <div className="v">{fmtSigned(c.est.t)}</div>
-                <div className="unc">kræver ≥ {c.rule.threshold} ved et kig</div>
-              </div>
-              <div className="stat">
-                <div className="l">KIG BRUGT</div>
-                <div className="v">
-                  {looksUsed}
-                  <small> / {c.rule.maxLooks}</small>
-                </div>
-                {c.status === "skygge" && <div className="unc">næste ved n = {nextLookAt}</div>}
-              </div>
-            </>
-          )}
-        </div>
-        {sprt && llr ? <SprtGauge c={c} llr={llr.value} exact={llr.exact} /> : <TGauge c={c} />}
-        <p className={cls("note lab-wait", c.status === "skygge" && "amber")}>{waitText(c)}</p>
-        <Charts c={c} />
-        <details className="lab-origin">
-          <summary>Hvor kommer kandidaten fra?</summary>
-          <p>{c.origin}</p>
-          <p className="dim">Den evidens tæller ikke i beslutningen; kun data efter forseglingen den {dayYear(sealedDay)} gør.</p>
-        </details>
-      </div>
-    </section>
-  );
-}
-
-function Gauge(props: { pos: number; ticks: { pos: number; label: string; kind: "zero" | "limit" }[]; aria: string; ends: [string, string] }) {
-  return (
-    <div className="lab-g" role="img" aria-label={props.aria}>
-      <div className="lab-g-track">
-        {props.ticks.map((t) => (
-          <i key={t.label} className={cls("lab-g-tick", t.kind)} style={{ left: `${(t.pos * 100).toFixed(2)}%` }}>
-            <span>{t.label}</span>
-          </i>
-        ))}
-        <b className="lab-g-dot" style={{ left: `${(props.pos * 100).toFixed(2)}%` }} />
-      </div>
-      <div className="lab-g-ends">
-        <span>{props.ends[0]}</span>
-        <span>{props.ends[1]}</span>
-      </div>
-    </div>
-  );
-}
-
-function TGauge({ c }: { c: LabCandidate }) {
-  const s = tScale(c.est.t, c.rule.threshold);
-  return (
-    <Gauge
-      pos={s.pos}
-      ticks={[
-        { pos: s.zero, label: "0", kind: "zero" },
-        { pos: s.limit, label: `grænse ${c.rule.threshold}`, kind: "limit" },
-      ]}
-      aria={`t er ${c.est.t.toFixed(2)}; grænsen ved et kig er ${c.rule.threshold}`}
-      ends={[fmtSigned(s.lo, 1), fmtSigned(s.hi, 1)]}
-    />
-  );
-}
-
-function SprtGauge({ c, llr, exact }: { c: LabCandidate; llr: number; exact: boolean }) {
-  const sprt = c.rule.sprt!;
-  const b = bounds(sprt);
-  const s = llrScale(llr, b.lower, b.upper);
-  return (
-    <>
-      <Gauge
-        pos={s.pos}
-        ticks={[{ pos: s.zero, label: "0", kind: "zero" }]}
-        aria={`log-LR er ${llr.toFixed(2)} mellem grænserne ${b.lower.toFixed(2)} og ${b.upper.toFixed(2)}`}
-        ends={[
-          `B ${fmtSigned(b.lower)} · accepter μ0 = ${fmtVal(sprt.mu0, c.unit)}`,
-          `accepter μ1 = ${fmtVal(sprt.mu1, c.unit)} · A ${fmtSigned(b.upper)}`,
-        ]}
-      />
-      <div className="lab-g-note dim">
-        SPRT med α = {sprt.alpha}, β = {sprt.beta}, σ = {Number(sprt.sigma.toPrecision(4))} {UNIT_LABEL[c.unit]}.
-        {exact ? "" : " log-LR er her regnet ud fra n og gennemsnittet (uden klipning af enkelte udfald)."}
-      </div>
     </>
   );
 }
 
-function Charts({ c }: { c: LabCandidate }) {
-  const h = c.history ?? [];
-  if (h.length < 2) return null;
-  const d = h.map((p) => p.date);
+/** Én kandidat: hvad den ændrer, tegningen mod grænserne og tallene */
+export function Candidate({ c, onOpen }: { c: LabCandidate; onOpen?: (id: string) => void }) {
+  const { n, nChanged, looksUsed, nextLookAt } = c.progress;
   const sprt = c.rule.sprt;
-  const meanRefs = sprt
-    ? [
-        { y: sprt.mu0, label: `μ0 ${fmtVal(sprt.mu0, c.unit)}` },
-        { y: sprt.mu1, label: `μ1 ${fmtVal(sprt.mu1, c.unit)}` },
-      ]
-    : [{ y: 0, label: "0" }];
+  const llr = llrOf(c);
+  const sealed = dayYear(c.sealedUtc.slice(0, 10));
+  const none = n === 0;
+  const head = `lb-${c.id}`;
   return (
-    <div className={cls("lab-charts", !sprt && "two")}>
-      <div className="lab-chart">
-        <div className="scr-l">LØBENDE GENNEMSNIT ({UNIT_LABEL[c.unit]})</div>
-        <ViewBody
-          v={{ kind: "line", d, series: [{ name: "Løbende gennemsnit", v: h.map((p) => p.cumMean) }], unit: UNIT_LABEL[c.unit], refLines: meanRefs }}
-        />
+    <section className="lb-c" aria-labelledby={head}>
+      <div className="lb-t">
+        <h2 id={head}>
+          {c.id} <span className={c.status === "afvist" ? "dim" : "white"}>{STATUS_LABEL[c.status]}</span>
+        </h2>
+        <p className="lb-change">{c.change}</p>
+        <p>
+          <span className="k">Quant {reasonWhen(c)}</span>
+          {c.reason}
+        </p>
+        <p className={c.status === "skygge" ? "white" : undefined}>{waitText(c)}</p>
+        <details>
+          <summary>Where does the candidate come from?</summary>
+          <p>{c.origin}</p>
+          <p>That evidence does not count in the decision. Only data after the seal on {sealed} does.</p>
+        </details>
+        {onOpen && (
+          <button className="btn sm" onClick={() => onOpen(c.id)}>
+            See progress
+          </button>
+        )}
       </div>
-      {!sprt && (
-        <div className="lab-chart">
-          <div className="scr-l">LØBENDE t</div>
-          <ViewBody
-            v={{
-              kind: "line",
-              d,
-              series: [{ name: "t", v: h.map((p) => p.t) }],
-              unit: "t",
-              refLines: [
-                { y: c.rule.threshold, label: `grænse ${c.rule.threshold}` },
-                { y: 0, label: "0" },
-              ],
-            }}
-          />
-          <div className="dim lab-chart-note">Kun t ved et kig tæller. Når kurven krydser grænsen mellem to kig, betyder det intet.</div>
-        </div>
-      )}
-    </div>
+      <div className="lb-m">
+        <LimitDrawing c={c} />
+      </div>
+      <dl className="kv lb-k">
+        <dt>Measured</dt>
+        <dd>
+          {c.metric === "paired" ? "paired" : "standalone"}, {UNIT_FULL[c.unit]}
+        </dd>
+        <dt>Number of {obsWord(c, 2)}</dt>
+        <dd>
+          <b>{n}</b>
+          {c.rule.minPairs !== undefined && ` of at least ${c.rule.minPairs}`}
+        </dd>
+        {nChanged !== undefined && (
+          <>
+            <dt title="The rest give a difference of 0">Changed exits</dt>
+            <dd>
+              <b>{nChanged}</b>
+              {c.rule.minChanged !== undefined && ` of at least ${c.rule.minChanged}`}
+            </dd>
+          </>
+        )}
+        <dt>{c.metric === "paired" ? "Average difference" : "Average"}</dt>
+        <dd>{none ? "not measured yet" : <b>{val(c.est.mean, c.unit)}</b>}</dd>
+        <dt>Standard error</dt>
+        <dd>{none ? "not measured yet" : `± ${val(c.est.se, c.unit, false)}`}</dd>
+        {c.est.ci && (
+          <>
+            <dt>95% interval</dt>
+            <dd>
+              {bare(c.est.ci[0], c.unit)} to {val(c.est.ci[1], c.unit)}
+            </dd>
+          </>
+        )}
+        {sprt && llr ? (
+          <>
+            <dt>log-LR</dt>
+            <dd>
+              <b>
+                {llr.exact ? "" : "about "}
+                {signed(llr.value, 2)}
+              </b>
+            </dd>
+            <dt>Limits</dt>
+            <dd>
+              {signed(bounds(sprt).lower, 2)} and {signed(bounds(sprt).upper, 2)}
+            </dd>
+          </>
+        ) : (
+          <>
+            <dt>t</dt>
+            <dd>{none ? "not measured yet" : <b>{signed(c.est.t, 2)}</b>}</dd>
+            <dt>Needed at a look</dt>
+            <dd>at least {plain(c.rule.threshold)}</dd>
+            <dt>Looks used</dt>
+            <dd>
+              <b>{looksUsed}</b> of {dk(c.rule.maxLooks)}
+            </dd>
+            {c.status === "skygge" && (
+              <>
+                <dt>Next look</dt>
+                <dd>n = {nextLookAt}</dd>
+              </>
+            )}
+          </>
+        )}
+        <dt>Sealed</dt>
+        <dd title={c.sealedUtc}>
+          {sealed}
+        </dd>
+        <dt>Seal</dt>
+        <dd title={`sha256 ${c.sealHash}`}>{c.sealHash.slice(0, 8)}…</dd>
+      </dl>
+    </section>
   );
 }

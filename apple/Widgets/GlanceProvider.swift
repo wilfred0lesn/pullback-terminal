@@ -23,7 +23,7 @@ struct GlanceEntry: TimelineEntry {
 
 struct GlanceProvider: AppIntentTimelineProvider {
     /// Kun til galleriet, så ingen ser rigtige tal, før widget'en er lagt på skærmen
-    static let sample = Glance(taken: Date(), word: "Hold", sentence: "One trade is open. Nothing to do before the close.", urgent: false,
+    static let sample = Glance(taken: Date(), word: "Hold", sentence: "One trade is open. Nothing to do before the daily close.", urgent: false,
                                accounts: [.init(id: "sample", name: "Sample 10k", phase: "", now: 9682, floor: 9000, dayLimit: 9140, dayStart: 9640, target: 10500, size: 10000, room: 542, limit: 500)],
                                signals: [], openTrades: 1, held: [:])
 

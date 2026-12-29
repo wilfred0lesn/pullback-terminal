@@ -7,7 +7,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { syncJournal } from "./mt5-journal.mjs";
+import { readLive, syncJournal } from "./mt5-journal.mjs";
 
 const MT5 = process.env.MT5_DIR ?? join(homedir(), "Library/Application Support/net.metaquotes.wine.metatrader5/drive_c/Program Files/MetaTrader 5");
 const ENV_FILE = process.env.ENV_FILE ?? join(homedir(), "Developer/ftmo-terminal/.env.local");
@@ -68,6 +68,12 @@ const env = Object.fromEntries(
 const key = env.SUPABASE_SECRET_KEY;
 if (!env.SUPABASE_URL || !key) throw new Error("SUPABASE_URL / SUPABASE_SECRET_KEY mangler");
 
+const stateFile = join(dirname(fileURLToPath(import.meta.url)), "mt5-journal-state.json");
+// Kurs og gevinst fra MT5 for de åbne handler, så appen viser samme tal
+const quotes = running ? readLive({ mt5: MT5, env, stateFile }) : null;
+if (quotes) payload.quotes = quotes;
+if (dry) console.log("kurser:", JSON.stringify(quotes));
+
 const sendStatus = async () => {
   const r = await fetch(`${env.SUPABASE_URL}/rest/v1/snapshots?on_conflict=id`, {
     method: "POST",
@@ -78,7 +84,6 @@ const sendStatus = async () => {
   if (!r.ok) throw new Error(`databasen svarede ${r.status}`);
 };
 // Status og journal er uafhængige: fejler den ene, kører den anden stadig
-const stateFile = join(dirname(fileURLToPath(import.meta.url)), "mt5-journal-state.json");
 const results = await Promise.allSettled([dry ? null : sendStatus(), syncJournal({ mt5: MT5, env, stateFile, dry })]);
 for (const r of results) {
   if (r.status === "rejected") {

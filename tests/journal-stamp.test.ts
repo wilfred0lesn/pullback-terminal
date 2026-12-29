@@ -59,8 +59,8 @@ test("stemplet skifter ved ny, lukket, rettet og slettet handel og ved ændret k
 });
 
 test("beskeden nævner kun parret ved præcis én ny åben handel", () => {
-  const generic = "Journalen er opdateret";
-  assert.equal(journalNews(T, [...T, trade("3", { symbol: "GBPUSD" })]), "GBPUSD registreret i journalen");
+  const generic = "The journal is updated";
+  assert.equal(journalNews(T, [...T, trade("3", { symbol: "GBPUSD" })]), "GBPUSD added to the journal");
   assert.equal(journalNews(T, [...T, trade("3"), trade("4")]), generic);
   assert.equal(journalNews(T, [...T, trade("3", { status: "closed" })]), generic);
   assert.equal(journalNews(T, [trade("1", { status: "closed" }), T[1], trade("3")]), generic);

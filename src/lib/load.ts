@@ -40,7 +40,7 @@ function localSnapshot(): Snapshot | null {
   const raw = JSON.parse(readFileSync(file, "utf8")) as Record<string, Bar[]>;
   const series: Record<string, Bar[]> = {};
   for (const [s, rows] of Object.entries(raw)) series[s] = rows.map((r) => ({ d: r.d, o: r.o, h: r.h, l: r.l, c: r.c }));
-  const snap = buildSnapshot({ series, forming: {}, nowMs: Date.now(), source: "lokal fil (.data/bars.json)" });
+  const snap = buildSnapshot({ series, forming: {}, nowMs: Date.now(), source: "local file (.data/bars.json)" });
   localCache = { mtime, snap };
   return snap;
 }
@@ -77,7 +77,7 @@ async function ensureAccounts(r: Repo, list: Account[]): Promise<Account[]> {
 }
 
 /** Samme generiske tekst som /api/state viser inviterede brugere */
-export const GENERIC_REFRESH_ERROR = "Seneste opdatering fejlede";
+export const GENERIC_REFRESH_ERROR = "The latest update failed";
 
 const NO_SYSTEM: SystemState = { refresh_started_at: null, refresh_ok_at: null, last_error: null, credits_left: null };
 

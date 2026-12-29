@@ -11,14 +11,14 @@ const BUDGET_ID = "refresh_budget";
 
 export async function POST() {
   if (!(await hasSession())) return NextResponse.json({ ok: false }, { status: 401 });
-  if (!hasDb()) return NextResponse.json({ ok: false, error: "Ingen database i lokal tilstand" }, { status: 400 });
+  if (!hasDb()) return NextResponse.json({ ok: false, error: "No database in local mode" }, { status: 400 });
   const now = Date.now();
   const asof = await getSnapshotAsof();
   if (asof && now - asof < ON_DEMAND_MIN_INTERVAL_MS) {
     return NextResponse.json({
       ok: true,
       started: false,
-      reason: `Data er under ${ON_DEMAND_MIN_INTERVAL_MS / 60000} minutter gamle`,
+      reason: `The data is less than ${ON_DEMAND_MIN_INTERVAL_MS / 60000} minutes old`,
     });
   }
   const row = must(await db().from("snapshots").select("payload").eq("id", BUDGET_ID).maybeSingle(), "refresh budget");
@@ -27,7 +27,7 @@ export async function POST() {
     return NextResponse.json({
       ok: true,
       started: false,
-      reason: `Dagens ${ON_DEMAND_RUNS_PER_DAY} opdateringer er brugt (sparer API-credits til nattens jobs)`,
+      reason: `Today's ${ON_DEMAND_RUNS_PER_DAY} updates are used (saves API credits for the nightly jobs)`,
     });
   }
   must(

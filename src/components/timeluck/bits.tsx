@@ -1,40 +1,39 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+// Fælles dele til værktøjssiderne: et område på arket, et tal med forklaring og en række valg.
+import type { ReactNode } from "react";
 import { cls } from "@/lib/format";
-import { ScreenTabs } from "../stocks/ScreenTabs";
 
-export function Shell({ name, sub, active, children }: { name: string; sub: string; active: "tid" | "held" | "crypto"; children: React.ReactNode }) {
+export const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Et område på arket. `aside` står til højre for navnet. */
+export function Area({ title, aside, className, flush, label, children }: { title: ReactNode; aside?: ReactNode; className?: string; flush?: boolean; label?: string; children: ReactNode }) {
   return (
-    <div className="term fx2 p2">
-      <header className="topbar">
-        <div className="brand">
-          <div className="brand-badge">QS</div>
-          <div>
-            <div className="brand-name">FTMO-QS · {name}</div>
-            <div className="brand-sub">{sub}</div>
-          </div>
-        </div>
-        <ScreenTabs active={active} />
-      </header>
-      <main className="bl tl">{children}</main>
-    </div>
+    <section className={cls("panel", className)} aria-label={label}>
+      <div className="panel-h">
+        <h2 className="t">{title}</h2>
+        {aside && <span className="m">{aside}</span>}
+      </div>
+      <div className={cls("panel-b", flush && "flush")}>{children}</div>
+    </section>
   );
 }
 
-export function Cell({ k, v, s, c }: { k: string; v: string; s: string; c?: string }) {
+/** Et tal med navn og forklaring. Flere side om side ligger i .tal-row. */
+export function Tal({ k, v, s, dim }: { k: string; v: ReactNode; s?: ReactNode; /** Ukendt eller endnu ikke vist */ dim?: boolean }) {
   return (
-    <div className="ob-cell">
+    <div className="tal">
       <span className="k">{k}</span>
-      <span className={cls("v", c)}>{v}</span>
-      <span className="s">{s}</span>
+      <b className={cls("v", dim && "is-dim")}>{v}</b>
+      {s && <span className="s">{s}</span>}
     </div>
   );
 }
 
+/** Ét valg med få svar */
 export function Pick<T extends string | number>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
   return (
-    <div className="tl-pick">
+    <div className="pk1" role="group" aria-label={label}>
       <span>{label}</span>
       <div className="seg">
         {options.map(([v, text]) => (
@@ -46,18 +45,3 @@ export function Pick<T extends string | number>({ label, value, options, onChang
     </div>
   );
 }
-
-export function useSize(): [React.RefObject<HTMLDivElement | null>, number, number] {
-  const ref = useRef<HTMLDivElement>(null);
-  const [[w, h], set] = useState([0, 0]);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([e]) => set([Math.round(e.contentRect.width), Math.round(e.contentRect.height)]));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return [ref, w, h];
-}
-
-export const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;

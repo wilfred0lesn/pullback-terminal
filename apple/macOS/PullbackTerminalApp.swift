@@ -14,14 +14,14 @@ import SwiftUI
     var body: some Scene {
         Window("Pullback Terminal", id: Shell.mainWindowID) {
             MainWindow()
-                .frame(minWidth: 860, minHeight: 560)
+                .frame(minWidth: 900, minHeight: 612)
                 .environment(shell)
                 .environment(shell.model)
                 .preferredColorScheme(.dark)
                 .tint(QS.bone)
         }
-        .defaultSize(width: 1240, height: 820)
-        .windowToolbarStyle(.unified)
+        .defaultSize(width: 1440, height: 900)
+        .windowStyle(.hiddenTitleBar)
         .commands { ShellCommands(shell: shell) }
 
         Settings {
@@ -70,22 +70,30 @@ struct ShellCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("Open terminal") { openWindow(id: Shell.mainWindowID); shell.showMain() }.keyboardShortcut("0")
+            Button("Open the terminal") { openWindow(id: Shell.mainWindowID); shell.showMain() }.keyboardShortcut("0")
         }
         CommandMenu("Go") {
-            ForEach(ScreenGroup.allCases) { g in
-                SwiftUI.Section(g.rawValue) {
-                    // Settings har systemets egen plads i menuen, ⌘,
-                    ForEach(Screen.visible(g.screens, owner: model.isOwner).filter { $0 != .settings }) { s in
-                        if let k = s.shortcut { Button(s.title) { go(s) }.keyboardShortcut(KeyEquivalent(k)) } else { Button(s.title) { go(s) } }
+            // Alle ark som i tegningshovedet. Settings har systemets egen plads i menuen, ⌘,
+            ForEach(SheetTab.visible(owner: model.isOwner)) { t in
+                SwiftUI.Section(t.rawValue) {
+                    ForEach(t.places.filter { $0.allowed(model.isOwner) && $0 != .screen(.settings) }) { p in
+                        switch p {
+                        case .market: Button(p.title) { go(p) }.keyboardShortcut("2")
+                        case .list: Button("All sheets") { go(p) }.keyboardShortcut("l")
+                        case .screen(let s): if let k = s.shortcut { Button(s.title) { go(p) }.keyboardShortcut(KeyEquivalent(k)) } else { Button(s.title) { go(p) } }
+                        }
                     }
                 }
             }
             Divider()
+            Button("Command line") { front(); shell.ask() }.keyboardShortcut("k").disabled(model.phase != .loggedIn)
+            Button("Next pair") { shell.step(1) }.disabled(model.phase != .loggedIn)
+            Button("Previous pair") { shell.step(-1) }.disabled(model.phase != .loggedIn)
             Button("Refresh") { shell.refresh() }.keyboardShortcut("r").disabled(model.phase != .loggedIn)
         }
-        CommandGroup(replacing: .help) {}
+        CommandGroup(replacing: .help) { Button("Key and shortcuts") { front(); shell.welcome = false; shell.help = true }.disabled(model.phase != .loggedIn) }
     }
 
-    private func go(_ p: Screen) { shell.place = p; openWindow(id: Shell.mainWindowID); shell.showMain() }
+    private func front() { openWindow(id: Shell.mainWindowID); shell.showMain() }
+    private func go(_ p: Place) { shell.go(p); front() }
 }
