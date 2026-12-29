@@ -111,14 +111,6 @@ private struct TradeHead<Side: View, Value: View>: View {
     private var number: some View { HStack(alignment: .firstTextBaseline, spacing: 9) { value } }
 }
 
-extension [SignalToday] {
-    /// Serverens rækkefølge for kontoen: 1 først, 0 (ikke relevant) sidst
-    func ranked(for a: DashboardAccount?) -> [SignalToday] {
-        func key(_ s: SignalToday) -> Int { a?.signals.value?.first { $0.sym == s.sym && $0.side == s.side }.map { $0.rank > 0 ? $0.rank : 999 } ?? 1000 }
-        return enumerated().sorted { (key($0.element), $0.offset) < (key($1.element), $1.offset) }.map(\.element)
-    }
-}
-
 /// Hvad signalerne bygger på, og hvornår serveren ser efter igen
 struct CheckedLine: View {
     @Environment(AppModel.self) private var model

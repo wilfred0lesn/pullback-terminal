@@ -9,6 +9,8 @@ extension DemoDesk {
         ("EURUSD", 1.12, 1), ("GBPUSD", 1.30, 1), ("USDJPY", 121, 0.0067), ("AUDUSD", 0.72, 1), ("USDCAD", 1.31, 0.73), ("USDCHF", 0.95, 1.12), ("NZDUSD", 0.66, 1), ("EURJPY", 138, 0.0067), ("EURGBP", 0.86, 1.27), ("EURAUD", 1.55, 0.66),
     ]
 
+    private static let ends = ["EURUSD": 1.085, "GBPUSD": 1.2715, "USDJPY": 154.05]
+
     /// Den samme dag giver de samme tal, så de regnes kun én gang
     private final class Cache: @unchecked Sendable {
         private let lock = NSLock()
@@ -48,6 +50,13 @@ extension DemoDesk {
                 // En svag tendens til at vende efter et stort udsving
                 pull = i > 0 ? -0.05 * log(c[i] / c[i - 1]) : 0
             }
+            // De par, demoen har en handel eller et signal på, skal ende ved den samme kurs som dér
+            if let end = ends[spec.sym] {
+                let k = end / c[n - 1]
+                for i in 0..<n { o[i] = px(o[i] * k); h[i] = px(h[i] * k); l[i] = px(l[i] * k); c[i] = px(c[i] * k) }
+                // Vendt om, så demoens salg ligger efter en stigning, som modellens gør
+                if spec.sym == "USDJPY" { for i in 0..<n { (o[i], h[i], l[i], c[i]) = (px(end * end / o[i]), px(end * end / l[i]), px(end * end / h[i]), px(end * end / c[i])) } }
+            }
             func mean(_ i: Int, _ k: Int) -> Double { c[(i - k + 1)...i].reduce(0, +) / Double(k) }
             var m10 = [Double?](repeating: nil, count: n), z = m10, atr = [Double](repeating: 0, count: n), marks: [[Int]] = [], busy = -1
             for i in 20..<n {
@@ -75,11 +84,11 @@ extension DemoDesk {
             }
             let w = (n - window)..<n
             func nn(_ a: [Double?]) -> [Any] { a[w].map { $0 as Any? ?? NSNull() } }
-            let chart: [String: Any] = ["d": Array(iso[w]), "o": Array(o[w]), "h": Array(h[w]), "l": Array(l[w]), "c": Array(c[w]), "m10": nn(m10), "z": nn(z), "mk": marks]
-            syms.append(["sym": spec.sym, "pip": jpy ? 0.01 : 0.0001, "digits": digits, "stopDistNext": 2 * atr[n - 1], "usdPerUnit": spec.usd, "chart": chart])
+            let chart: [String: Any] = ["d": Array(iso[w]), "o": Array(o[w]), "h": Array(h[w]), "l": Array(l[w]), "c": Array(c[w]), "m10": nn(m10), "m5": Array(w).map { px(mean($0, 7)) }, "z": nn(z), "mk": marks]
+            syms.append(["sym": spec.sym, "pip": jpy ? 0.01 : 0.0001, "digits": digits, "stopDistNext": 2 * atr[n - 1], "usdPerUnit": spec.usd, "exitTrig": px(mean(n - 1, 6)), "chart": chart])
         }
         trades.sort { $0.exit < $1.exit }
-        return decode(["v": 7, "asof": now.timeIntervalSince1970 * 1000, "lastClosed": iso[n - 1], "source": "Demo", "params": ["stopAtr": 2], "syms": syms, "model": ["syms": pairs.map(\.sym), "trades": trades.map(\.row)] as [String: Any]])
+        return decode(["v": 7, "asof": now.timeIntervalSince1970 * 1000, "lastClosed": iso[n - 1], "source": "Demo", "params": ["stopAtr": 2, "zIn": 1.5], "syms": syms, "model": ["syms": pairs.map(\.sym), "trades": trades.map(\.row)] as [String: Any]])
     }
 
     // MARK: Lab

@@ -70,9 +70,17 @@ struct ModelSnapshot: Decodable, Sendable {
         let m10, z: [Double?]
         /// [bar, retning] for hvert signal i vinduet
         let marks: [[Int]]
+        /// Gennemsnittet, modellen går ud på. Tomt fra en server, der ikke sender det.
+        let exitMean: [Double?]
+        /// Lukker dagen på den gode side af denne kurs, går modellen ud
+        let exitTrig: Double?
+        /// Dagen i gang
+        let live: Live?
 
-        private enum Key: String, CodingKey { case sym, pip, digits, stopDistNext, usdPerUnit, chart }
-        private struct Chart: Decodable { let d: [String]; let o, h, l, c: [Double]; let m10, z: [Double?]; let mk: [[Int]] }
+        struct Live: Decodable, Sendable { let day: String; let o, h, l, c: Double; let z: Double? }
+
+        private enum Key: String, CodingKey { case sym, pip, digits, stopDistNext, usdPerUnit, chart, exitTrig, live }
+        private struct Chart: Decodable { let d: [String]; let o, h, l, c: [Double]; let m10, z: [Double?]; let m5: [Double?]?; let mk: [[Int]] }
         init(from decoder: Decoder) throws {
             let k = try decoder.container(keyedBy: Key.self), x = try k.decode(Chart.self, forKey: .chart)
             sym = try k.decode(String.self, forKey: .sym)
@@ -86,6 +94,9 @@ struct ModelSnapshot: Decodable, Sendable {
             guard sym.utf8.count == 6, pip > 0, x.d.count == n, [o.count, h.count, l.count, c.count, m10.count, z.count].allSatisfy({ $0 == n }), zip(d, d.dropFirst()).allSatisfy({ $0 < $1 }) else {
                 throw DecodingError.dataCorruptedError(forKey: .chart, in: k, debugDescription: "chart")
             }
+            exitMean = x.m5.flatMap { $0.count == n ? $0 : nil } ?? []
+            exitTrig = k.maybe(.exitTrig)
+            live = k.maybe(.live)
             marks = x.mk.filter { $0.count == 2 && (0..<n).contains($0[0]) }
         }
     }
@@ -117,6 +128,8 @@ struct ModelSnapshot: Decodable, Sendable {
     let lastClosed: Int
     let source: String
     let stopAtr: Double
+    /// Så langt fra gennemsnittet, i ATR, skal kursen være for at give et signal
+    let zIn: Double?
     let pairs: [Pair]
     let names: [String]
     let trades: [Trade]
@@ -125,14 +138,16 @@ struct ModelSnapshot: Decodable, Sendable {
 
     private enum Key: String, CodingKey { case asof, lastClosed, source, params, syms, model }
     private enum ModelKey: String, CodingKey { case syms, trades }
-    private struct Params: Decodable { let stopAtr: Double }
+    private struct Params: Decodable { let stopAtr: Double; let zIn: Double? }
     init(from decoder: Decoder) throws {
         let k = try decoder.container(keyedBy: Key.self), m = try k.nestedContainer(keyedBy: ModelKey.self, forKey: .model)
         guard let last = DayNo.parse(try k.decode(String.self, forKey: .lastClosed)) else { throw DecodingError.dataCorruptedError(forKey: .lastClosed, in: k, debugDescription: "day") }
         asOf = k.maybe(.asof)
         lastClosed = last
         source = k.text(.source)
-        stopAtr = try k.decode(Params.self, forKey: .params).stopAtr
+        let params = try k.decode(Params.self, forKey: .params)
+        stopAtr = params.stopAtr
+        zIn = params.zIn
         let p = try k.decode(Lossy<Pair>.self, forKey: .syms), t = try m.decode(Lossy<Trade>.self, forKey: .trades), names = try m.decode([String].self, forKey: .syms)
         pairs = p.items
         self.names = names

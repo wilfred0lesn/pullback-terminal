@@ -1,4 +1,4 @@
-// Konti: nøgletal, figuren og alle tallene bag, delt i kapital, risiko og tabsgrænser.
+// Konti: nøgletal, handlen i et diagram og alle tallene bag, delt i kapital, risiko og tabsgrænser.
 import SwiftUI
 
 struct AccountsScreen: View {
@@ -11,9 +11,7 @@ struct AccountsScreen: View {
                     if let a = model.selectedAccount { KPIStrip(AccountNumbers.strip(a)) }
                     TimelineView(.periodic(from: .now, by: 15)) { t in
                         let old = model.lastUpdated.map { t.date.timeIntervalSince($0) > Todo.staleSeconds } ?? true
-                        Panel("Altitude", meta: old ? "Old numbers" : model.selectedAccount.map { [$0.phase, $0.accType].filter { !$0.isEmpty }.joined(separator: ", ") }, padded: false) {
-                            AccountFigure(accounts: d.accounts, account: model.selectedAccount, old: old, height: size.width < 620 ? 380 : max(400, min(540, size.height * 0.6)))
-                        }
+                        TradeChartPanel(dashboard: d, old: old, height: size.width < 620 ? 330 : max(340, min(480, size.height * 0.5)))
                     }
                     if let a = model.selectedAccount {
                         Columns {
@@ -73,7 +71,7 @@ private struct AccountNotes: View {
                 let up = l.dailyLossRoomUsd > l.dailyLossLimitUsd && l.currentValueUsd > l.dayStartBalanceUsd
                 Captions(title: "About loss room", lines: (up ? ["You are up today, so the room is more than the \(QS.money(l.dailyLossLimitUsd)) limit."] : []) + l.allCaptions)
             }
-            if let p = account.pass.value { Captions(title: "About the chance", lines: p.captions + ["The lines in the figure show this probability. They are not forecasts."]) }
+            if let p = account.pass.value { Captions(title: "About the chance", lines: p.captions) }
         } }
     }
 }

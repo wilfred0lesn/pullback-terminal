@@ -1,4 +1,4 @@
-// Overblik: dommen, kontoens nøgletal, figuren, handlerne og forbindelserne.
+// Overblik: dommen, kontoens nøgletal, handlen i et diagram, handlerne og forbindelserne.
 import SwiftUI
 
 struct OverviewScreen: View {
@@ -37,9 +37,7 @@ struct OverviewScreen: View {
     }
 
     private func figure(_ d: Dashboard, _ old: Bool, _ height: CGFloat) -> some View {
-        Panel("Altitude", meta: old ? "Old numbers" : model.selectedAccount?.name, padded: false) {
-            AccountFigure(accounts: d.accounts, account: model.selectedAccount, old: old, height: height)
-        }
+        TradeChartPanel(dashboard: d, old: old, height: height)
     }
     private func trades(_ d: Dashboard) -> some View {
         Panel("Trades and signals", padded: false) { Trades(d: d, account: model.selectedAccount) }
@@ -68,32 +66,6 @@ enum AccountNumbers {
             KPI("Room to floor", QS.money(l?.maxLossRoomUsd), l.map { "Floor \(QS.money($0.maxLossFloorUsd))" }, tone: room(l?.maxLossRoomUsd, of: nil)),
             KPI("Open risk", QS.money(b?.openRiskUsd), b.map { "Next \(QS.money($0.riskPerNewTradeUsd))" }, tone: b == nil ? .quiet : .plain),
         ] + (b?.needToTargetUsd.map { [KPI("To target", QS.money($0), a.phase)] } ?? [KPI("Phase", a.phase, a.accType)])
-    }
-}
-
-/// Figuren for en konto. Det serveren ikke kunne levere, står som besked under den.
-struct AccountFigure: View {
-    let accounts: Section<[DashboardAccount]>
-    let account: DashboardAccount?
-    let old: Bool
-    let height: CGFloat
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if let a = account {
-                if Altitude(a) != nil { AltitudeFigure(account: a, old: old).frame(height: height).id(a.id) }
-                VStack(alignment: .leading, spacing: 5) {
-                    if a.limits.value == nil { Missing("Loss room", a.limits) }
-                    if a.buffer.value == nil { Missing("Buffer", a.buffer) }
-                    if a.pass.value == nil { Missing("Chance", a.pass) }
-                }
-                .padding(a.limits.value == nil || a.buffer.value == nil || a.pass.value == nil ? 14 : 0)
-            } else if accounts.value == nil {
-                Missing("Account", accounts).padding(14)
-            } else {
-                Text("There are no accounts yet.").qsText(15, .medium).padding(14)
-            }
-        }
     }
 }
 

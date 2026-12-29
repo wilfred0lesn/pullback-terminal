@@ -1,7 +1,7 @@
 # The design of Pullback Terminal
 
 A dark command console for one trader. It is calm when nothing is wrong and impossible to misread when something is.
-One idea carries it: **the account is an aircraft, and the loss floor is the ground.** Height is money.
+One idea carries it: **the account is an aircraft, and the loss floor is the ground.** Height is money. The widgets draw it; on Overview, Accounts and in the menu bar the open trade is shown on a candle chart instead.
 
 The look belongs to a family of serious operations software: near-black surfaces, thin lines, small tracked labels, precise numbers.
 Matte black, machined edges, cold white: an instrument, not a shop front. It is our own design. Never copy another company's logo, brand, names or page layouts.
@@ -70,15 +70,22 @@ One place for everything, never two menus on top of each other. Nothing opens as
 - **Mac and iPad sidebar:** Trading (Overview, Signals, Accounts, Lot Calculator), Markets (Stocks, Crypto, News), Research (My Edge, Lab, Simulators), System (Token Usage, Settings). ⌘1 to ⌘9 follow that order. The top shows the mark and the connection.
 - **iPhone tabs:** Overview, Signals, Markets, Research, Accounts. A tab with more screens has one segmented control in the system bar. Settings is the gear, top right. Everything is one or two taps away.
 
-## The figure
+## The chart
+Daily candles of the trade that is open now, in light and dark only. Overview, Accounts and the menu bar panel use the same one.
+- What it shows, in order: the selected account's open trade, a signal that account can take, a trade on another account (with its name), otherwise a pair. The menu picks any of them or any pair. When a picked trade closes, the next one takes its place.
+- Candles are bone when the day closed up and steel when it closed down. The day in progress is hollow. No green or red here: the profit above the chart is the only number with a colour.
+- Entry and Stop are solid lines with bone labels, Exit is dashed, Now is dotted. If two labels are close, move the label and keep the line true. The area between entry and stop is lightly filled: that is what the trade can cost.
+- Solid thin line: the average the model exits on. Dashed: the 10-day average. Under the chart: how far the close was from the average (depth, in ATR). Bars that reach the signal limit are bone.
+- Pointing at a day gives a dotted cross with date and price, and the numbers of that day above the chart.
+- Every price comes from the server. A missing level is left out, never calculated. Old numbers: the last label says "Old" in amber. If new candles cannot be loaded, the old ones stay with the time they were loaded.
+
+## The figure (widgets)
 - Linear money scale. Target at the top, floor at the summit, the day limit as a red dashed line, now = the aircraft. Labels on the right, never overlapping; if two values are close, move the label and keep the line true.
 - The drop line from the aircraft to the day limit carries the most important number: room today.
-- Paths ahead: exactly 100. Up to `lo` reach the target in full bone, from `lo` to `p` slightly thinner, from `p` to `hi` as fine dotted lines, the rest fade out without hitting anything.
-  Text: "24 in 100 reach the target, range 9 to 46". They illustrate the server's probability; they are not forecasts, and the help text says so.
 - The terrain is seeded by the account id, so every account has its own landscape. Drawn once, cached as an image.
 - Funded account without target: no target line, and the text describes staying above the floor. Missing section: leave that part out and print the server's message in its place. Never draw a guessed value.
 - Below the day limit or the floor: the aircraft is red and drawn where it is.
-- Old data: the aircraft becomes an outline, the paths disappear, and the verdict is "Check".
+- Old data: the aircraft becomes an outline, and the verdict is "Check".
 
 ## The verdict
 One word, taken from the same logic as the to-do list: Stop (the daily limit or the floor is reached), Close, Sell, Buy, Hold (trades open, nothing to do), Wait (no trades, nothing to do), Check (data or MT5 needs a look).
@@ -110,12 +117,12 @@ Labels are the real prices. The distance to the stop is written in words.
   - **Luck Machine:** the best of many random strategies up to a line. What came after is hidden until the user asks for it.
 - **Token Usage:** tokens per day and week, by kind, and a ledger. The count has no model, feature or price, so the screen does not estimate one.
 - **Login:** the name, framed fields and the terrain.
-- **Menu bar panel:** verdict, a small figure without paths, lights, trades.
+- **Menu bar panel:** verdict, a small candle chart, lights, trades.
 - **Widgets:** the verdict, room today on the account closest to its limit, and the age of the numbers. Small: the room as a tape. Medium: the figure without paths, on the account's own terrain. Lock Screen: type and the tape.
 - **Live Activity:** the verdict, room today, the countdown and the lights, on the Lock Screen and in the Dynamic Island. The lights go out and turn amber by themselves, also when the app is asleep.
 
 ## Motion
-On launch the aircraft flies in along its trail once (0.9 s, no bounce) and the paths open. After that only real changes move. Reduce Motion: none of it.
+The candles are revealed from left to right once when a chart appears (0.8 s, no bounce), and the price glides to its new place. After that only real changes move. Reduce Motion: none of it.
 
 ## Test for every screen
 Can the most important number be read in one second? Is every colour explained by the table? Remove one element: is it worse? If not, leave it out.

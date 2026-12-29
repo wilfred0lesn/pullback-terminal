@@ -82,45 +82,6 @@ struct Altitude: Equatable {
     }
 }
 
-struct AltitudeFigure: View {
-    let account: DashboardAccount
-    /// Lille udgave uden veje og uden skala, fx i menulinjens panel
-    var compact = false
-    /// Gamle tal: flyet bliver et omrids, og vejene forsvinder
-    var old = false
-
-    @Environment(\.accessibilityReduceMotion) private var still
-    @ScaledMetric(relativeTo: .footnote) private var unit: CGFloat = 1
-    @State private var flown = Launch.done
-
-    /// Turen ind over landet flyves én gang, når appen åbner
-    @MainActor private enum Launch { static var done = false }
-
-    var body: some View {
-        if let a = Altitude(account) {
-            GeometryReader { g in
-                let wide = g.size.width >= 620
-                let plan = Plan(a: a, size: g.size, compact: compact, wide: wide, unit: min(1.25, unit))
-                ZStack(alignment: .topLeading) {
-                    TerrainImage(seed: a.seed, clearsRight: plan.column - 14)
-                        .frame(height: max(1, g.size.height - plan.floorY))
-                        .offset(y: plan.floorY)
-                    Flight(plan: plan, old: old, fly: flown || still ? 1 : 0, now: a.now).equatable()
-                }
-                .animation(still ? nil : .smooth(duration: 0.6), value: a.now)
-            }
-            .onAppear {
-                guard !flown else { return }
-                Launch.done = true
-                withAnimation(.easeOut(duration: 0.9)) { flown = true }
-            }
-            .help(a.odds == nil || compact ? "" : "The lines ahead show the server's probability. They are not forecasts.")
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel((old ? "Old numbers. " : "") + a.spoken)
-        }
-    }
-}
-
 /// Den lille figur uden bevægelse, til widgets. Terrænet er tegnet på forhånd, for en widget kan ikke vente på det.
 struct AltitudeStill: View {
     let altitude: Altitude

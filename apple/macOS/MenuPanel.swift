@@ -1,4 +1,4 @@
-// Menulinjen: dommen, en lille figur, lysene og handlerne. Kun visning. Se apple/DESIGN.md.
+// Menulinjen: dommen, et lille diagram, lysene og handlerne. Kun visning. Se apple/DESIGN.md.
 import AppKit
 import SwiftUI
 
@@ -57,6 +57,7 @@ struct MenuPanel: View {
             TimelineView(.animation(minimumInterval: 5, paused: !visible)) { t in content(t.date) }
             PanelMenu()
         }
+        .task(id: visible) { if visible { await model.desk.loadChart(day: model.dashboard?.freshness.value?.lastClosed) } }
         .fixedSize(horizontal: false, vertical: true)
         .frame(width: 340)
         .foregroundStyle(QS.bone)
@@ -75,9 +76,12 @@ struct MenuPanel: View {
                 let old = model.lastUpdated.map { now.timeIntervalSince($0) > Todo.staleSeconds } ?? true
                 verdict(v, now)
                 if let a = model.selectedAccount {
-                    if Altitude(a) != nil {
-                        AltitudeFigure(account: a, compact: true, old: old).frame(height: 150).id(a.id).padding(.top, 12)
-                    } else { Missing("Loss room", a.limits).padding(.top, 14) }
+                    let subject = ChartSubject.all(d, account: a).first ?? .pair("EURUSD")
+                    if let snap = model.desk.market.value ?? nil, let chart = TradeChart(subject, in: snap) {
+                        Text(subject.sym).qsMono(11, .semibold).foregroundStyle(QS.dim).padding(.top, 12)
+                        TradeChartView(chart: chart, compact: true, old: old, at: .constant(nil)).frame(height: 140).id(subject.id).padding(.top, 6)
+                    }
+                    if a.limits.value == nil { Missing("Loss room", a.limits).padding(.top, 14) }
                 } else if d.accounts.value == nil { Missing("Account", d.accounts).padding(.top, 14) }
                 Group {
                     if let s = d.session.value {

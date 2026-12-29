@@ -149,6 +149,12 @@ import Observation
         if let s = market.value ?? nil { blind.settle(s) }
     }
 
+    /// Kurserne til diagrammet. `day` er den sidste lukkede dag, dashboardet kender: er den nyere, hentes der igen med det samme.
+    func loadChart(day: String?) async {
+        let have = (market.value ?? nil).map { DayNo.iso($0.lastClosed) }, api = api
+        await market.load(maxAge: have != nil && day != nil && have! < day! ? 60 : 900) { try await api.modelSnapshot() }
+    }
+
     func load(stock sym: String, force: Bool = false) async {
         let file = stock(sym), age: TimeInterval = force ? 0 : 3600, api = api
         async let a: Void = file.analysis.load(maxAge: age) { try await api.equityAnalysis(sym) }

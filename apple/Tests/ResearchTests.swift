@@ -101,6 +101,37 @@ private struct WebRound4: Decodable {
         T.equal(broken.unread, 3, "to handler og ét par"); T.equal(broken.pairs.count, 5); T.equal(broken.trades.count, snap.trades.count - 2)
     }
 
+    await T.run("diagrammet: handlen, signalet og dagen i gang") {
+        let now = Date(), d = DemoData.dashboard(now: now), acc = d.accounts.value![0]
+        let all = ChartSubject.all(d, account: acc)
+        T.equal(all.first?.sym, "USDJPY", "den åbne handel først"); T.equal(ChartSubject.all(d, account: nil).first?.id, "trade-Demo 10k-demo-t1", "andres handler har kontoens navn")
+        var raw = try JSONSerialization.jsonObject(with: Data(contentsOf: fixtures.appendingPathComponent("research-snapshot.json"))) as! [String: Any]
+        var s = raw["snapshot"] as! [String: Any], p = s["syms"] as! [[String: Any]]
+        let i = p.firstIndex { $0["sym"] as? String == "USDJPY" }!, days = (p[i]["chart"] as! [String: Any])["d"] as! [String]
+        func position(_ at: String, now px: Double?) -> ChartSubject {
+            .position(PositionItem(tradeId: "t", sym: "USDJPY", side: -1, lots: 0.1, entryPx: 150, stopPx: 152, riskUsd: 1, openedAt: at, nowPx: px, pnlUsd: nil, r: nil, status: "hold", why: "", exitAtClose: false, pendingReason: nil), account: nil)
+        }
+        // En server uden de nye felter
+        let plain = TradeChart(position(days[250], now: nil), in: snap)!
+        T.check(plain.levels.map(\.kind) == [.entry, .stop, .now] && plain.start == 250 && plain.bars.allSatisfy { $0.exit == nil && !$0.live }, "uden exit")
+        let next = DayNo.iso(day(days[259]) + 1)
+        p[i]["exitTrig"] = 151.5
+        p[i]["live"] = ["day": next, "o": 150.0, "h": 150.4, "l": 149.8, "c": 150.2]
+        var chart = p[i]["chart"] as! [String: Any]
+        chart["m5"] = [Any](repeating: NSNull(), count: 10) + [Any](repeating: 150.0, count: 250)
+        p[i]["chart"] = chart; s["syms"] = p; raw["snapshot"] = s
+        let full = try JSONDecoder().decode(Body.self, from: JSONSerialization.data(withJSONObject: raw)).snapshot!
+        let live = TradeChart(position("2001-01-01", now: 149.5), in: full)!, last = live.bars.last!
+        T.check(live.bars.count == 261 && last.live && last.c == 149.5 && last.l == 149.5 && last.h == 150.4, "dagen i gang følger handlens kurs")
+        T.check(live.start == nil && live.price(.exit) == 151.5 && live.price(.now) == 149.5 && live.bars[9].exit == nil && live.bars[10].exit == 150, "niveauer")
+        T.equal(TradeChart(position(next, now: nil), in: full)!.start, 260); T.check(TradeChart(.pair("CADJPY"), in: snap) == nil, "parret mangler")
+        T.equal(TradeChart.tradingDay("2026-12-22T22:10:00Z"), day("2026-12-23")); T.equal(TradeChart.tradingDay("2026-12-22T14:10:00Z"), day("2026-12-22")); T.check(TradeChart.tradingDay("") == nil, "tom dato")
+        T.equal(TradeChart.tradingDay("2026-07-14T21:05:00Z"), day("2026-07-15")); T.equal(TradeChart.tradingDay("2026-07-14T20:55:00Z"), day("2026-07-14")); T.equal(TradeChart.tradingDay("2026-12-22T21:30:00+00:00"), day("2026-12-22"))
+        let ys = TradeChart.spread([50, 52, 51, 99], gap: 10, in: 5...95).sorted()
+        T.check(zip(ys, ys.dropFirst()).allSatisfy { $1 - $0 >= 10 - 1e-9 } && ys[0] >= 5 && ys[3] <= 95, "mærkerne rører ikke hinanden \(ys)")
+        T.check(TradeChart.ticks(1.08, 1.12, count: 4).allSatisfy { $0 >= 1.08 && $0 <= 1.12 + 1e-9 } && TradeChart.ticks(1, 1, count: 3).isEmpty, "akse")
+    }
+
     // MARK: Blindtesten
 
     await T.run("blindtest: kort, runder og dom som på nettet") {

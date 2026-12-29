@@ -135,3 +135,11 @@ extension DashboardAccount {
         !limitReached && signals.value?.contains { $0.sym == s.sym && $0.side == s.side && !$0.taken && $0.sizingOk && $0.clash == nil } == true
     }
 }
+
+extension [SignalToday] {
+    /// Serverens rækkefølge for kontoen: 1 først, 0 (ikke relevant) sidst
+    func ranked(for a: DashboardAccount?) -> [SignalToday] {
+        func key(_ s: SignalToday) -> Int { a?.signals.value?.first { $0.sym == s.sym && $0.side == s.side }.map { $0.rank > 0 ? $0.rank : 999 } ?? 1000 }
+        return enumerated().sorted { (key($0.element), $0.offset) < (key($1.element), $1.offset) }.map(\.element)
+    }
+}
