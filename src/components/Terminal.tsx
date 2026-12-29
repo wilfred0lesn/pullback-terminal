@@ -907,7 +907,7 @@ export default function Terminal({
   // Serverens chance, når den er der. Backtestens tal er langt højere og må ikke stå uden sit navn.
   const pass = dashAcct?.pass.state === "ok" ? dashAcct.pass.data : null;
   // Alt, panelerne i Still bruger. Uret er med som hele minutter (kalenderen tæller ned).
-  const still = [screen, snap, accounts, marked, balances, active.id, sel, mc, mcYears, mcEdge, horizonTrades, cols, live, refreshing, sysErr, me, ws, minute];
+  const still = [screen, snap, accounts, trades, balances, active.id, sel, mc, mcYears, mcEdge, horizonTrades, cols, live, refreshing, sysErr, me, ws, minute];
   const closeView = modal?.kind === "close" ? (views.find((v) => v.a.id === modal.accountId) ?? view) : null;
 
   return (
