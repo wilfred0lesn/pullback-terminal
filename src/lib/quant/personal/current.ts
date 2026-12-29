@@ -4,7 +4,7 @@
 // and the balance at open is walked back from the account's current balance.
 import { FEW_TRADES, summarize, t975 } from "./analyze";
 import { isoUtc } from "./tz";
-import type { AnalyzedTrade, CurrentAccount, EdgeDiff, PersonalFlag } from "./types";
+import type { AnalyzedTrade, CurrentAccount, EdgeDiff, Est, PersonalFlag } from "./types";
 
 /** The fields used from TradeRow (src/lib/store.ts) */
 export interface CurrentTradeRow {
@@ -95,6 +95,26 @@ const rOf = (at: AnalyzedTrade[]) => at.flatMap((t) => (t.inR && t.r !== null ? 
 const MOVED_MAX = 0.02;
 
 /**
+ * Mean of b minus mean of a with a Welch 95 % interval; a = null compares with a known zero (a plain t interval for b).
+ * null when a side has < 2 values. ci is missing without any spread, since the uncertainty cannot be estimated then.
+ */
+export function welch(a: number[] | null, b: number[]): Est | null {
+  if ((a && a.length < 2) || b.length < 2) return null;
+  const stat = (x: number[]) => {
+    const m = x.reduce((s, v) => s + v, 0) / x.length;
+    return { m, v: x.reduce((s, r) => s + (r - m) ** 2, 0) / (x.length - 1) / x.length };
+  };
+  const A = a ? stat(a) : { m: 0, v: 0 };
+  const B = stat(b);
+  const value = B.m - A.m;
+  const se = Math.sqrt(A.v + B.v);
+  if (!(se > 0)) return { value, se: 0 };
+  const nu = (A.v + B.v) ** 2 / ((a ? A.v ** 2 / (a.length - 1) : 0) + B.v ** 2 / (b.length - 1));
+  const h = t975(Math.max(1, Math.floor(nu + 1e-9))) * se;
+  return { value, se, ci: [value - h, value + h] };
+}
+
+/**
  * Difference in mean R (current − imported) with a Welch 95 % interval. The degrees of freedom are rounded down, as in
  * a t table, which makes the interval slightly wider. No better/worse verdict while either side has < FEW_TRADES.
  */
@@ -104,22 +124,13 @@ export function edgeDiff(imported: AnalyzedTrade[], current: AnalyzedTrade[]): E
   const few = a.length < FEW_TRADES || b.length < FEW_TRADES;
   const movedImported = imported.filter((t) => t.flags.includes("sl-moved") && !t.flags.includes("scratch")).length;
   const base = { nImported: a.length, nCurrent: b.length, minTrades: FEW_TRADES, movedImported };
-  if (a.length < 2 || b.length < 2) return { ...base, expR: null, verdict: "too-few" };
-  const stat = (x: number[]) => {
-    const m = x.reduce((s, v) => s + v, 0) / x.length;
-    return { m, v: x.reduce((s, r) => s + (r - m) ** 2, 0) / (x.length - 1) / x.length };
-  };
-  const A = stat(a);
-  const B = stat(b);
-  const value = B.m - A.m;
-  const se = Math.sqrt(A.v + B.v);
-  // No spread at all: the uncertainty cannot be estimated, so there is no interval and no better/worse
-  if (!(se > 0)) return { ...base, expR: { value, se: 0 }, verdict: few ? "too-few" : "no-clear-difference" };
-  const nu = (A.v + B.v) ** 2 / (A.v ** 2 / (a.length - 1) + B.v ** 2 / (b.length - 1));
-  const h = t975(Math.max(1, Math.floor(nu + 1e-9))) * se;
-  const ci: [number, number] = [value - h, value + h];
-  if (!few && ci[0] > 0 && movedImported > MOVED_MAX * (a.length + movedImported)) return { ...base, expR: { value, se, ci }, verdict: "no-clear-difference", withheld: true };
-  return { ...base, expR: { value, se, ci }, verdict: few ? "too-few" : ci[0] > 0 ? "better" : ci[1] < 0 ? "worse" : "no-clear-difference" };
+  const expR = welch(a, b);
+  if (!expR) return { ...base, expR, verdict: "too-few" };
+  const { ci } = expR;
+  // No spread at all: no interval and no better/worse
+  if (!ci) return { ...base, expR, verdict: few ? "too-few" : "no-clear-difference" };
+  if (!few && ci[0] > 0 && movedImported > MOVED_MAX * (a.length + movedImported)) return { ...base, expR, verdict: "no-clear-difference", withheld: true };
+  return { ...base, expR, verdict: few ? "too-few" : ci[0] > 0 ? "better" : ci[1] < 0 ? "worse" : "no-clear-difference" };
 }
 
 /** One entry per account, in the given order. A trade only ever lands on the account it belongs to. */

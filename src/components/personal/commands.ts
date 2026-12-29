@@ -1,4 +1,4 @@
-// Kommandolinjen på MIN KANT: IMPORT, KONTO, OVERBLIK, SAMMENLIGN, ADVARSLER, PASS, HANDLER, SLET, FX, AKT, LAB, HJÆLP.
+// Kommandolinjen på MIN KANT: IMPORT, KONTO, OVERBLIK, SAMMENLIGN, MODEL, ADVARSLER, PASS, HANDLER, SLET, FX, AKT, LAB, HJÆLP.
 
 import type { Suggestion } from "@/lib/functions";
 
@@ -7,6 +7,7 @@ export type KantCmdId =
   | "KONTO"
   | "OVERBLIK"
   | "SAMMENLIGN"
+  | "MODEL"
   | "ADVARSLER"
   | "PASS"
   | "HANDLER"
@@ -47,6 +48,12 @@ export const KANT_CMDS: Cmd[] = [
     alias: ["SML", "VS", "COMPARE", "NU"],
     name: "Sammenlign",
     desc: "Journalen over for de lukkede handler på en konto, du handler nu",
+  },
+  {
+    code: "MODEL",
+    alias: ["C1", "MOD", "SIGNALER"],
+    name: "Dig mod modellen",
+    desc: "Dine handler over for modellens i samme periode",
   },
   {
     code: "ADVARSLER",

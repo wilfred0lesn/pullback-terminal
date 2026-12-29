@@ -9,6 +9,9 @@ import {
   type CurrentAccountRow,
   type CurrentTradeRow,
 } from "@/lib/quant/personal";
+import { LIVE_SYMBOLS } from "@/lib/config";
+import { compareModel, type ModelFeed } from "@/lib/personal/model";
+import { nextWeekday } from "@/lib/time";
 import type { PersonalTrade } from "@/lib/quant/personal/types";
 import type { ImportResp, PersonalAccount, PersonalResp } from "./types";
 
@@ -126,6 +129,32 @@ const CURRENT_ROWS = [
   ...makeRows("mock-c", 0, 1, 60, 13),
 ];
 
+/** Opdigtede modelhandler, ikke modellens rigtige. Nogle ligger oven i de opdigtede handler, så alle slags forhold ses. */
+function makeModel(): ModelFeed {
+  const r = rng(5);
+  const syms = LIVE_SYMBOLS.map((s) => s.sym);
+  const trades: ModelFeed["model"]["trades"] = [];
+  let day = "2026-07-27";
+  while (day < "2026-12-14") {
+    day = nextWeekday(day);
+    if (r() > 0.45) continue;
+    const at = r() < 0.5 ? syms.indexOf(r() < 0.6 ? "EURUSD" : "GBPUSD") : Math.floor(r() * syms.length);
+    const entry = nextWeekday(day);
+    const bars = 1 + Math.floor(r() * 7);
+    let exit = entry;
+    for (let i = 0; i < bars; i++) exit = nextWeekday(exit);
+    const stop = r() < 0.2;
+    trades.push([at, r() < 0.5 ? 1 : -1, day, entry, exit, 1, 1, +(stop ? -1.05 : -0.5 + r() * 1.5).toFixed(4), stop ? 2 : 0, bars]);
+  }
+  trades.sort((a, b) => (a[4] < b[4] ? -1 : a[4] > b[4] ? 1 : 0));
+  return {
+    lastClosed: "2026-12-31",
+    model: { syms, trades },
+    syms: LIVE_SYMBOLS.map((s) => ({ sym: s.sym, pip: s.pip, stopDistNext: 100 * s.pip, pos: 0, pendingExit: 0, signalDate: null })) as unknown as ModelFeed["syms"],
+  };
+}
+const MODEL = makeModel();
+
 let state: {
   account: PersonalAccount | null;
   trades: PersonalTrade[];
@@ -140,17 +169,23 @@ const resp = (): PersonalResp => {
   const report = state.trades.length
     ? personalReport(state.trades, state.account)
     : null;
+  const accounts = currentReport(
+    CURRENT_ACCOUNTS,
+    CURRENT_ROWS,
+    report?.trades ?? [],
+  );
   return {
     ok: true,
     account: state.account,
     importedAt: state.importedAt,
     count: state.trades.length,
     report,
-    current: {
-      accounts: currentReport(
-        CURRENT_ACCOUNTS,
-        CURRENT_ROWS,
-        report?.trades ?? [],
+    current: { accounts },
+    model: {
+      asof: MODEL.lastClosed,
+      journal: compareModel(MODEL, report?.trades ?? []),
+      accounts: Object.fromEntries(
+        accounts.map((a) => [a.id, compareModel(MODEL, a.trades)]),
       ),
     },
   };

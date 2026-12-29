@@ -3490,6 +3490,21 @@ table.fx td button span:last-child {
 .pk-cmp-chart circle.old {
   fill: var(--dim);
 }
+.pk-mod-list summary {
+  padding: 8px;
+  font-size: 11px;
+  color: var(--dim);
+  cursor: pointer;
+}
+.pk-mod-list .pk-scroll {
+  max-height: 360px;
+  overflow-y: auto;
+}
+.pk-mod-n {
+  text-transform: none;
+  letter-spacing: 0;
+}
+#pk-model .note,
 #pk-sammenlign .note {
   margin: 8px;
 }

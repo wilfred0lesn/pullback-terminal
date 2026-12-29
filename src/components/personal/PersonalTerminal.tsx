@@ -21,6 +21,7 @@ import {
   type KantCmdId,
 } from "./commands";
 import { Compare } from "./Compare";
+import { ModelPanel } from "./ModelPanel";
 import { f, pct, sgnR, usd } from "./format";
 import {
   isFullReport,
@@ -226,6 +227,8 @@ export default function PersonalTerminal({ mock }: { mock: boolean }) {
       setLoad({ state: "ok", data: d });
       if (!d.current)
         flash("Dine nuværende konti kunne stadig ikke læses.", true);
+      else if (!d.model)
+        flash("Modellens handler kunne stadig ikke læses.", true);
     } catch (e) {
       flash((e as Error).message, !(e instanceof BusyError));
     } finally {
@@ -269,6 +272,8 @@ export default function PersonalTerminal({ mock }: { mock: boolean }) {
         return goto("pk-overblik");
       case "SAMMENLIGN":
         return goto("pk-sammenlign");
+      case "MODEL":
+        return goto("pk-model");
       case "ADVARSLER":
         return goto("pk-adv");
       case "PASS":
@@ -304,6 +309,7 @@ export default function PersonalTerminal({ mock }: { mock: boolean }) {
 
   const s = report?.summary ?? null;
   const compare = data && (
+    <>
     <Compare
       report={report}
       journal={report ? "ok" : data.count > 0 ? "pending" : "none"}
@@ -312,6 +318,14 @@ export default function PersonalTerminal({ mock }: { mock: boolean }) {
       retrying={retrying}
       onImport={() => fileRef.current?.click()}
     />
+    <ModelPanel
+      report={report}
+      current={data.current}
+      model={data.model}
+      onRetry={reload}
+      retrying={retrying}
+    />
+    </>
   );
 
   return (
@@ -368,6 +382,7 @@ export default function PersonalTerminal({ mock }: { mock: boolean }) {
             "KONTO",
             "OVERBLIK",
             "SAMMENLIGN",
+            "MODEL",
             "ADVARSLER",
             "PASS",
             "HANDLER",
@@ -398,7 +413,7 @@ export default function PersonalTerminal({ mock }: { mock: boolean }) {
           inputRef={cmdRef}
           suggestFn={(r) => suggestKant(r)}
           accepts={accepts}
-          placeholder="IMPORT · KONTO · SAMMENLIGN · PASS · HANDLER · SLET · FX · HJÆLP"
+          placeholder="IMPORT · KONTO · SAMMENLIGN · MODEL · PASS · HANDLER · SLET · FX · HJÆLP"
         />
       </nav>
 

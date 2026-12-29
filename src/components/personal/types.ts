@@ -1,6 +1,7 @@
 // MIN KANT: datatyper til siden. Rapporttyperne kommer direkte fra Quant (ét sted), API-svarene fra
 // kontrakten med backend (/api/personal).
 
+import type { ModelTrading } from "@/lib/personal/model";
 import type {
   CurrentTrading,
   PersonalAccount,
@@ -23,6 +24,8 @@ export type {
   PersonalWarnings,
 } from "@/lib/quant/personal/types";
 
+export type { HowKind, ModelCompare, ModelRow, ModelStats, ModelTrading } from "@/lib/personal/model";
+
 export type Phase = PersonalAccount["phase"];
 
 export interface PersonalResp {
@@ -34,6 +37,8 @@ export interface PersonalResp {
   report: PersonalReport | null;
   /** Nuværende konti. null = kunne ikke læses; mangler på en ældre server */
   current?: CurrentTrading | null;
+  /** Modellens handler i samme perioder. null = kunne ikke læses; mangler på en ældre server */
+  model?: ModelTrading | null;
 }
 
 export interface ImportResp {

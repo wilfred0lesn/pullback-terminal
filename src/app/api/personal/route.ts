@@ -3,11 +3,12 @@ import { getSession, type Me } from "@/lib/auth";
 import { localSources } from "@/lib/dashboard";
 import { currentTrading, type CurrentSource } from "@/lib/personal/current";
 import { personalReport } from "@/lib/personal/engine";
+import { modelTrading } from "@/lib/personal/model";
 import { sanitizeAccount } from "@/lib/personal/rules";
 import { readJsonCapped } from "@/lib/readJson";
 import { deletePersonal, getPersonal, savePersonal, type PersonalData } from "@/lib/personal/store";
 import { limitKey, limits } from "@/lib/rateLimit";
-import { hasDb, listAccounts, listTrades } from "@/lib/store";
+import { getSnapshot, hasDb, listAccounts, listTrades } from "@/lib/store";
 import { tooMany } from "@/lib/tooMany";
 
 /** Lille JSON-krop (kontoindstillinger / bekræftelse) */
@@ -33,14 +34,16 @@ async function respond(uid: string | null, d: PersonalData, summaryOnly: boolean
   // report.trades (AnalyzedTrade[], ca. 350 B pr. handel, højst ~0,7 MB) bruges af siden; ?summary=1 udelader den
   const report = full && summaryOnly ? { ...full, trades: [] } : full;
   const cur = await currentTrading(uid, full?.trades ?? [], currentSource());
+  const model = await modelTrading(full?.trades ?? [], cur?.accounts ?? [], hasDb() ? getSnapshot : localSources(null).snapshot);
+  if (model && summaryOnly) for (const m of [model.journal, ...Object.values(model.accounts)]) if (m) m.trades = [];
   const current = cur && summaryOnly ? { accounts: cur.accounts.map((a) => ({ ...a, trades: [] })) } : cur;
   return NextResponse.json(
-    { ok: true, account: d.account, importedAt: d.importedAt, count: d.trades.length, report, current },
+    { ok: true, account: d.account, importedAt: d.importedAt, count: d.trades.length, report, current, model },
     { headers: NO_STORE },
   );
 }
 
-/** MIN KANT: {ok, account, importedAt, count, report, current} (alle trades udelades ved ?summary=1; current = null, når konti ikke kan læses) */
+/** MIN KANT: {ok, account, importedAt, count, report, current, model} (alle trades udelades ved ?summary=1; current/model = null, når konti eller modellens handler ikke kan læses) */
 export async function GET(req: NextRequest) {
   const g = await gate();
   if ("res" in g) return g.res;

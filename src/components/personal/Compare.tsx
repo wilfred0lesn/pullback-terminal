@@ -30,10 +30,10 @@ const PHASE: Record<string, string> = {
   Verification: "FASE 2",
   Funded: "FUNDED",
 };
-const phase = (p: string) => PHASE[p] ?? p.toUpperCase();
+export const phase = (p: string) => PHASE[p] ?? p.toUpperCase();
 const sgnUsd = (v: number) => money(v, true);
-const trades = (n: number) => `${n} ${n === 1 ? "handel" : "handler"}`;
-const range = (e: Est | null | undefined, show: (v: number) => string) =>
+export const trades = (n: number) => `${n} ${n === 1 ? "handel" : "handler"}`;
+export const range = (e: Est | null | undefined, show: (v: number) => string) =>
   e?.ci ? `[${show(e.ci[0])} – ${show(e.ci[1])}]` : null;
 
 /** none = intet importeret; pending = handler findes, men rapporten er ikke klar */
@@ -370,7 +370,7 @@ function Body({
 }
 
 // ── Nøgletal ───────────────────────────────────────────────────────────────
-function Cell({ v, unc }: { v: ReactNode; unc?: string | null }) {
+export function Cell({ v, unc }: { v: ReactNode; unc?: string | null }) {
   return (
     <td>
       <b>
